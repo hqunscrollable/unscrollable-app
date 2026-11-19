@@ -1,0 +1,349 @@
+/* Delivery (1.8.2): Posts, Inbox, Templates, Audits. Real data saved on the server (tables posts, post_versions, templates, inbox_items, audits).
+   The server enforces every rule (status moves, who approves wording, locked published posts). This file only shows the options and the saved data.
+   Client review of posts waits for the client door (plan phase 5): until then a founder logs the client's answer by hand. */
+(function () {
+  var U = window.U, S = U.S, esc = U.esc, pill = U.pill, ME = window.UNS_ME || {};
+  var live0 = U.isLive; U.isLive = function (k) { return /^(posts|inbox|templates|audits)$/.test(k) || live0(k); };
+  var PEOPLE = U.OWNERS || ['Tabish', 'Ali', 'Mehak'];
+  var ST = [['draft', 'Draft'], ['review', 'Sent for approval'], ['feedback', 'Changes asked'], ['approved', 'Approved'], ['scheduled', 'Scheduled'], ['published', 'Published']];
+  /* what the buttons offer for each status. The server checks the same rules again. */
+  var NEXT = { draft: [['review', 'Send for approval', 1]], review: [['approved', 'Client approved'], ['feedback', 'Client asked for changes'], ['draft', 'Back to draft']],
+    feedback: [['review', 'Send for approval again', 1], ['draft', 'Back to draft']], approved: [['scheduled', 'Mark scheduled', 1], ['published', 'Mark published'], ['draft', 'Back to draft']],
+    scheduled: [['published', 'Mark published', 1], ['approved', 'Back to approved']], published: [] };
+  var TKINDS = ['First reply', 'Welcome', 'Follow-up', 'Audit', 'Other'];
+  var IKINDS = [['reply', 'Reply'], ['feedback', 'Feedback'], ['approved', 'Approved'], ['note', 'Note']];
+  var D = { data: null, at: 0, busy: false, err: null, post: null, tform: null, iform: false, audit: null, saving: false, out: null };
+
+  var css = document.createElement('style');
+  css.textContent = '.dv-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dv-form .w{grid-column:1/-1}@media(max-width:620px){.dv-form{grid-template-columns:minmax(0,1fr)}}'
+    + '.dv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}.dv-ver{font-size:12px;color:var(--muted);padding:3px 0}'
+    + '.dv-in{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.dv-in:first-child{border-top:0}.dv-in .mn{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.dv-dot{width:9px;height:9px;border-radius:50%;background:var(--brand);margin-top:6px;flex:0 0 9px}.dv-dot.r{background:transparent}'
+    + '.dv-split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}@media(max-width:820px){.dv-split{grid-template-columns:minmax(0,1fr)}}.dv-pc{width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;color:inherit;font:inherit;cursor:pointer}';
+  document.head.appendChild(css);
+
+  function api(method, path, body) {
+    return fetch('/app/api' + path, { method: method, credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-uns': '1' }, body: body === undefined ? undefined : JSON.stringify(body) })
+      .catch(function () { throw new Error('No connection. Try again when you are back online.'); })
+      .then(function (r) { if (r.status === 401) { location.replace('/app/login.html'); throw new Error('auth'); } return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; }); });
+  }
+  function badge() { S.inbox = ((D.data && D.data.inbox) || []).map(function (i) { return { id: i.id, read: !!i.read }; }); }
+  S.inbox = [];   /* the old sample inbox must not show an unread count */
+  function load(force) {
+    if (D.busy || (!force && D.data && Date.now() - D.at < 4000)) return;
+    D.busy = true;
+    api('GET', '/delivery').then(function (d) { D.data = d; D.at = Date.now(); D.err = null; D.busy = false; badge(); if (!(D.post || D.tform || D.iform)) U.render(); })
+      .catch(function (e) { D.busy = false; D.at = Date.now(); D.err = e.message === 'auth' ? null : e.message; U.render(); });
+  }
+  function refresh() { return api('GET', '/delivery').then(function (d) { D.data = d; D.at = Date.now(); D.err = null; badge(); U.render(); }); }
+  function fail(e) { D.saving = false; if (e.message !== 'auth') U.toast('<b>Not saved.</b> ' + esc(e.message)); U.render(); }
+  function val(id) { var e = document.getElementById(id); return e ? e.value : ''; }
+  function head(t, sub, actions) { return '<div class="head"><div><h1>' + esc(t) + '</h1><div class="sub">' + esc(sub) + '</div></div><div class="row">' + (actions || '') + '</div></div>'; }
+  function opts(list, v, none) { return (none ? '<option value="">' + esc(none) + '</option>' : '') + list.map(function (x) { var a = Array.isArray(x) ? x[0] : x, b = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(a) + '"' + (a === v ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join(''); }
+  function inp(label, id, v, attrs) { return '<label class="f">' + esc(label) + '<input id="' + id + '" value="' + esc(v || '') + '" ' + (attrs || '') + '></label>'; }
+  function lab(l, v) { for (var i = 0; i < l.length; i++) if (l[i][0] === v) return l[i][1]; return v || ''; }
+  function clientName(id) { var c = ((D.data && D.data.clients) || []).filter(function (x) { return x.id === id; })[0]; return c ? c.name : ''; }
+  function leadName(id) { var l = ((U.live && U.live.leads) || []).filter(function (x) { return x.id === id; })[0]; return l ? l.name : ''; }
+  function shortDay(d) { return d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : 'No date'; }
+  function today() { return (D.data && D.data.today) || (U.live && U.live.today) || ''; }
+  function gate(h) { // shared loading and error states
+    if (D.err) h += '<div class="banner warn">Could not load. ' + esc(D.err) + ' <button type="button" class="btn sm" data-act="dvretry">Try again</button></div>';
+    if (!D.data && !D.err) h += '<div class="sk" style="height:300px"></div>';
+    return D.data ? h : h + '</div>';
+  }
+  U.acts.dvretry = function () { D.err = null; D.at = 0; load(true); };
+
+  /* ---------- POSTS (1.8.3: client first) ---------- */
+  var ZONES = [['', 'App time (Karachi)'], ['Europe/Copenhagen', 'Copenhagen'], ['Europe/London', 'London'], ['America/New_York', 'New York'], ['America/Los_Angeles', 'Los Angeles'], ['Asia/Dubai', 'Dubai'], ['Asia/Karachi', 'Karachi'], ['Asia/Kolkata', 'India'], ['Australia/Sydney', 'Sydney'], ['UTC', 'UTC']];
+  var PTYPES = [['text', 'Text only'], ['image', 'Image'], ['pdf', 'PDF'], ['carousel', 'Carousel (PDF)'], ['link', 'Link']];
+  var FILTERS = [['all', 'All'], ['us', 'Needs us'], ['client', 'Waiting on client'], ['ready', 'Approved'], ['live', 'Published']];
+  var FOLD = 210;   /* LinkedIn shows about this many characters before "see more" */
+  D.filter = 'all'; D.view = 'desktop'; D.approving = false; D.cmp = null;
+  function refOf(p) { return p.ref || 'PO-????'; }
+  function ownerName(p) { return p.client_id ? (clientName(p.client_id) || 'Client') : (p.for_founder || ''); }
+  function ownerVal(p) { return p.client_id ? 'c:' + p.client_id : p.for_founder ? 'f:' + p.for_founder : ''; }
+  function ownerOpts(sel) {
+    var cl = D.data.clients.map(function (c) { return [('c:' + c.id), c.name]; });
+    return '<option value="">Choose whose post it is</option>' + (cl.length ? '<optgroup label="Clients">' + opts(cl, sel) + '</optgroup>' : '') + '<optgroup label="Our own posts">' + opts(PEOPLE.map(function (n) { return ['f:' + n, n]; }), sel) + '</optgroup>';
+  }
+  function tone(s) { return s === 'approved' || s === 'published' ? 'good' : s === 'review' || s === 'feedback' ? 'warn' : s === 'scheduled' ? '' : 'mut'; }
+  function inFilter(p) {
+    var f = D.filter; if (f === 'all') return true;
+    if (f === 'us') return p.status === 'draft' || p.status === 'feedback';
+    if (f === 'client') return p.status === 'review';
+    if (f === 'ready') return p.status === 'approved' || p.status === 'scheduled';
+    return p.status === 'published';
+  }
+  U.screens.posts = function () {
+    load(false);
+    var h = '<div class="stack">' + head('Posts', 'A client or one of us gives a draft. We edit it, send it for approval, and publish by hand once it is approved.', '<button type="button" class="btn pri" data-act="dvpnew">New post</button>');
+    h = gate(h); if (!D.data) return h;
+    if (D.post) h += postCard();
+    var all = D.data.posts, t = today();
+    h += '<div class="tabs" role="group" aria-label="Show">' + FILTERS.map(function (f) { return '<button type="button" data-act="dvpfilter" data-v="' + f[0] + '" aria-pressed="' + (D.filter === f[0]) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>';
+    var xs = all.filter(inFilter);
+    if (!all.length && !D.post) return h + '<div class="card empty">No posts yet. Choose New post, pick whose post it is, and paste their draft.</div></div>';
+    if (!xs.length) return h + '<div class="card empty">Nothing here. Try another filter.</div></div>';
+    var groups = [], seen = {};
+    xs.forEach(function (p) { var k = ownerVal(p); if (!seen[k]) { seen[k] = { k: k, name: ownerName(p), own: !p.client_id, items: [] }; groups.push(seen[k]); } seen[k].items.push(p); });
+    groups.sort(function (a, b) { return (a.own - b.own) || a.name.localeCompare(b.name); });
+    h += groups.map(function (g) {
+      return '<section class="card" style="padding:0"><div class="row" style="justify-content:space-between;padding:12px 16px"><h3>' + esc(g.name) + (g.own ? ' <span class="sm mut">own posts</span>' : '') + '</h3><span class="pill mut tn">' + g.items.length + '</span></div>'
+        + g.items.map(function (p) {
+          var late = p.status !== 'published' && p.scheduled_date && p.scheduled_date < t;
+          return '<button type="button" class="dv-in" style="width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;cursor:pointer;padding:12px 16px;align-items:center" data-act="dvpopen" data-id="' + esc(p.id) + '"><div class="mn"><div class="t" style="font-weight:600">' + esc(p.title) + '</div>'
+            + '<div class="d sm mut">' + esc(refOf(p) + ' · Draft ' + p.version + ' · ' + shortDay(p.scheduled_date) + (p.post_time ? ' ' + p.post_time : '') + ' · ' + p.owner + ' writes') + '</div></div>'
+            + (late ? pill('Past its date', 'warn') : '') + pill(lab(ST, p.status), tone(p.status)) + '</button>';
+        }).join('') + '</section>';
+    }).join('');
+    return h + '</div>';
+  };
+
+  /* the LinkedIn-style preview. The first 210 characters are what shows before "see more". */
+  function preview(f, name) {
+    var txt = String(f.body || ''), a = txt.slice(0, FOLD), b = txt.slice(FOLD), narrow = D.view === 'phone';
+    return '<div style="border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface);' + (narrow ? 'max-width:340px;margin:0 auto' : '') + '"><div class="row" style="margin-bottom:8px"><div style="width:38px;height:38px;border-radius:50%;background:var(--tint);display:grid;place-items:center;font-weight:700">' + esc((name || '?').charAt(0).toUpperCase()) + '</div><div><div style="font-weight:600;font-size:14px">' + esc(name || 'Choose whose post it is') + '</div><div class="sm mut">Now</div></div></div>'
+      + '<div style="font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere">' + (txt ? esc(a) + (b ? '<span style="color:var(--muted)">' + esc(b) + '</span>' : '') : '<span class="mut">The post will look like this.</span>') + '</div>'
+      + (b ? '<div class="sm mut" style="margin-top:6px">Grey text is hidden behind "see more" on LinkedIn.</div>' : '')
+      + (f.post_type && f.post_type !== 'text' ? '<div class="sm mut" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">' + esc(lab(PTYPES, f.post_type)) + ' goes here. Files can be attached from version 1.8.5.</div>' : '')
+      + (f.first_comment ? '<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><div class="sm mut">First comment</div><div style="font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere">' + esc(f.first_comment) + '</div></div>' : '') + '</div>';
+  }
+  function diffHtml(ops) {
+    return '<div class="msgbox">' + ops.map(function (o) { return o.t === 'same' ? esc(o.s) : '<span style="background:' + (o.t === 'add' ? 'var(--ok-bg,#d7f2df)' : 'var(--bad-bg,#fbd9d9)') + ';' + (o.t === 'del' ? 'text-decoration:line-through' : '') + '">' + esc(o.s) + '</span>'; }).join('') + '</div><div class="sm mut" style="margin-top:4px">Green was added. Struck through red was removed.</div>';
+  }
+  function postCard() {
+    var f = D.post, locked = f.status === 'published', isNew = !f.id, name = isNew ? ownerNameFromSel(f) : ownerName(f);
+    var h = '<div class="card stack" style="gap:12px"><div class="row" style="justify-content:space-between;gap:8px"><div><div class="row" style="gap:8px">' + (f.id ? pill(refOf(f), 'mut') + pill('Draft ' + f.version, '') : '') + '<h2>' + esc(f.id ? (f.title || 'Post') : 'New post') + '</h2></div>'
+      + (f.id ? '<div class="sm mut" style="margin-top:4px">' + esc(name) + ' · ' + pill(lab(ST, f.status), tone(f.status)) + '</div>' : '') + '</div><button type="button" class="btn sm" data-act="dvpclose">Close</button></div>';
+    if (locked) h += '<div class="banner">Published, so it is locked.' + (f.url ? ' <a href="' + esc(f.url) + '" target="_blank" rel="noopener noreferrer">Open the live post</a>' : '') + '</div>';
+    else if (f.approved_version) h += '<div class="banner">Approved for draft ' + esc(String(f.approved_version)) + (f.approved_by ? (/\(approval link\)$/.test(f.approved_by) ? ' · approved on the link by ' + esc(f.approved_by.replace(/ \(approval link\)$/, '')) : ' · logged by ' + esc(f.approved_by) + (f.approved_note ? ' · ' + esc(f.approved_note) : '')) : '') + '.</div>';
+    var dis = locked ? ' disabled' : '';
+    h += '<div class="dv-split"><div class="stack" style="gap:10px"><div class="dv-form"><div class="w"><label class="f">Whose post<select id="p_owner"' + dis + '>' + ownerOpts(f.id ? ownerVal(f) : (f.sel || '')) + '</select></label></div>'
+      + '<div class="w">' + inp('Title (for us, not shown on LinkedIn)', 'p_title', f.title, 'maxlength="160" autocomplete="off"' + dis) + '</div>'
+      + '<div class="w"><label class="f">Post text<textarea id="p_body" rows="10" maxlength="3000" data-input="dvcount"' + dis + '>' + esc(f.body || '') + '</textarea></label><div class="sm mut" id="p_count">' + String((f.body || '').length) + ' of 3,000 characters</div></div>'
+      + '<label class="f">Post type<select id="p_type"' + dis + '>' + opts(PTYPES, f.post_type || 'text') + '</select></label><label class="f">Who writes it<select id="p_writer"' + dis + '>' + opts(PEOPLE, f.owner || ME.name) + '</select></label>'
+      + inp('Publish date', 'p_date', f.scheduled_date, 'type="date"' + dis) + inp('Time', 'p_time', f.post_time, 'type="time"' + dis)
+      + '<label class="f w">Time zone<select id="p_tz"' + dis + '>' + opts(ZONES, f.tz || '') + '</select></label>'
+      + '<div class="w"><label class="f">First comment (posted right after, optional)<textarea id="p_fc" rows="2" maxlength="1250"' + dis + '>' + esc(f.first_comment || '') + '</textarea></label></div></div>'
+      + (isNew ? '<label class="cl-chk" id="p_srcrow" style="' + ((f.sel || '').indexOf('c:') === 0 ? '' : 'display:none') + '"><input type="checkbox" id="p_src" checked> <span>This is the client\'s own draft (kept as Draft 1, never edited)</span></label>' : '');
+    if (!locked) h += '<div class="row"><button type="button" class="btn pri" data-act="dvpsave"' + (D.saving ? ' disabled' : '') + '>' + (isNew ? 'Add post' : 'Save') + '</button>'
+      + (f.id && f.status === 'draft' ? (f.confirmDel ? '<button type="button" class="btn" data-act="dvpdel" style="margin-left:auto">Yes, delete it</button>' : '<button type="button" class="btn" data-act="dvpdelask" style="margin-left:auto">Delete</button>') : '') + '</div>';
+    if (f.id && !locked) h += moves(f) + linkBlock(f);
+    if (f.id) h += commentsBlock(f);
+    h += '</div><div class="stack" style="gap:10px"><div class="row" style="justify-content:space-between"><b>Preview</b><div class="seg" role="group" aria-label="Preview size"><button type="button" data-act="dvpview" data-v="desktop" aria-pressed="' + (D.view === 'desktop') + '">Desktop</button><button type="button" data-act="dvpview" data-v="phone" aria-pressed="' + (D.view === 'phone') + '">Phone</button></div></div><div id="p_prev">' + preview(f, name) + '</div>'
+      + (f.id ? versionsBlock(f) : '') + '</div></div></div>';
+    return h;
+  }
+  function ownerNameFromSel(f) { var v = f.sel || ''; if (v.indexOf('c:') === 0) return clientName(v.slice(2)); if (v.indexOf('f:') === 0) return v.slice(2); return ''; }
+  function moves(f) {
+    var nx = NEXT[f.status] || [], h = '<div><div class="eyebrow" style="margin-bottom:6px">Next step</div>';
+    if (nx.some(function (n) { return n[0] === 'published'; })) h += '<label class="f">Live LinkedIn link (needed to mark published)<input id="p_url" type="url" value="' + esc(f.url || '') + '" placeholder="https://www.linkedin.com/posts/..."></label>';
+    if (f.status === 'review') {
+      h += D.approving ? '<div class="stack" style="gap:8px;margin:8px 0"><label class="f">How did the client approve? (call, message)<input id="p_note" maxlength="300" placeholder="Said yes on the Thursday call" autocomplete="off"></label><div class="row"><button type="button" class="btn pri" data-act="dvpapprove"' + (D.saving ? ' disabled' : '') + '>Log approval of draft ' + esc(String(f.version)) + '</button><button type="button" class="btn" data-act="dvpapprcancel">Cancel</button></div></div>'
+        : '<div class="row" style="flex-wrap:wrap"><button type="button" class="btn pri" data-act="dvpapprask">Client approved</button>';
+    } else h += '<div class="row" style="flex-wrap:wrap">';
+    if (!(f.status === 'review' && D.approving)) h += nx.filter(function (n) { return n[0] !== 'approved'; }).map(function (n) { return '<button type="button" class="btn' + (n[2] && f.status !== 'review' ? ' pri' : '') + '" data-act="dvpmove" data-to="' + n[0] + '"' + (D.saving ? ' disabled' : '') + '>' + esc(n[1]) + '</button>'; }).join('') + '</div>';
+    return h + '<div class="sm mut" style="margin-top:6px">Nothing can be scheduled or published until the client has approved the current draft. Saving new text makes a new draft and clears the approval.</div></div>';
+  }
+
+  /* ---- approval link and comments (1.8.4) ---- */
+  function untilText(iso) { try { return new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+  function linkBlock(f) {
+    if (!f.id || f.status !== 'review') return '';
+    var h = '<div><div class="eyebrow" style="margin-bottom:6px">Approval link</div>';
+    if (D.newLink && D.newLink.id === f.id) {
+      h += '<label class="f">Send this to the client. It works for 24 hours, until ' + esc(untilText(D.newLink.expires_at)) + '<input id="p_link" readonly value="' + esc(D.newLink.url) + '"></label><div class="row" style="margin-top:8px"><button type="button" class="btn pri" data-act="dvpcopylink">Copy link</button><button type="button" class="btn" data-act="dvpunlink">Stop sharing</button></div>'
+        + '<div class="sm mut" style="margin-top:6px">This link is shown only now. If you lose it, make a new one: the old one stops working.</div>';
+    } else {
+      var active = (f.links || []).some(function (l) { return l.state === 'open'; });
+      h += '<div class="sm mut" style="margin-bottom:8px">Makes a private link for draft ' + esc(String(f.version)) + '. The client opens it with no sign-in, reads the post, comments and approves. It lasts 24 hours. A new link switches the old one off.</div><div class="row"><button type="button" class="btn pri" data-act="dvplink"' + (D.saving ? ' disabled' : '') + '>' + (active ? 'Make a new link' : 'Make approval link') + '</button>' + (active ? '<button type="button" class="btn" data-act="dvpunlink">Stop sharing</button>' : '') + '</div>';
+    }
+    var ls = f.links || [];
+    if (ls.length) h += '<div style="margin-top:8px">' + ls.slice(0, 4).map(function (l) { return '<div class="dv-ver">Draft ' + esc(String(l.version)) + ' · ' + esc({ open: 'open', approved: 'approved', changes: 'changes asked', expired: 'expired', revoked: 'switched off', stale: 'out of date' }[l.state] || l.state) + ' · opened ' + esc(String(l.opened)) + ' time' + (l.opened === 1 ? '' : 's') + '</div>'; }).join('') + '</div>';
+    return h + '</div>';
+  }
+  function commentsBlock(f) {
+    var cs = f.comments || []; if (!cs.length) return '';
+    var tops = cs.filter(function (c) { return !c.parent_id; });
+    return '<div><div class="eyebrow" style="margin-bottom:6px">Comments</div>' + tops.map(function (c) {
+      var reps = cs.filter(function (r) { return r.parent_id === c.id; });
+      return '<div class="dv-ver" style="padding:8px 0;border-top:1px solid var(--line)"><div><b>' + esc(c.by_name) + '</b> · draft ' + esc(String(c.version)) + (c.resolved ? ' ' + pill('Resolved', 'good') : '') + '</div>' + (c.quote ? '<div style="border-left:3px solid var(--line);padding-left:8px;margin:4px 0">' + esc(c.quote) + '</div>' : '') + '<div style="color:var(--text,inherit)">' + esc(c.text) + '</div>'
+        + reps.map(function (r) { return '<div style="margin:6px 0 0 12px;padding-left:8px;border-left:2px solid var(--line)"><b>' + esc(r.side === 'us' ? r.by_name + ' (us)' : r.by_name) + '</b>: ' + esc(r.text) + '</div>'; }).join('')
+        + '<div class="row" style="margin-top:6px"><input id="rp_' + esc(c.id) + '" placeholder="Reply" maxlength="500" style="flex:1 1 160px"><button type="button" class="btn sm" data-act="dvpreply" data-id="' + esc(c.id) + '">Reply</button><button type="button" class="btn sm" data-act="dvpresolve" data-id="' + esc(c.id) + '" data-v="' + (c.resolved ? 0 : 1) + '">' + (c.resolved ? 'Reopen' : 'Resolve') + '</button></div></div>';
+    }).join('') + '</div>';
+  }
+  U.acts.dvplink = function () {
+    if (D.saving || !D.post || !D.post.id) return; var id = D.post.id; D.saving = true;
+    api('POST', '/posts/' + id + '/link', {}).then(function (r) { D.saving = false; D.newLink = { id: id, url: r.url, expires_at: r.expires_at }; U.render(); return loadVersions(id); }).catch(fail);
+  };
+  U.acts.dvpcopylink = function (el) { var i = document.getElementById('p_link'); if (i) { i.select(); U.copy(i.value, el); } };
+  U.acts.dvpunlink = function () {
+    if (!D.post || !D.post.id) return; var id = D.post.id;
+    api('POST', '/posts/' + id + '/link/revoke', {}).then(function () { D.newLink = null; U.toast('Link switched off.'); U.render(); return loadVersions(id); }).catch(fail);
+  };
+  U.acts.dvpreply = function (el) {
+    var cid = el.getAttribute('data-id'), box = document.getElementById('rp_' + cid), t = box ? box.value.trim() : ''; if (!t || !D.post) return; var id = D.post.id;
+    api('POST', '/posts/' + id + '/comments', { text: t, parent_id: cid }).then(function () { return loadVersions(id); }).then(function () { U.toast('Reply sent.'); }).catch(fail);
+  };
+  U.acts.dvpresolve = function (el) {
+    if (!D.post) return; var id = D.post.id;
+    api('PATCH', '/posts/' + id + '/comments/' + el.getAttribute('data-id'), { resolved: el.getAttribute('data-v') === '1' }).then(function () { return loadVersions(id); }).catch(fail);
+  };
+  function versionsBlock(f) {
+    var vs = f.versions;
+    if (!vs) return '<div class="sm mut">Loading drafts...</div>';
+    var h = '<div><div class="eyebrow" style="margin-bottom:6px">Drafts</div>' + vs.map(function (v, i) {
+      return '<div class="dv-ver"><b>Draft ' + esc(String(v.n)) + '</b> · ' + esc(v.source === 'client' ? 'from the client' : 'our edit') + ' · ' + esc(String(v.at).slice(0, 10)) + ' · ' + esc(v.by || '')
+        + (vs[i + 1] ? ' <button type="button" class="btn sm" data-act="dvpcmp" data-from="' + vs[i + 1].n + '" data-to="' + v.n + '">Compare with draft ' + vs[i + 1].n + '</button>' : '') + '</div>';
+    }).join('') + '</div>';
+    if (D.cmp && D.cmp.id === f.id) h += '<div><div class="eyebrow" style="margin:6px 0">Draft ' + D.cmp.from + ' to draft ' + D.cmp.to + '</div>' + (D.cmp.ops ? diffHtml(D.cmp.ops) : '<div class="sm mut">Loading...</div>') + '</div>';
+    return h;
+  }
+  U.acts.dvpfilter = function (el) { D.filter = el.getAttribute('data-v'); U.render(); };
+  U.acts.dvpview = function (el) { D.view = el.getAttribute('data-v'); U.render(); };
+  U.acts.dvpnew = function () { D.post = { id: null, title: '', body: '', sel: '', owner: ME.name || 'Tabish', scheduled_date: '', post_time: '', tz: '', first_comment: '', post_type: 'text', status: 'draft', version: 1, src: 'client' }; D.cmp = null; D.approving = false; U.render(); window.scrollTo(0, 0); };
+  function openPost(p) { D.post = Object.assign({}, p, { versions: null }); D.cmp = null; D.approving = false; }
+  function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; U.render(); } }).catch(function () {}); }
+  U.acts.dvpopen = function (el) { var id = el.getAttribute('data-id'), p = D.data.posts.filter(function (x) { return x.id === id; })[0]; if (!p) return; openPost(p); U.render(); window.scrollTo(0, 0); loadVersions(id); };
+  U.acts.dvpclose = function () { D.post = null; D.cmp = null; D.approving = false; U.render(); };
+  /* keep the live preview and the counter in step with what is typed, without redrawing the form */
+  U.inputs = U.inputs || {};
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (!t || !D.post || !t.id || t.id.indexOf('p_') !== 0) return;
+    var f = D.post; f.body = val('p_body'); f.first_comment = val('p_fc'); f.post_type = val('p_type'); f.title = val('p_title'); f.scheduled_date = val('p_date'); f.post_time = val('p_time'); f.tz = val('p_tz'); f.owner = val('p_writer') || f.owner;
+    var sel0 = val('p_owner'); f.sel = sel0;
+    var sr = document.getElementById('p_srcrow'); if (sr) sr.style.display = sel0.indexOf('c:') === 0 ? '' : 'none';
+    if (f.id) { if (sel0.indexOf('c:') === 0) { f.client_id = sel0.slice(2); f.for_founder = null; } else if (sel0.indexOf('f:') === 0) { f.for_founder = sel0.slice(2); f.client_id = null; } }
+    var c = document.getElementById('p_count'); if (c) c.textContent = f.body.length + ' of 3,000 characters';
+    var s = val('p_owner'); var nm = f.id ? ownerName(f) : (s.indexOf('c:') === 0 ? clientName(s.slice(2)) : s.indexOf('f:') === 0 ? s.slice(2) : '');
+    var pv = document.getElementById('p_prev'); if (pv) pv.innerHTML = preview(f, nm);
+  });
+  function pform() {
+    var sel = val('p_owner'), b = { title: val('p_title').trim(), body: val('p_body'), post_type: val('p_type'), owner: val('p_writer'), scheduled_date: val('p_date') || null, post_time: val('p_time') || null, tz: val('p_tz') || null, first_comment: val('p_fc') || null };
+    if (sel.indexOf('c:') === 0) { b.client_id = sel.slice(2); b.for_founder = null; } else if (sel.indexOf('f:') === 0) { b.for_founder = sel.slice(2); b.client_id = null; } else { b.client_id = null; b.for_founder = null; }
+    return b;
+  }
+  function reopen(id) { var p = D.data.posts.filter(function (x) { return x.id === id; })[0]; if (p) { openPost(p); U.render(); return loadVersions(id); } D.post = null; U.render(); }
+  U.acts.dvpsave = function () {
+    if (D.saving || !D.post) return; var f = D.post, b = pform();
+    if (!b.client_id && !b.for_founder) { U.toast('Choose whose post it is first.'); return; }
+    if (!f.id) { var src = document.getElementById('p_src'); b.source = b.client_id && src && src.checked ? 'client' : 'us'; }
+    D.saving = true;
+    (f.id ? api('PATCH', '/posts/' + f.id, b).then(function () { return f.id; }) : api('POST', '/posts', b).then(function (r) { return r.id; }))
+      .then(function (id) { D.saving = false; return refresh().then(function () { U.toast(f.id ? 'Saved.' : 'Post added.'); return reopen(id); }); }).catch(fail);
+  };
+  U.acts.dvpmove = function (el) {
+    if (D.saving || !D.post || !D.post.id) return; var to = el.getAttribute('data-to'), id = D.post.id, b = { status: to };
+    if (to === 'published') b.url = val('p_url').trim();
+    D.saving = true;
+    api('PATCH', '/posts/' + id, b).then(function () { D.saving = false; return refresh(); }).then(function () { U.toast('Moved to ' + esc(lab(ST, to)) + '.'); return reopen(id); }).catch(fail);
+  };
+  U.acts.dvpapprask = function () { D.approving = true; U.render(); var n = document.getElementById('p_note'); if (n) n.focus(); };
+  U.acts.dvpapprcancel = function () { D.approving = false; U.render(); };
+  U.acts.dvpapprove = function () {
+    if (D.saving || !D.post || !D.post.id) return; var id = D.post.id, note = val('p_note').trim();
+    if (note.length < 3) { U.toast('Say how the client approved, for example "said yes on the call".'); return; }
+    D.saving = true; api('POST', '/posts/' + id + '/approve', { note: note }).then(function () { D.saving = false; D.approving = false; return refresh(); }).then(function () { U.toast('Approval logged.'); return reopen(id); }).catch(fail);
+  };
+  U.acts.dvpcmp = function (el) {
+    var id = D.post && D.post.id; if (!id) return; var from = el.getAttribute('data-from'), to = el.getAttribute('data-to');
+    D.cmp = { id: id, from: from, to: to, ops: null }; U.render();
+    api('GET', '/posts/' + id + '/compare?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to)).then(function (r) { if (D.cmp && D.cmp.id === id) { D.cmp.ops = r.ops; U.render(); } }).catch(function (e) { D.cmp = null; fail(e); });
+  };
+  U.acts.dvpdelask = function () { if (D.post) { D.post.confirmDel = true; U.render(); } };
+  U.acts.dvpdel = function () { if (D.saving || !D.post || !D.post.id) return; D.saving = true; api('DELETE', '/posts/' + D.post.id).then(function () { D.saving = false; D.post = null; return refresh(); }).then(function () { U.toast('Deleted.'); }).catch(fail); };
+
+  /* ---------- INBOX ---------- */
+  U.screens.inbox = function () {
+    load(false);
+    var h = '<div class="stack">' + head('Inbox', 'Replies, client feedback and approvals, logged by hand or by a post changing status.', '<button type="button" class="btn" data-act="dviread">Mark all read</button><button type="button" class="btn pri" data-act="dvinew">Log something</button>');
+    h = gate(h); if (!D.data) return h;
+    if (D.iform) h += '<div class="card"><h3 style="margin-bottom:10px">Log something</h3><div class="dv-form"><label class="f">What is it<select id="in_kind">' + opts(IKINDS, 'reply') + '</select></label>'
+      + '<label class="f">Lead<select id="in_lead">' + opts(((U.live && U.live.leads) || []).map(function (l) { return [l.id, l.name + (l.company ? ', ' + l.company : '')]; }), '', 'None') + '</select></label>'
+      + '<label class="f">Client<select id="in_client">' + opts(D.data.clients.map(function (c) { return [c.id, c.name]; }), '', 'None') + '</select></label>'
+      + '<label class="f">Post<select id="in_post">' + opts(D.data.posts.map(function (p) { return [p.id, p.title]; }), '', 'None') + '</select></label>'
+      + '<div class="w"><label class="f">What came in<textarea id="in_text" rows="3" maxlength="1000"></textarea></label></div></div><div class="row" style="margin-top:10px"><button type="button" class="btn pri sm" data-act="dvisave">Add</button><button type="button" class="btn sm" data-act="dvicancel">Cancel</button></div></div>';
+    var xs = D.data.inbox;
+    if (!xs.length) return h + '<div class="card empty">Nothing in the inbox yet. When a post is marked approved or feedback it lands here, and you can log a reply with Log something.</div></div>';
+    h += '<div class="card">' + xs.map(function (i) {
+      var links = [i.lead_id ? 'Lead: ' + leadName(i.lead_id) : '', i.client_id ? 'Client: ' + clientName(i.client_id) : '', i.post_id ? 'Post: ' + ((D.data.posts.filter(function (p) { return p.id === i.post_id; })[0] || {}).title || '') : ''].filter(Boolean).join(' · ');
+      return '<div class="dv-in"><span class="dv-dot' + (i.read ? ' r' : '') + '" aria-label="' + (i.read ? 'Read' : 'Unread') + '"></span><div class="mn"><div class="t" style="font-weight:' + (i.read ? 500 : 700) + '">' + esc(i.text) + '</div><div class="d sm mut">' + esc(String(i.created_at).slice(0, 10) + ' · ' + (i.created_by || '') + (links ? ' · ' + links : '')) + '</div></div>'
+        + pill(lab(IKINDS, i.kind), i.kind === 'approved' ? 'good' : i.kind === 'feedback' ? 'warn' : 'mut')
+        + '<button type="button" class="btn sm" data-act="dvitoggle" data-id="' + esc(i.id) + '" data-read="' + (i.read ? 0 : 1) + '">' + (i.read ? 'Unread' : 'Read') + '</button>'
+        + '<button type="button" class="btn sm" data-act="dvidel" data-id="' + esc(i.id) + '" aria-label="Delete">Delete</button></div>';
+    }).join('') + '</div>';
+    return h + '</div>';
+  };
+  U.acts.dvinew = function () { D.iform = true; U.render(); };
+  U.acts.dvicancel = function () { D.iform = false; U.render(); };
+  U.acts.dvisave = function () {
+    if (D.saving) return; var b = { kind: val('in_kind'), text: val('in_text').trim(), lead_id: val('in_lead') || null, client_id: val('in_client') || null, post_id: val('in_post') || null };
+    D.saving = true; api('POST', '/inbox', b).then(function () { D.saving = false; D.iform = false; return refresh(); }).then(function () { U.toast('Logged.'); }).catch(fail);
+  };
+  U.acts.dvitoggle = function (el) { api('PATCH', '/inbox/' + el.getAttribute('data-id'), { read: el.getAttribute('data-read') === '1' }).then(refresh).catch(fail); };
+  U.acts.dviread = function () { api('POST', '/inbox/read-all', {}).then(refresh).catch(fail); };
+  U.acts.dvidel = function (el) { api('DELETE', '/inbox/' + el.getAttribute('data-id')).then(refresh).catch(fail); };
+
+  /* ---------- TEMPLATES ---------- */
+  U.screens.templates = function () {
+    load(false);
+    var h = '<div class="stack">' + head('Templates', 'Outreach and reply wording. Only wording Tabish has approved should go out. Editing approved wording sends it back to draft.', '<button type="button" class="btn pri" data-act="dvtnew">New template</button>');
+    h = gate(h); if (!D.data) return h;
+    if (D.tform) { var f = D.tform; h += '<div class="card"><h3 style="margin-bottom:10px">' + (f.id ? 'Edit template' : 'New template') + '</h3><div class="dv-form">' + '<div class="w">' + inp('Title', 't_title', f.title, 'maxlength="120" autocomplete="off"') + '</div>'
+      + '<label class="f">Type<select id="t_kind">' + opts(TKINDS, f.kind) + '</select></label><label class="f">Whose<select id="t_owner">' + opts(PEOPLE.concat(['Both']), f.owner) + '</select></label>'
+      + '<div class="w"><label class="f">Wording (use {first} for the first name)<textarea id="t_body" rows="6" maxlength="3000">' + esc(f.body || '') + '</textarea></label></div></div>'
+      + '<div class="row" style="margin-top:10px"><button type="button" class="btn pri sm" data-act="dvtsave">' + (f.id ? 'Save' : 'Add template') + '</button><button type="button" class="btn sm" data-act="dvtcancel">Cancel</button></div></div>'; }
+    var xs = D.data.templates;
+    if (!xs.length) return h + '<div class="card empty">No templates yet. Add the wording you use, then Tabish approves it. Nothing here is sample text.</div></div>';
+    h += '<div class="dv-grid">' + xs.map(function (t) {
+      return '<div class="card"><div class="row" style="justify-content:space-between;gap:8px"><h3 style="overflow-wrap:anywhere">' + esc(t.title) + '</h3>' + pill(t.status === 'approved' ? 'Approved' : 'Draft', t.status === 'approved' ? 'good' : 'warn') + '</div>'
+        + '<div class="sm mut" style="margin:2px 0 8px">' + esc(t.kind + ' · ' + t.owner + (t.approved_by ? ' · approved by ' + t.approved_by : '')) + '</div><div class="msgbox">' + esc(t.body) + '</div>'
+        + '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="dvtcopy" data-id="' + esc(t.id) + '">Copy</button><button type="button" class="btn sm" data-act="dvtedit" data-id="' + esc(t.id) + '">Edit</button>'
+        + (t.status !== 'approved' && ME.name === 'Tabish' ? '<button type="button" class="btn sm pri" data-act="dvtappr" data-id="' + esc(t.id) + '">Approve</button>' : '') + '<button type="button" class="btn sm" data-act="dvtdel" data-id="' + esc(t.id) + '">' + (D.tconfirm === t.id ? 'Yes, delete' : 'Delete') + '</button></div></div>';
+    }).join('') + '</div>';
+    return h + '</div>';
+  };
+  function tfind(el) { var id = el.getAttribute('data-id'); return D.data.templates.filter(function (x) { return x.id === id; })[0]; }
+  U.acts.dvtnew = function () { D.tform = { id: null, title: '', kind: 'Welcome', owner: ME.name || 'Tabish', body: '' }; U.render(); window.scrollTo(0, 0); };
+  U.acts.dvtedit = function (el) { var t = tfind(el); if (t) { D.tform = { id: t.id, title: t.title, kind: t.kind, owner: t.owner, body: t.body }; U.render(); window.scrollTo(0, 0); } };
+  U.acts.dvtcancel = function () { D.tform = null; U.render(); };
+  U.acts.dvtcopy = function (el) { var t = tfind(el); if (t) U.copy(t.body, el); };
+  U.acts.dvtsave = function () {
+    if (D.saving || !D.tform) return; var f = D.tform, b = { title: val('t_title'), kind: val('t_kind'), owner: val('t_owner'), body: val('t_body') }; D.saving = true;
+    api(f.id ? 'PATCH' : 'POST', f.id ? '/templates/' + f.id : '/templates', b).then(function () { D.saving = false; D.tform = null; return refresh(); }).then(function () { U.toast('Saved.'); }).catch(fail);
+  };
+  U.acts.dvtappr = function (el) { api('PATCH', '/templates/' + el.getAttribute('data-id'), { status: 'approved' }).then(refresh).catch(fail); };
+  U.acts.dvtdel = function (el) { var id = el.getAttribute('data-id'); if (D.tconfirm !== id) { D.tconfirm = id; U.render(); return; } D.tconfirm = null; api('DELETE', '/templates/' + id).then(refresh).catch(fail); };
+
+  /* ---------- AUDITS ---------- */
+  U.screens.audits = function () {
+    load(false);
+    var h = '<div class="stack">' + head('Audits', 'The pre-call profile audit: three fixes and one outbound angle. One page, ready to send. Logging it moves the lead to Audit.');
+    h = gate(h); if (!D.data) return h;
+    var leads = ((U.live && U.live.leads) || []).filter(function (l) { return l.stage !== 'away' && l.stage !== 'booked'; });
+    var cur = D.audit && D.data.audits.filter(function (a) { return a.id === D.audit; })[0];
+    h += '<div class="dv-grid"><div class="card stack"><h3>New audit</h3><label class="f">Lead<select id="au_l">' + opts(leads.map(function (l) { return [l.id, l.name + (l.company ? ' (' + l.company + ')' : '')]; }), '', 'Choose a lead') + '</select></label>'
+      + [1, 2, 3].map(function (n) { return inp('Fix ' + n, 'au_f' + n, '', 'maxlength="300" placeholder="One change, one reason" autocomplete="off"'); }).join('')
+      + '<label class="f">Outbound angle<textarea id="au_a" maxlength="1000" placeholder="The one angle to open the DM with"></textarea></label><div class="row"><button type="button" class="btn pri" data-act="dvabuild"' + (D.saving ? ' disabled' : '') + '>Build one-pager</button></div></div>'
+      + '<div class="card"><div class="eyebrow">One-pager</div><div class="msgbox" style="margin-top:8px">' + esc(cur ? cur.out : 'Build one, or pick one from the list below.') + '</div>'
+      + (cur ? '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="dvacopy">Copy</button>' + (cur.logged ? pill('Logged on ' + (leadName(cur.lead_id) || 'the lead'), 'good') : '<button type="button" class="btn sm pri" data-act="dvalog">Log on lead and set stage to Audit</button>') + '<button type="button" class="btn sm" data-act="dvadel" style="margin-left:auto">Delete</button></div>' : '') + '</div></div>';
+    var xs = D.data.audits;
+    h += '<div class="card"><h3 style="margin-bottom:6px">Past audits</h3>' + (xs.length ? xs.map(function (a) {
+      return '<button type="button" class="dv-in" style="width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;cursor:pointer" data-act="dvaopen" data-id="' + esc(a.id) + '"><div class="mn"><div class="t" style="font-weight:600">' + esc(leadName(a.lead_id) || 'Lead') + '</div><div class="d sm mut">' + esc(String(a.created_at).slice(0, 10) + ' · ' + (a.created_by || '')) + '</div></div>' + pill(a.logged ? 'Logged' : 'Not logged', a.logged ? 'good' : 'mut') + '</button>';
+    }).join('') : '<div class="empty">No audits yet.</div>') + '</div>';
+    return h + '</div>';
+  };
+  U.acts.dvaopen = function (el) { D.audit = el.getAttribute('data-id'); U.render(); };
+  U.acts.dvabuild = function () {
+    if (D.saving) return; var b = { lead_id: val('au_l'), fixes: [val('au_f1'), val('au_f2'), val('au_f3')], angle: val('au_a') };
+    if (!b.lead_id) { U.toast('Choose a lead.'); return; }
+    D.saving = true; api('POST', '/audits', b).then(function (r) { D.saving = false; D.audit = r.id; return refresh(); }).then(function () { U.toast('One-pager built.'); }).catch(fail);
+  };
+  U.acts.dvacopy = function (el) { var a = D.audit && D.data.audits.filter(function (x) { return x.id === D.audit; })[0]; if (a) U.copy(a.out, el); };
+  U.acts.dvalog = function () {
+    if (D.saving || !D.audit) return; D.saving = true;
+    api('POST', '/audits/' + D.audit + '/log', {}).then(function () { D.saving = false; return refresh().then(function () { return U.reloadLive ? U.reloadLive() : null; }); }).then(function () { U.toast('Logged on the lead. Stage is now Audit.'); }).catch(fail);
+  };
+  U.acts.dvadel = function () { if (D.saving || !D.audit) return; var id = D.audit; D.saving = true; api('DELETE', '/audits/' + id).then(function () { D.saving = false; D.audit = null; return refresh(); }).catch(fail); };
+
+  setTimeout(function () { load(true); }, 1500);   /* so the Inbox count in the menu is right from the start */
+})();

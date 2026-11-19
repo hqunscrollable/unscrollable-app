@@ -50,6 +50,7 @@
   function reload() {
     return api('GET', '/data').then(function (d) { L = d; U.live = d; window.UNS_DATA = d; applyFlags(); U.render(); });
   }
+  U.reloadLive = reload;   // other screens (Delivery) call this after they change a lead
   function run(p, okMsg) {
     return p.then(function (r) { return reload().then(function () { if (okMsg) U.toast(esc(okMsg)); return r; }); })
       .catch(function (e) { if (e.message !== 'auth') U.toast('<b>Not saved.</b> ' + esc(e.message)); });

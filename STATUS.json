@@ -1,10 +1,17 @@
 {
-  "updated": "2026-11-18",
+  "updated": "2026-11-19",
   "live": "1.7.3",
-  "built": "1.7.4",
-  "next": "1.7.5",
-  "pending_on_pc": [],
-  "right_now": "1.6.2 is live. 1.6.3, 1.6.4 and 1.6.5 are built and waiting for Tabish to deploy. Next: Message board, then Save to UNS creating Watchlist or leads.",
+  "built": "1.8.4",
+  "next": "1.8.5",
+  "pending_on_pc": [
+    "Back up the live database: node scripts/backup-db.mjs",
+    "Run migrations 0013 to 0016 on the live database, in order: npx wrangler d1 migrations apply uns-app --remote",
+    "Run npm test on your PC (own throw-away database, nothing touches live data). Then node test/calendar.mjs, node test/analytics.mjs and node test/delivery.mjs with the dev server up (Playwright is not installed where Claude works)",
+    "Run node scripts/hq-sync.mjs, then deploy: npm run deploy (this ships 1.7.4 to 1.8.4 together)",
+    "After deploying, open one approval link from your phone, with no sign-in, to check it on the real domain. The link address comes from the live site name, so it should start with https://unscrollable.studio/app/r/",
+    "Before 1.8.5 (files): create the file storage bucket with npx wrangler r2 bucket create uns-files"
+  ],
+  "right_now": "1.7.3 is live. 1.7.4 to 1.8.4 are built and waiting for Tabish to deploy. 1.8.4 is step B of Phase 3b: the 24 hour approval link and the client page. Next: step C, images and PDFs in R2 (needs the bucket).",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -14,9 +21,9 @@
     "Set next action dates on the 34 new leads; confirm which founders got a request"
   ],
   "next_three": [
-    "Mobile screen pass using the saved prototype (needs the look decision)",
-    "Watchlist for three founders (needs one sentence from Tabish)",
-    "Intake private link page for contractors and clients (/app/intake/<link>)"
+    "Phase 3b step C (1.8.5): image and PDF files in R2 (15 MB limit), shown in the preview and on the client page. Needs the bucket",
+    "Phase 3b step D (1.8.6): manual analytics per post",
+    "Phase 4 (Agreements and Business). Needs Tabish's answer on who sees money screens"
   ],
   "phases": [
     {
@@ -48,6 +55,12 @@
       "name": "Intake, Desk, Board",
       "done": 0,
       "total": 3
+    },
+    {
+      "name": "Fully functional plan (calendar, analytics, demo screens)",
+      "done": 3,
+      "total": 6,
+      "note": "Phase 3b (posts workspace) step A built"
     }
   ],
   "features": [
@@ -194,6 +207,36 @@
       "state": "Built",
       "ver": "1.7.4",
       "note": "The Build screen is now the Command center with tabs Overview, App build, Notes, Changelog. Tabish only. Overview reads HQ.json, made by scripts/hq-sync.mjs from TODO.md and the ROOM.md files. Run the script before each deploy. No migration."
+    },
+    {
+      "name": "Calendar (team)",
+      "state": "Built",
+      "ver": "1.8.0",
+      "note": "New Calendar screen in the Daily menu: month and agenda views, our own events plus lead, task and client dates, owner filter, add, edit, delete. Migration 0013 (events table). Tested locally by API (test/calendar-api.mjs, all pass) and by hand in the browser at phone and desktop width. test/calendar.mjs (Playwright) written but not run. Client calendar waits for the client door (plan phase 5). Security pass done in 1.8.1: three bugs fixed (see changelog)."
+    },
+    {
+      "name": "Analytics (Numbers strips and Analytics screen)",
+      "state": "Built",
+      "ver": "1.8.1",
+      "note": "New Analytics screen in the Daily menu (leads funnel, accept rate, days in each stage, away reasons, tasks, follow-ups, calendar load per week, clients) with a person filter, plus a Numbers strip on Today, Leads, Tasks and Calendar. Read only, counted on the server from live tables by GET /app/api/analytics (founders only, Claude tokens blocked). No migration. Unit tested against a hand count; API tested against the local server. Playwright test (test/analytics.mjs) written but not run. Phone shows the Analytics screen but not the strips."
+    },
+    {
+      "name": "Delivery group: Posts, Inbox, Templates, Audits",
+      "state": "Built",
+      "ver": "1.8.2",
+      "note": "All four screens are real and saved on the server (migration 0014). Posts: six-step status flow enforced by the server, versions, publish date that feeds the Calendar, locked once published, link must be a https LinkedIn address. Inbox: replies, feedback and approvals logged by hand, and filled automatically when a post is marked approved or feedback; unread count in the menu. Templates: starts empty (no sample wording), only Tabish approves, editing approved wording sends it back to draft. Audits: one-pager built on the server, logging it moves the lead to Audit. Analytics has new Posts, Inbox, Audits, Templates and Clients numbers and a strip on each screen. Client review of posts waits for the client door (phase 5), so a founder logs the client's answer by hand. Tested: 42 unit tests, API tests per screen with the attack list (500 checks in all). Playwright test test/delivery.mjs written but not run."
+    },
+    {
+      "name": "Posts, client first (Phase 3b step A)",
+      "state": "Built",
+      "ver": "1.8.3",
+      "note": "A post belongs to a client or to Tabish, Ali or Mehak. Reference like PO-0042. Draft 1 is the client's own words (never edited), later drafts are our edits with who and when, and a word compare shows what changed. Live LinkedIn-style preview (desktop and phone) with the see more fold, character count, post type, time and time zone, first comment. The server will not schedule or publish until the client has approved the current draft; a founder logs the yes with a note until the approval link (1.8.4). Editing after approval clears it. List grouped by client with filters. Migration 0015. Tested: 52 unit tests and API tests with the attack list. Playwright test written, not run. Files (images, PDF) come in 1.8.5."
+    },
+    {
+      "name": "Approval link and client page (Phase 3b step B)",
+      "state": "Built",
+      "ver": "1.8.4",
+      "note": "From a post that is Sent for approval, a founder makes a private link (unscrollable.studio/app/r/...). It is tied to one draft, lasts 24 hours, shows once, and a new link or taking the post out of review switches the old one off. The client opens it with no sign-in on any phone: reads the post as it will look, selects words to comment on a line, replies in threads, approves, or asks for changes. Founders reply and resolve. Approval, changes and comments land in the Inbox and Discord. Only a hash of the token is stored. Wrong guesses are throttled (30 a minute per address), the client page leaks no titles, ids or founder names, and Claude tokens and other roles cannot use or make links. Migration 0016. 62 unit tests and about 700 API checks. Checked by hand at phone width. Files come in 1.8.5."
     }
   ],
   "risks": [
@@ -201,9 +244,17 @@
     "This file is only accurate if every build updates it (rule in CLAUDE.md).",
     "iPhone may still clear home-screen app data when unused. Cannot be promised away.",
     "Offline mode shows saved data only. Changes made offline do not save.",
-    "Service worker sw.js shipped empty in 1.3.10 and 1.4.0 (a bad file write). Restored from 1.3.9. Check file sizes before zipping."
+    "Service worker sw.js shipped empty in 1.3.10 and 1.4.0 (a bad file write). Restored from 1.3.9. Check file sizes before zipping.",
+    "npm test needed a runner: test/run.mjs did not exist before 1.8.1 (npm test failed). It now starts its own local server and database. Unit tests are in test/unit, API tests in test/integration, older Playwright screen tests still sit in test/ and are run by hand.",
+    "The Client door preview (screens_c.js) and the Data export still use the old sample posts and inbox. They are replaced in phase 5. The founders never see them in the Delivery screens.",
+    "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.8.4 (19 Nov 2026): Approval link: private 24 hour link tied to one draft, client page with no sign-in (read, comment on a highlighted line, reply, approve, ask for changes), founders reply and resolve, inbox and Discord notices, link switched off when a post leaves review; migration 0016; throttle on wrong guesses",
+    "1.8.3 (19 Nov 2026): Posts are client first: client or founder owner, references (PO-0042), Draft 1 from the client and our edits, compare, live preview, time and zone, first comment, approval gate and a logged approval; migration 0015; statuses renamed Sent for approval and Changes asked",
+    "1.8.2 (19 Nov 2026): Delivery group is real: Posts (status flow, versions, publish dates on the Calendar), Inbox, Templates (Tabish approves), Audits (log moves the lead to Audit); analytics for all four plus Clients; migration 0014; fix found in the security pass: a scheduled post could lose its date",
+    "1.8.1 (19 Nov 2026): Analytics (screen in the Daily menu, Numbers strip on Today, Leads, Tasks, Calendar; GET /app/api/analytics); calendar security pass fixed three bugs (non-object request body crashed with a 500, impossible dates like 31 Feb were saved, a date or time sent as a list crashed with a 500); npm test runner and unit and integration test folders added",
+    "1.8.0 (19 Nov 2026): Calendar screen (team events plus lead, task and client dates, month and agenda, owner filter), migration 0013 events; plan written in PLAN_FULL_FUNCTIONAL.md",
     "1.7.4 (18 Nov 2026): Build is now the Command center (tabs Overview, App build, Notes, Changelog; Tabish only), replaces the 1.7.3 link; HQ.json and scripts/hq-sync.mjs; changelog shows text entries",
     "1.7.3 (18 Nov 2026): Command center button on the Build screen (opens the live dashboard in a new tab)",
     "1.7.2 (14 Nov 2026): early data fetch, loading skeleton, fresher script caching, Clients redesigned (ball, touch, journey rail, checklist, needs us today)",

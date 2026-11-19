@@ -21,7 +21,7 @@ var SEGS=['yc','a16z','b2b tech','coach'];
 var OWNERS=['Tabish','Ali','Mehak'];
 var POST_ST=[['draft','Draft'],['review','Sent for review'],['feedback','Feedback'],['approved','Approved'],['scheduled','Scheduled'],['published','Published']];
 var SECTIONS=[
- ['home','Today','home','Daily'],['leads','Leads','target','Daily'],['tasks','Tasks','check','Daily'],
+ ['home','Today','home','Daily'],['leads','Leads','target','Daily'],['tasks','Tasks','check','Daily'],['calendar','Calendar','cal','Daily'],['analytics','Analytics','chart','Daily'],
  ['clients','Clients','users','Delivery'],['posts','Posts','file','Delivery'],['inbox','Inbox','inbox','Delivery'],['templates','Templates','layers','Delivery'],['audits','Audits','clip','Delivery'],
  ['onboarding','Onboarding','check','Agreements'],['ndas','NDAs','clip','Agreements'],['contracts','Contracts','file','Agreements'],
  ['billing','Billing','receipt','Business'],['stats','Stats','chart','Business'],['contractors','Contractors','brief','Business'],['decisions','Decisions','book','Business'],

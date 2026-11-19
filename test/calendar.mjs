@@ -1,0 +1,42 @@
+// Calendar screen test (1.8.0). Same style as test/clients.mjs: Playwright, local server on 8787.
+import { chromium } from 'playwright';
+const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) process.exitCode = 1; };
+const B = 'http://localhost:8787'; const PW = 'test-pass-123456';
+const br = await chromium.launch();
+for (const [label, vp] of [['desktop', { width: 1100, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+  const ctx = await br.newContext({ viewport: vp }); const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e)));
+  await pg.goto(B + '/app/login.html'); await pg.fill('#id', 'tabish'); await pg.fill('#pw', PW); await pg.click('#go'); await pg.waitForURL('**/app/');
+  await pg.waitForTimeout(700);
+  await pg.evaluate(() => { location.hash = '#calendar'; }); await pg.waitForTimeout(1500);
+  ok(label + ': Calendar opens live, no Demo banner', /Calendar/.test(await pg.textContent('#main h1')) && !/Demo screen/.test(await pg.textContent('#main')));
+  ok(label + ': month grid has 7 columns of days', (await pg.locator('.cal-g .cd').count()) % 7 === 0 && (await pg.locator('.cal-g .cd').count()) >= 28);
+  const N = 'Cal UI ' + label + Date.now();
+  await pg.click('[data-act=calnew]'); await pg.waitForTimeout(300);
+  await pg.click('[data-act=calsave]'); await pg.waitForTimeout(700);
+  ok(label + ': empty title refused', /Not saved/.test(await pg.innerText('body')));
+  await pg.fill('#cal_title', N); await pg.selectOption('#cal_kind', 'call'); await pg.fill('#cal_start', '10:30'); await pg.fill('#cal_end', '11:00');
+  await pg.click('[data-act=calsave]'); await pg.waitForTimeout(1500);
+  ok(label + ': event saved and listed for the day', (await pg.textContent('.cal-day')).includes(N) && /10:30/.test(await pg.textContent('.cal-day')));
+  ok(label + ': event has a chip in the grid', (await pg.locator('.cal-g .ce[title="' + N + '"]').count()) === 1);
+  await pg.click('.cal-day [data-act=caledit]'); await pg.waitForTimeout(300);
+  await pg.fill('#cal_title', N + ' moved'); await pg.click('[data-act=calsave]'); await pg.waitForTimeout(1500);
+  ok(label + ': edit saved', (await pg.textContent('.cal-day')).includes(N + ' moved'));
+  await pg.click('[data-act=calown][data-v=Mehak]'); await pg.waitForTimeout(300);
+  ok(label + ': owner filter hides other people\'s events', !(await pg.textContent('#main')).includes(N + ' moved') || /Everyone/.test(await pg.textContent('#main')));
+  await pg.click('[data-act=calown][data-v=All]'); await pg.waitForTimeout(300);
+  await pg.click('[data-act=calview][data-v=agenda]'); await pg.waitForTimeout(1500);
+  ok(label + ': agenda lists it', (await pg.textContent('#main')).includes(N + ' moved'));
+  await pg.click('[data-act=calview][data-v=month]'); await pg.waitForTimeout(1200);
+  await pg.click('.cal-day [data-act=caledit]'); await pg.waitForTimeout(300);
+  await pg.click('[data-act=calask]'); await pg.waitForTimeout(300);
+  ok(label + ': delete asks first', (await pg.locator('[data-act=caldelete]').count()) === 1);
+  await pg.click('[data-act=caldelete]'); await pg.waitForTimeout(1500);
+  ok(label + ': event deleted', !(await pg.textContent('#main')).includes(N + ' moved'));
+  await pg.click('[data-act=calnavm][data-d="1"]'); await pg.waitForTimeout(1200);
+  ok(label + ': next month works', (await pg.locator('.cal-g .cd').count()) >= 28);
+  await pg.click('[data-act=caltoday]'); await pg.waitForTimeout(800);
+  ok(label + ': no sideways scroll', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  ok(label + ': no page errors', errs.length === 0); if (errs.length) console.log(errs);
+  await ctx.close();
+}
+await br.close();

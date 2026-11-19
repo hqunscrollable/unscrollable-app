@@ -10,3 +10,10 @@ Facts
 - One phase per session, one patch per phase. Patch order matters.
 - No secrets in the repo, in STATUS.json or in notes.
 - Plain words for the founders. No em dashes.
+
+Testing and security rules (Tabish, long standing, every build):
+- Test driven: write the failing test first, see it fail, then write the code, then see it pass. Say so in the report.
+- Unit tests are a must. Put pure logic in importable modules and test it with node:test (test/unit).
+- Integration tests are a must. Test the real API against the local server (test/integration), like test/calendar-api.mjs.
+- After every feature, act as the security agent and try to break it: wrong or missing login, other roles, Claude tokens, missing x-uns header, bad origin, bad and huge input, injected text (HTML in names and titles), ids that belong to something else, replayed and double requests. Fix what breaks, add a test for each, and list the findings in the report.
+- Local only. Never attack the live site. npm test must run unit and integration tests together.

@@ -1,0 +1,55 @@
+# Plan: make the UNS app fully functional (written 19 Nov 2026)
+
+Goal from Tabish: a calendar for us and for clients, analytics for every menu group and every screen, and every demo screen built for real and tested.
+
+Rules that shape the plan (from CLAUDE.md): one phase per session, one patch per phase, patch order matters, Tabish deploys (Claude cannot), update STATUS.json and `public/app/js/releases.js` at the end of every build, run `node scripts/hq-sync.mjs` before each deploy, plain words, no em dashes.
+
+## What is live and what is a demo today
+Live (real data, saved on the server): Home, Leads, Follow-ups, Tasks, Watchlist, Clients (1.7.0), Intake, What's new, My account, Developer, Build (Command center).
+
+Demo (example data only, nothing saved): Posts, Inbox, Templates, Audits, Onboarding, NDAs, Contracts, Billing, Stats, Contractors, Decisions, Settings (except the live parts), and the whole Client door (review, calendar, alerts, files). The Client door calendar is a prototype with sample dates.
+
+Database today: migrations 0001 to 0012. Tables: users, credentials, sessions, tasks, leads, lead_events, watchlist, clients, client_events, intake_forms, intake_responses, app_settings, claude_tokens, avatars, dev_notes and others. No calendar table, no analytics, no posts, billing or contract tables.
+
+## Phases
+| # | Phase | What gets built | Done means |
+|---|---|---|---|
+| 0 | Plan | This file, the map above, decisions listed below | Tabish approves the order |
+| 1 | Calendar for us | Migration 0013 `events`. New Calendar screen in the Daily group: month and agenda views, filter by owner, add, edit and delete events, link an event to a lead or a client. It also shows dates that already exist: lead next due, task due dates, client next check-in and pilot end, booked calls. Phone layout | **Built 19 Nov 2026 as 1.8.0.** API test passes (`test/calendar-api.mjs`, every check). Checked by hand at phone and desktop width. `test/calendar.mjs` (Playwright) is written but not run, because Playwright is not installed where Claude works. The "Today and next 7 days" strip on Home moved to Phase 2 with the Numbers strip. Dark mode not checked |
+| 2 | Analytics foundation and the Daily group | One `/api/analytics` endpoint computed on the server from live tables. A "Numbers" strip on Home, Leads (funnel conversion, time in stage, reply rate), Tasks (done, late, by owner), Follow-ups, Calendar (load per week). An Analytics view for the Daily menu group | **Built 19 Nov 2026 as 1.8.1.** Numbers match a hand count (unit tests on a fixture, API test on seeded data). Empty state added. Also done: security pass on the Phase 1 calendar, and `npm test` now works (runner, unit and integration folders). Not done: Playwright test `test/analytics.mjs` is written but not run; the phone shell shows the Analytics screen but not the Numbers strips; the Home "Today and next 7 days" strip was not built (the calendar load chart and follow-up counts cover it). Reply rate is shown as accept rate, because the app has no reply field |
+| 3 | Delivery group becomes real | Posts (status flow, scheduled date, feeds the calendar), Templates, Inbox (replies log), Audits, plus analytics for Clients, Posts, Inbox and Audits. Demo pills removed from these screens | **Built 19 Nov 2026 as 1.8.2** (migration 0014). One API test file per screen (posts, templates, inbox, audits), each with the attack list, plus unit tests for the rules and the analytics. Each screen saves and reloads. Notes: Inbox is a log of replies, feedback and approvals (by hand, and automatic when a post becomes approved or feedback) because client review needs the client door. Templates start empty so no sample wording is invented. The Client door preview still uses sample posts until phase 5. `test/delivery.mjs` (Playwright) is written, not run |
+| 4 | Agreements and Business | Onboarding (checklist per client), NDAs, Contracts (status, dates, renewal dates into the calendar), Billing (invoices, paid or unpaid, revenue share), Stats (replaces demo numbers), Contractors, Decisions. Analytics for each group. Money screens visible to Tabish only unless he says otherwise | One test file per screen. Billing totals checked by hand |
+| 5 | Client door and client calendar | Real client sign-in by emailed code, private link, data limited to that client. The client sees their calendar (calls, post review dates, due dates), approvals and files. Alerts by email. Claude stays blocked on the client areas as it is now | Security checks: a client can never read another client. Rate limits and lockout tested. Tabish reviews before deploy |
+| 6 | Polish and full test pass | Settings made real. Every screen checked on desktop and phone, light and dark, empty and full. Backup and restore drill. Last "Demo" pills removed. Release notes | Test list green. STATUS.json shows no demo screens left |
+
+Order reasoning: the calendar was asked for first and needs no new modules. Analytics needs real data, so it starts with the screens that are already live. Client calendar waits for the client door because it needs separate sign-in, which is the riskiest part.
+
+## What each phase ends with
+A migration file if needed, one patch, tests passing locally, `STATUS.json` updated, a `releases.js` entry, a bumped `sw.js` version, and a short list for Tabish: which patch to apply, which migration to run, what to check on the live app. Nothing is deployed by Claude.
+
+## Decisions I need from Tabish
+1. Calendar scope for Phase 1: internal only first (my suggestion), with a read-only calendar link for Google or Apple Calendar later. Or build the link in Phase 1.
+2. Who sees money screens (Billing, revenue share): Tabish only, or all three founders.
+3. Client sign-in method for Phase 5: emailed one-time code (my suggestion, the prototype already shows it), or a private link only.
+4. The open mobile look decision (playful or premium), which the screen pass still waits on.
+5. Claude access to the new tables. Today Claude can reach leads, tasks, watchlist, radar and settings, not clients or follow-ups. I will not change that without his word.
+
+## Risks
+- Size: 12 demo screens is several sessions of work, not one. The plan keeps each phase small enough to test.
+- Live data: each migration needs a backup first (`scripts/backup-db.mjs`). Migrations only add tables or columns.
+- Client door: a mistake here could show one client another's data. It gets its own phase and review.
+- Testing happens locally (`npm run db:local`, `npm run dev`, `npm test`). Claude cannot test on the live site.
+
+## Phase 3b: Posts become a full workspace (added 19 Nov 2026, priority over phase 4)
+Tabish's brief: Posts should work like MagicPost without the LinkedIn API (publishing stays by hand). The flow is client first: a client or founder gives us a draft, we file it under their name, we edit it, we send one approval link tied to one draft, the client approves or comments, then it is scheduled and published. Each post can hold a visual or a PDF, and you type its numbers in by hand. All three founders have their own posts section, next to the clients'. Approval links are valid for 24 hours. PDFs and carousels are under 15 MB.
+
+Decisions made: links last 24 hours (can be re-sent, can be revoked); post owners are clients or the three founders; Draft 1 is the client's own words and is never edited; an approval counts for one draft only; nothing can be scheduled or published until the current draft is approved; files go in Cloudflare R2 (limit 15 MB each, Tabish creates the bucket); publishing stays manual.
+
+| Step | Version | What gets built | Done means |
+|---|---|---|---|
+| A (built 19 Nov 2026) | 1.8.3 | Client-first editor. A post belongs to a client or to Tabish, Ali or Mehak. Reference like PO-0042. Draft 1 (from the client) and Draft 2, 3 (our edits) with who and when, and a compare view. Live LinkedIn-style preview (desktop and phone), character count, post type, time and time zone, first comment. Approval gate on the server: a founder logs the client's yes with a note until the link exists. Migration 0015 | Unit and API tests with the attack list. Posts screen checked by hand at phone and desktop width |
+| B (built 19 Nov 2026) | 1.8.4 | Approval link. Private link tied to one draft, valid 24 hours, revocable. Client page with no sign-in: sees the post and file, Approve or Ask for changes, comments on a highlighted line, we reply and resolve. Inbox and Discord notices | Full security pass: unguessable token, expiry, revoke, one post only, rate limits, Claude blocked, a client can never read another client |
+| C | 1.8.5 | Visuals and PDF in Cloudflare R2. Image or PDF per draft, 15 MB limit, type checked by content not name, shown in the preview and on the client page | Upload tests: wrong type, too big, renamed file, other client's file |
+| D | 1.8.6 | Manual analytics per post. Type the numbers, add readings later (day 1, 7, 30). Engagement rate worked out, bangers and flops against the median of the last 20, all-posts table, CSV export. Replaces the demo Stats screen | Numbers match a hand count |
+
+Needs from Tabish: before step C is deployed, create the bucket with `npx wrangler r2 bucket create uns-files`.
