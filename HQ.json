@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-17",
+  "updated": "2026-11-19",
   "tasks": [
     {
       "priority": "P1",
@@ -63,6 +63,84 @@
     },
     {
       "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Fix: move the yellow Comment button so it stops covering filters and cards (p27, in the top bar)",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Fix: one logo, remove the Current logo and Round emblem toggles (p27, round emblem, final logo is Mehak's)",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Fix: rename the last journey step \"Hired\" to \"Offer\" (p27, candidate side only)",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Fix: guide funnel, send the guide straight to email (p27, no code step; re-seed sample data after deploy)",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Fix: sample numbers mismatch (p27, hero and funnel both count 4 interviews)",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Deploy p27 to the dev site and re-seed the sample guide data (done 18 Nov, live shows p27)",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Send the team brief on WhatsApp (plan/TEAM_BRIEF_WHATSAPP_2026-11-18.md). Build plan: plan/BUILD_PLAN_2026-11-18.md",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Soft launch 15 or 16 Dec: plan in plan/SOFT_LAUNCH_PLAN_2026-11-18.md. Go or no-go on 12 Dec.",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Portal reskin first pass live (p32): hero, sidebar, cards, candidate journey icons. Look: design/HB_LAVISH_LOOK_v1/README.md",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Reskin next: login page, Tasks, Free guides, person sheet. Then the website. Wait for Mehak's final palette if it lands first.",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Answer her 6 open decisions (VIP price and length, 1:1 meetings, package prices, first guides, who answers Ask Katarzyna)",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Reconcile with Ali's 50 per month idea, it is not in her offer ladder",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "Build order: free layer first, then payments, VIP core, the agent, community",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
       "section": "Design system handover",
       "task": "Day 1: directory with packs for Tabish, Ali, UNS (sources found in Drive)",
       "status": "Open"
@@ -95,6 +173,60 @@
       "priority": "P1",
       "section": "Design system handover",
       "task": "Day 2: one-page \"how to push an update\" guide for Mehak and Ali",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "UNS app",
+      "task": "Deploy 1.7.4 to 1.8.4: back up the database, run migrations 0013 to 0016, run npm test and hq-sync, npm run deploy",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "UNS app",
+      "task": "After deploy, open one approval link on a phone with no sign-in to check it on the real domain",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "UNS app",
+      "task": "Create the file bucket: npx wrangler r2 bucket create uns-files (needed for 1.8.5)",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "UNS app",
+      "task": "Build 1.8.5: images and PDFs on posts (15 MB limit)",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "UNS app",
+      "task": "Build 1.8.6: manual analytics per post (type numbers in, engagement rate, bangers and flops)",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "UNS app",
+      "task": "Phase 4: Agreements and Business screens (needs the answer on who sees money screens)",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "UNS app",
+      "task": "Run the Playwright screen tests on this PC: test/calendar.mjs, analytics.mjs, delivery.mjs",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "UNS app",
+      "task": "Decide: mobile look (playful or premium), Watchlist sentence, Founders Desk personal or shared, Founder Traits direction",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "UNS app",
+      "task": "Ali and Mehak: sign in and save recovery codes. Set next action dates on the 34 new leads",
       "status": "Open"
     },
     {
@@ -215,7 +347,7 @@
         },
         {
           "label": "State",
-          "value": "STATUS.json and CLAUDE.md in that folder (live version 1.6.x at last check)"
+          "value": "STATUS.json and CLAUDE.md in that folder. The plan for making every screen real is PLAN_FULL_FUNCTIONAL.md in the same folder"
         },
         {
           "label": "Documents, brand and founder files",
@@ -236,6 +368,34 @@
         {
           "label": "Deploy",
           "value": "patches applied by hand from the PC (git am). Manual, to be improved by the UNS template."
+        },
+        {
+          "label": "Live version",
+          "value": "1.7.3 (Command center needs 1.7.4 to show this board)"
+        },
+        {
+          "label": "Built, committed, not deployed",
+          "value": "1.7.4 Command center, 1.8.0 Calendar, 1.8.1 Analytics, 1.8.2 Posts, Inbox, Templates, Audits, 1.8.3 client-first Posts, 1.8.4 client approval link. Commit fa8d5c0 on main"
+        },
+        {
+          "label": "Posts workspace (Phase 3b)",
+          "value": "client or founder owns a post, Draft 1 is the client's words, edits are new drafts, a private 24 hour link tied to one draft lets the client approve or comment on a line, nothing is scheduled or published before approval. Publishing stays manual, no LinkedIn API"
+        },
+        {
+          "label": "Next build",
+          "value": "1.8.5 images and PDFs in Cloudflare R2 (15 MB limit, needs the bucket uns-files), then 1.8.6 manual analytics per post, then Phase 4 Agreements and Business"
+        },
+        {
+          "label": "Database",
+          "value": "migrations 0013 to 0016 are not on the live database yet. Back up first with node scripts/backup-db.mjs"
+        },
+        {
+          "label": "Tests",
+          "value": "npm test runs 63 unit tests and about 710 API checks on its own temporary database. Playwright screen tests (calendar, analytics, delivery) are written but not run"
+        },
+        {
+          "label": "Blocked on Tabish",
+          "value": "mobile look (playful or premium), Watchlist sentence, Founders Desk personal or shared, Founder Traits direction, Ali and Mehak recovery codes, next action dates on the 34 new leads, who sees money screens (Phase 4)"
         }
       ]
     },
