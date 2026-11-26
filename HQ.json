@@ -1,6 +1,72 @@
 {
-  "updated": "2026-11-19",
+  "updated": "2026-11-25",
   "tasks": [
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "24 Nov: job seeker survey LIVE at https://survey.katarzynaslezak.com (landing page + 26 question survey in the app look, 10 question version at /survey/?f=quick). Results screen in the app (Survey tab) on https://hired-abroad-dev.tabishcreates.workers.dev. Katarzyna approved the survey. App code pushed to GitHub (app only). Notes: app/STATE.md, app/src/modules/survey/README.md",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "25 Nov: survey cut from 26 to 21 questions on Katarzyna's feedback (pricing and feedback questions and one duplicate support list removed; monthly budget and nationality added). Country questions are now a searchable list. Intro speaks to one person. No auto next (people need to see their answer). Small animations. Draft consent line removed from the public page (plain line now). Live on survey.katarzynaslezak.com; saved in git as \"ship 0.1.0-p35\", app code pushed to GitHub (app only) 25 Nov",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "25 Nov: survey results screen rebuilt as an at-a-glance dashboard (budget bar, top blockers, top wanted support, countries, interview confidence), Full/Quick toggle removed, old ?f=quick links open the 21 questions. Live. Saved in git (not pushed to GitHub)",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "26 Nov: staff login upgraded and LIVE (365 day sign-in that renews, show/hide password, change password, forgot password with email link, Account screen, admin makes reset links). App code pushed to GitHub (app only). Still to do: create an email service (Resend) and set RESEND_API_KEY + MAIL_FROM so reset emails send (steps in app/docs/RUNBOOK.md), save each team member's email on the Account screen. Staff app stays on hired-abroad-dev.tabishcreates.workers.dev until Hired Abroad is registered, then it gets its own domain",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "Survey: still open from the UX teardown: pick-2 counter off screen on small phones, header too tall, browser Back leaves the survey. Tabish to say go. Katarzyna to check the 21 question version",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "Favicon: tried one colour violet (rejected, not visible on dark tab bar). Live is the original four colour mark. Butter yellow #F7D45C preview made (design\favicon-mono\\preview-yellow.png), not deployed, Tabish said leave it",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "Survey: real consent and privacy wording (the public line now just says \"Yes, you can email me when it is ready.\") from Katarzyna's advisor; her OK on the notes under answers and the \"Where I would start\" ending",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "Survey link: Katarzyna's Wi-Fi could not find the new name (DNS cache, mobile data works). Fixed on Tabish's PC 25 Nov by setting DNS to 1.1.1.1 and 8.8.8.8 (router cache); Katarzyna's devices still need the same or a router restart. Backup: https://hired-abroad-dev.tabishcreates.workers.dev/survey/ (the landing page was removed 25 Nov, the root of the domain now opens the survey). Do not push the link wide in the first hours.",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "Cloudflare: Hired Abroad now runs on Tabish's PERSONAL account (tabishcreates) with its own database and the domain. The old Unscrollable dev site is still p35. Decide which account is the home, and who owns the domain (it is Katarzyna's name). Staff sign in with secrets\\remote-logins.json (dev door off).",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "24 Nov: brand direction B (Moving Clover) locked by Tabish, Katarzyna signed off. Made: client deck (artifact 3jRcrHzgPvWmG4DfdcuvPU), designer guidelines (artifact 5qDfbsrjpwQPp74MfuPNJK, design\\brand-guidelines-b), Figma file jY7tOj86sMfhBfiriukpeV, logo animations (design\\logo-animation, MP4 and SVG), transparent icon PNGs (design\\icons-png)",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "Mark B open: Mehak's sign-off to confirm, banner font, final wordmark, trademark check, one lavender page ground (#F6F4FD app vs #E6E2F9 posts), icon stroke 2 vs 1.8, print-quality headshot, proof lines (500+, 30+) unconfirmed. Figma status pill still says sign-off pending (Figma Starter tool limit)",
+      "status": "Open"
+    },
     {
       "priority": "P1",
       "section": "Hired Abroad",
@@ -10,7 +76,13 @@
     {
       "priority": "P1",
       "section": "Hired Abroad",
-      "task": "CV audit tool (2 to 3 days)",
+      "task": "CV audit tool (2 to 3 days). Status 20 Nov: 20-check rules engine built and tested (36 tests), architecture doc written, test site live at cv-audit-test.tabishcreates.workers.dev (noindex). Market research done (R-006). Tabish did not like the demo app. Next: Tabish decides photo and hobbies checks, then the 6 architecture decisions. No production build yet. Code: D:\\LADDER_MASTER_HANDOFF\\code\\cv-audit",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "CV audit rubric: decide photo (check 3) and hobbies (part of check 16): keep as faults or neutral Danish-norm notes. Tabish. See R-006",
       "status": "Open"
     },
     {
@@ -52,7 +124,13 @@
     {
       "priority": "P1",
       "section": "Hired Abroad",
-      "task": "Before real data: close the dev door, data processing agreement, consent for her contact list",
+      "task": "Dev door closed on the personal Cloudflare deployment (24 Nov)",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "Before real data: data processing agreement, consent for her contact list, consent and privacy wording for the survey email box (her advisor)",
       "status": "Open"
     },
     {
@@ -100,6 +178,24 @@
     {
       "priority": "P1",
       "section": "Katarzyna's plan",
+      "task": "Family post \"one month until I see my family\": drafted (content\\katarzyna-posts\\06-family-one-month-to-go.md), needs Katarzyna's OK and photo choice. Photo library indexed (images\\INDEX.md). Saturday: longer \"deeply human\" version she agreed to",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "December post POSTED Tue 24 Nov (Tabish's word, text in content\\katarzyna-posts\\11-december-posted-24-nov.md, photo selfie.jpeg). Open: it names LEGO, Vestas, Arla, Novo Nordisk, SimCorp (unchecked, keep the links), pinned comment, log DMs and 24h and 72h numbers",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
+      "task": "December post + 14 day calendar (24 Nov, drafted by HQ; day 1 is now done): content\\katarzyna-posts\\08-december-picture-and-checks.md and 09-14-day-calendar.md. Waits on Tabish: give to Katarzyna, decide who answers DMs. Waits on Katarzyna: OK for days 1 and 4, confirm the \"February or March\" claim, photo OK, travel date (family post says \"exactly one month\", stale), 3 or 4 sentences for day 11. Nothing scheduled",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Katarzyna's plan",
       "task": "Send the team brief on WhatsApp (plan/TEAM_BRIEF_WHATSAPP_2026-11-18.md). Build plan: plan/BUILD_PLAN_2026-11-18.md",
       "status": "Open"
     },
@@ -142,37 +238,43 @@
     {
       "priority": "P1",
       "section": "Design system handover",
-      "task": "Day 1: directory with packs for Tabish, Ali, UNS (sources found in Drive)",
+      "task": "Built 20 Nov by the Brand room (report: D:\\Projects\\brand\\HQ-REPORT.md, version 0.5.2b): directory, 5 packs (UNS and Tabish final; Ali, Mehak, Katarzyna provisional), update tool brand.cmd (84 tests), motion skill (87 tests), Katarzyna infographic skill (51 tests, installed), guide HOW-TO-UPDATE-A-PACK.md",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Design system handover",
+      "task": "Tabish: share G:\\My Drive\\brand with Mehak and Ali (edit access). Not shared yet.",
       "status": "Open"
     },
     {
       "priority": "P1",
       "section": "Design system handover",
-      "task": "Need from Tabish: the Figma or Drive link to Mehak's new lilac system. Not found yet.",
+      "task": "Tabish: pick the master copy, Drive or D:\\Projects\\brand (no two-way sync)",
       "status": "Open"
     },
     {
       "priority": "P1",
       "section": "Design system handover",
-      "task": "Need from Tabish: confirm Ali's claude_ALI_BRAND_SYSTEM.md is the new one",
+      "task": "Tabish: confirm violet v2 as Mehak's default, and that Ali's periwinkle is the newest",
       "status": "Open"
     },
     {
       "priority": "P1",
       "section": "Design system handover",
-      "task": "Day 1: Mehak's pack once her link arrives",
+      "task": "Tabish: find or approve fonts Plus Jakarta Sans and Caveat. Tabish pack has no logo files.",
       "status": "Open"
     },
     {
       "priority": "P1",
       "section": "Design system handover",
-      "task": "Day 2: motion graphics skill that reads the active pack from the directory",
+      "task": "Brand room: run the MP4 and GIF render test of the motion skill, install it in Claude, re-run tests after final edits",
       "status": "Open"
     },
     {
       "priority": "P1",
       "section": "Design system handover",
-      "task": "Day 2: one-page \"how to push an update\" guide for Mehak and Ali",
+      "task": "Katarzyna's final brand waits on her and Mehak (pack stays provisional). 24 Nov: Katarzyna signed off mark B, Mehak's sign-off still to confirm",
       "status": "Open"
     },
     {
@@ -375,7 +477,7 @@
         },
         {
           "label": "Built, committed, not deployed",
-          "value": "1.7.4 Command center, 1.8.0 Calendar, 1.8.1 Analytics, 1.8.2 Posts, Inbox, Templates, Audits, 1.8.3 client-first Posts, 1.8.4 client approval link. Commit fa8d5c0 on main"
+          "value": "1.7.4 Command center, 1.8.0 Calendar, 1.8.1 Analytics, 1.8.2 Posts, Inbox, Templates, Audits, 1.8.3 client-first Posts, 1.8.4 client approval link. Commits fa8d5c0 and e144413 on main"
         },
         {
           "label": "Posts workspace (Phase 3b)",
@@ -421,8 +523,8 @@
           "value": "00_START_HERE.md, STATUS.json, STATE.md, docs\\OPEN_WORK.md, docs\\MISTAKES.md"
         },
         {
-          "label": "Status",
-          "value": "read and reported, nothing changed. Waiting for Tabish's go and a first task."
+          "label": "Status (20 Nov)",
+          "value": "Rung Check itself unchanged, Sprint 2 hardening not started. New side project in the Ladder folder: CV audit tool at D:\\LADDER_MASTER_HANDOFF\\code\\cv-audit (rules engine, 36 tests, architecture doc docs\\CV_AUDIT_ARCHITECTURE.md, research R-006). Test site live on tabishcreates: cv-audit-test.tabishcreates.workers.dev. Take down: npx wrangler delete cv-audit-test from the cv-audit folder. Waiting on Tabish: photo and hobbies decision, six architecture decisions."
         },
         {
           "label": "Hard rules",
