@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-25",
+  "updated": "2026-11-26",
   "tasks": [
     {
       "priority": "P1",
@@ -477,7 +477,7 @@
         },
         {
           "label": "Built, committed, not deployed",
-          "value": "1.7.4 Command center, 1.8.0 Calendar, 1.8.1 Analytics, 1.8.2 Posts, Inbox, Templates, Audits, 1.8.3 client-first Posts, 1.8.4 client approval link. Commits fa8d5c0 and e144413 on main"
+          "value": "1.7.4 Command center, 1.8.0 Calendar, 1.8.1 Analytics, 1.8.2 Posts, Inbox, Templates, Audits, 1.8.3 client-first Posts, 1.8.4 client approval link. Plus the privacy page (unscrollable.studio/privacy, approved 27 Nov). Latest commit 385ccc8 on main"
         },
         {
           "label": "Posts workspace (Phase 3b)",
