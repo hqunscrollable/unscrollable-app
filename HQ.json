@@ -473,11 +473,7 @@
         },
         {
           "label": "Live version",
-          "value": "1.7.3 (Command center needs 1.7.4 to show this board)"
-        },
-        {
-          "label": "Built, committed, not deployed",
-          "value": "1.7.4 Command center, 1.8.0 Calendar, 1.8.1 Analytics, 1.8.2 Posts, Inbox, Templates, Audits, 1.8.3 client-first Posts, 1.8.4 client approval link. Plus the privacy page (unscrollable.studio/privacy, approved 27 Nov). Latest commit 385ccc8 on main"
+          "value": "1.8.4, deployed 27 Nov 2026 (Command center, Calendar, Analytics, Posts, Inbox, Templates, Audits, client-first Posts, approval link, privacy page at unscrollable.studio/privacy)"
         },
         {
           "label": "Posts workspace (Phase 3b)",
@@ -489,7 +485,7 @@
         },
         {
           "label": "Database",
-          "value": "migrations 0013 to 0016 are not on the live database yet. Back up first with node scripts/backup-db.mjs"
+          "value": "migrations up to 0016 are on the live database. Backups: node scripts/backup-db.mjs D:\\Unscrollable\\db-backups"
         },
         {
           "label": "Tests",

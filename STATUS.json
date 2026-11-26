@@ -1,18 +1,16 @@
 {
-  "updated": "2026-11-19",
-  "live": "1.7.3",
+  "updated": "2026-11-27",
+  "live": "1.8.4",
   "built": "1.8.4",
   "next": "1.8.5",
   "pending_on_pc": [
-    "Back up the live database: node scripts/backup-db.mjs",
-    "Run migrations 0013 to 0016 on the live database, in order: npx wrangler d1 migrations apply uns-app --remote",
-    "Run npm test on your PC (own throw-away database, nothing touches live data). Then node test/calendar.mjs, node test/analytics.mjs and node test/delivery.mjs with the dev server up (Playwright is not installed where Claude works)",
-    "Run node scripts/hq-sync.mjs, then deploy: npm run deploy (this ships 1.7.4 to 1.8.4 and the privacy page together)",
-    "After deploying, open one approval link from your phone, with no sign-in, to check it on the real domain. The link address comes from the live site name, so it should start with https://unscrollable.studio/app/r/",
-    "Before 1.8.5 (files): create the file storage bucket with npx wrangler r2 bucket create uns-files",
-    "After deploying, open https://unscrollable.studio/privacy and check it loads with no sign-in. Then use that link in the LinkedIn API application"
+    "Open one approval link on your phone with no sign-in (make it from a post that is Sent for approval)",
+    "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
+    "Apply for the LinkedIn Community Management API under the Unscrollable page, using https://unscrollable.studio/privacy",
+    "Add Katarzyna in Clients and put her December drafts in Posts",
+    "Before 1.8.5 (files): create the file storage bucket with npx wrangler r2 bucket create uns-files"
   ],
-  "right_now": "1.7.3 is live. 1.7.4 to 1.8.4 are built and waiting for Tabish to deploy. 1.8.4 is step B of Phase 3b: the 24 hour approval link and the client page. Next: step C, images and PDFs in R2 (needs the bucket).",
+  "right_now": "1.8.4 is live (deployed 27 Nov 2026 by Claude from Tabish's PC, after a database backup and migrations 0013 to 0016), with the privacy page at unscrollable.studio/privacy. Next: 1.8.6 post analytics (needs one LinkedIn export file and Tabish's go), 1.8.5 files (needs the R2 bucket), then the client door.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -205,43 +203,43 @@
     },
     {
       "name": "Command center (replaces Build)",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.7.4",
       "note": "The Build screen is now the Command center with tabs Overview, App build, Notes, Changelog. Tabish only. Overview reads HQ.json, made by scripts/hq-sync.mjs from TODO.md and the ROOM.md files. Run the script before each deploy. No migration."
     },
     {
       "name": "Calendar (team)",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.8.0",
       "note": "New Calendar screen in the Daily menu: month and agenda views, our own events plus lead, task and client dates, owner filter, add, edit, delete. Migration 0013 (events table). Tested locally by API (test/calendar-api.mjs, all pass) and by hand in the browser at phone and desktop width. test/calendar.mjs (Playwright) written but not run. Client calendar waits for the client door (plan phase 5). Security pass done in 1.8.1: three bugs fixed (see changelog)."
     },
     {
       "name": "Analytics (Numbers strips and Analytics screen)",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.8.1",
       "note": "New Analytics screen in the Daily menu (leads funnel, accept rate, days in each stage, away reasons, tasks, follow-ups, calendar load per week, clients) with a person filter, plus a Numbers strip on Today, Leads, Tasks and Calendar. Read only, counted on the server from live tables by GET /app/api/analytics (founders only, Claude tokens blocked). No migration. Unit tested against a hand count; API tested against the local server. Playwright test (test/analytics.mjs) written but not run. Phone shows the Analytics screen but not the strips."
     },
     {
       "name": "Delivery group: Posts, Inbox, Templates, Audits",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.8.2",
       "note": "All four screens are real and saved on the server (migration 0014). Posts: six-step status flow enforced by the server, versions, publish date that feeds the Calendar, locked once published, link must be a https LinkedIn address. Inbox: replies, feedback and approvals logged by hand, and filled automatically when a post is marked approved or feedback; unread count in the menu. Templates: starts empty (no sample wording), only Tabish approves, editing approved wording sends it back to draft. Audits: one-pager built on the server, logging it moves the lead to Audit. Analytics has new Posts, Inbox, Audits, Templates and Clients numbers and a strip on each screen. Client review of posts waits for the client door (phase 5), so a founder logs the client's answer by hand. Tested: 42 unit tests, API tests per screen with the attack list (500 checks in all). Playwright test test/delivery.mjs written but not run."
     },
     {
       "name": "Posts, client first (Phase 3b step A)",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.8.3",
       "note": "A post belongs to a client or to Tabish, Ali or Mehak. Reference like PO-0042. Draft 1 is the client's own words (never edited), later drafts are our edits with who and when, and a word compare shows what changed. Live LinkedIn-style preview (desktop and phone) with the see more fold, character count, post type, time and time zone, first comment. The server will not schedule or publish until the client has approved the current draft; a founder logs the yes with a note until the approval link (1.8.4). Editing after approval clears it. List grouped by client with filters. Migration 0015. Tested: 52 unit tests and API tests with the attack list. Playwright test written, not run. Files (images, PDF) come in 1.8.5."
     },
     {
       "name": "Approval link and client page (Phase 3b step B)",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.8.4",
       "note": "From a post that is Sent for approval, a founder makes a private link (unscrollable.studio/app/r/...). It is tied to one draft, lasts 24 hours, shows once, and a new link or taking the post out of review switches the old one off. The client opens it with no sign-in on any phone: reads the post as it will look, selects words to comment on a line, replies in threads, approves, or asks for changes. Founders reply and resolve. Approval, changes and comments land in the Inbox and Discord. Only a hash of the token is stored. Wrong guesses are throttled (30 a minute per address), the client page leaks no titles, ids or founder names, and Claude tokens and other roles cannot use or make links. Migration 0016. 62 unit tests and about 700 API checks. Checked by hand at phone width. Files come in 1.8.5."
     },
     {
       "name": "Privacy policy page",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.8.4",
       "note": "Public page at unscrollable.studio/privacy (new route in wrangler.toml), needed for the LinkedIn API application. No sign-in, no scripts, no tracking, the app's own U mark, phone friendly. Contact tabish@unscrollable.studio, Lahore address, 12 months retention, approved by Tabish 27 Nov 2026. Goes live with the next deploy; update the Last updated date to the deploy day."
     }
@@ -257,6 +255,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "Deploy (27 Nov 2026): 1.7.4 to 1.8.4 and the privacy page went live. Live database backed up first (D:\\Unscrollable\\db-backups), migrations 0013 to 0016 applied, npm test passed. Screen tests not run (no Playwright).",
     "1.8.4 (19 Nov 2026): Approval link: private 24 hour link tied to one draft, client page with no sign-in (read, comment on a highlighted line, reply, approve, ask for changes), founders reply and resolve, inbox and Discord notices, link switched off when a post leaves review; migration 0016; throttle on wrong guesses",
     "1.8.3 (19 Nov 2026): Posts are client first: client or founder owner, references (PO-0042), Draft 1 from the client and our edits, compare, live preview, time and zone, first comment, approval gate and a logged approval; migration 0015; statuses renamed Sent for approval and Changes asked",
     "1.8.2 (19 Nov 2026): Delivery group is real: Posts (status flow, versions, publish dates on the Calendar), Inbox, Templates (Tabish approves), Audits (log moves the lead to Audit); analytics for all four plus Clients; migration 0014; fix found in the security pass: a scheduled post could lose its date",
