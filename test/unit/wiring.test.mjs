@@ -41,3 +41,13 @@ test('the client approval page files exist, are public, and stay out of the serv
   assert.ok(sw.includes("'/app/r/'") && sw.includes("'/app/review'"), 'the service worker must never cache approval pages');
   assert.ok(!rd('public/app/review.js').includes('innerHTML'), 'the client page must not build HTML from text');
 });
+
+// t54: the privacy page must never go live with the draft's [brackets] still in it. This test stays red until Tabish fills them.
+test('privacy page: every [bracket] from the draft is filled in', () => {
+  const html = rd('public/privacy.html');
+  const left = html.match(/\[[^\]]{1,40}\]/g) || [];
+  assert.deepEqual(left, [], 'Tabish: fill these in public/privacy.html before deploying: ' + left.join(', '));
+});
+test('privacy page is routed to this Worker in wrangler.toml', () => {
+  assert.match(rd('wrangler.toml'), /pattern = "unscrollable\.studio\/privacy"/);
+});

@@ -7,9 +7,10 @@
     "Back up the live database: node scripts/backup-db.mjs",
     "Run migrations 0013 to 0016 on the live database, in order: npx wrangler d1 migrations apply uns-app --remote",
     "Run npm test on your PC (own throw-away database, nothing touches live data). Then node test/calendar.mjs, node test/analytics.mjs and node test/delivery.mjs with the dev server up (Playwright is not installed where Claude works)",
-    "Run node scripts/hq-sync.mjs, then deploy: npm run deploy (this ships 1.7.4 to 1.8.4 together)",
+    "Run node scripts/hq-sync.mjs, then deploy: npm run deploy (this ships 1.7.4 to 1.8.4 and the privacy page together)",
     "After deploying, open one approval link from your phone, with no sign-in, to check it on the real domain. The link address comes from the live site name, so it should start with https://unscrollable.studio/app/r/",
-    "Before 1.8.5 (files): create the file storage bucket with npx wrangler r2 bucket create uns-files"
+    "Before 1.8.5 (files): create the file storage bucket with npx wrangler r2 bucket create uns-files",
+    "After deploying, open https://unscrollable.studio/privacy and check it loads with no sign-in. Then use that link in the LinkedIn API application"
   ],
   "right_now": "1.7.3 is live. 1.7.4 to 1.8.4 are built and waiting for Tabish to deploy. 1.8.4 is step B of Phase 3b: the 24 hour approval link and the client page. Next: step C, images and PDFs in R2 (needs the bucket).",
   "blocked_on_tabish": [
@@ -237,6 +238,12 @@
       "state": "Built",
       "ver": "1.8.4",
       "note": "From a post that is Sent for approval, a founder makes a private link (unscrollable.studio/app/r/...). It is tied to one draft, lasts 24 hours, shows once, and a new link or taking the post out of review switches the old one off. The client opens it with no sign-in on any phone: reads the post as it will look, selects words to comment on a line, replies in threads, approves, or asks for changes. Founders reply and resolve. Approval, changes and comments land in the Inbox and Discord. Only a hash of the token is stored. Wrong guesses are throttled (30 a minute per address), the client page leaks no titles, ids or founder names, and Claude tokens and other roles cannot use or make links. Migration 0016. 62 unit tests and about 700 API checks. Checked by hand at phone width. Files come in 1.8.5."
+    },
+    {
+      "name": "Privacy policy page",
+      "state": "Built",
+      "ver": "1.8.4",
+      "note": "Public page at unscrollable.studio/privacy (new route in wrangler.toml), needed for the LinkedIn API application. No sign-in, no scripts, no tracking, the app's own U mark, phone friendly. Contact tabish@unscrollable.studio, Lahore address, 12 months retention, approved by Tabish 27 Nov 2026. Goes live with the next deploy; update the Last updated date to the deploy day."
     }
   ],
   "risks": [

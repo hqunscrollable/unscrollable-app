@@ -3,7 +3,10 @@ main = "src/worker.js"
 compatibility_date = "2026-10-01"
 
 # Production route. Must stay above the first [table] header, or it is read as part of that table.
-routes = [{ pattern = "unscrollable.studio/app*", zone_name = "unscrollable.studio" }]
+routes = [
+  { pattern = "unscrollable.studio/app*", zone_name = "unscrollable.studio" },
+  { pattern = "unscrollable.studio/privacy", zone_name = "unscrollable.studio" }   # public privacy policy page (t54)
+]
 
 # Static front end. The Worker runs first for everything under /app so it can
 # check the session before any page or script is served.

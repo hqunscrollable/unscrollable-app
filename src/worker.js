@@ -1775,6 +1775,14 @@ async function route(req, env, ctx) {
   const p = url.pathname.replace(/\/+$/, '') || '/';
   const method = req.method;
 
+  // Public privacy policy (t54). Plain page, no sign-in, no scripts. Served at unscrollable.studio/privacy by its own route.
+  if (p === '/privacy') {
+    if (method !== 'GET' && method !== 'HEAD') return withSec(new Response('Method not allowed', { status: 405 }));
+    const res = await env.ASSETS.fetch(new Request(new URL('/privacy.html', url.origin), { method }));
+    const out = withSec(new Response(res.body, res));
+    if (res.status === 200) out.headers.set('cache-control', 'public, max-age=60');
+    return out;
+  }
   if (p !== '/app' && !p.startsWith('/app/')) return withSec(new Response('Not found', { status: 404 }));
 
   if (p === '/app/discord' && method === 'POST') return withSec(await discordInteraction(env, req));
