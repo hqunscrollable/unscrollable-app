@@ -5,6 +5,7 @@ import {
 import { notify } from './discord.js';
 import { sendMail, emailOk } from './mail.js';
 import { wordDiff } from './diff.js';
+import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, canAdd } from './files.js';
 import { LINK_HOURS, MAX_COMMENTS, isLinkToken, linkExpiry, linkState, cleanQuote, cleanName } from './review.js';
 import { computeAnalytics, mondayOf, FOUNDERS } from './analytics.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
@@ -17,7 +18,7 @@ const SESSION_DAYS = 30;
 const COOKIE = 'uns_app';
 const TRUST_COOKIE = 'uns_dev', TRUST_DAYS = 30;     // remembered device: skips the authenticator code, never the password
 const LOCK_AFTER = 5, LOCK_MINUTES = 15;
-const PUBLIC_PAGES = new Set(['/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css',
+const PUBLIC_PAGES = new Set(['/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/js/feed.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
   '/app/sw.js', '/app/favicon.svg', '/app/icon-180.png', '/app/icon-192.png', '/app/icon-512.png', '/app/icon-maskable-512.png', '/app/manifest.webmanifest']);
 const OWNERS = ['Tabish', 'Ali', 'Mehak'];
 
@@ -799,7 +800,9 @@ async function deliveryAll(env) {
     env.DB.prepare('SELECT * FROM audits ORDER BY created_at DESC LIMIT 300').all(),
     env.DB.prepare('SELECT id, name, stage FROM clients ORDER BY name').all()
   ]);
-  return json({ today: todayStr(), posts: po.results.map(postOut), templates: tp.results, inbox: ib.results, audits: au.results.map(a => ({ ...a, fixes: safeList(a.fixes) })), clients: cl.results });
+  const pf = (await env.DB.prepare('SELECT f.post_id, f.id, f.kind, f.mime, f.size, f.name, f.w, f.h, f.position FROM post_files f JOIN posts p ON p.id = f.post_id AND p.version = f.version ORDER BY f.position, f.created_at').all()).results;
+  const byPost = {}; for (const f of pf) { const { post_id, ...rest } = f; (byPost[post_id] = byPost[post_id] || []).push(rest); }
+  return json({ today: todayStr(), posts: po.results.map((p) => ({ ...postOut(p), files: byPost[p.id] || [] })), templates: tp.results, inbox: ib.results, audits: au.results.map(a => ({ ...a, fixes: safeList(a.fixes) })), clients: cl.results });
 }
 function safeList(s) { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; } }
 
@@ -858,7 +861,8 @@ async function postGet(env, pid) {
     env.DB.prepare('SELECT id, parent_id, version, quote, text, by_name, side, resolved, created_at FROM post_comments WHERE post_id = ? ORDER BY created_at, rowid LIMIT 200').bind(pid).all()
   ]);
   const links = lk.results.map((l) => ({ ...l, state: linkState({ link: l, post, nowMs: Date.now() }) }));
-  return json({ post: postOut(post), versions: v.results, links, comments: cm.results.map((c) => ({ ...c, resolved: !!c.resolved })) });
+  const counts = Object.fromEntries((await env.DB.prepare('SELECT version, COUNT(*) AS n FROM post_files WHERE post_id = ? GROUP BY version').bind(pid).all()).results.map((x) => [x.version, x.n]));
+  return json({ post: postOut(post), versions: v.results.map((x) => ({ ...x, files: counts[x.n] || 0 })), files: await filesOf(env, pid, post.version), links, comments: cm.results.map((c) => ({ ...c, resolved: !!c.resolved })) });
 }
 async function postCompare(env, pid, url) {
   const a = url.searchParams.get('from'), c = url.searchParams.get('to');
@@ -926,6 +930,7 @@ async function postUpdate(env, user, ctx, pid, req) {
   if (bodyChanged) set.push('version = version + 1');
   stmts.push(env.DB.prepare('UPDATE posts SET ' + set.join(', ') + ' WHERE id = ?').bind(...vals, pid));
   if (bodyChanged) stmts.push(env.DB.prepare('INSERT INTO post_versions(post_id,n,body,at,by,source) SELECT id, version, ?, ?, ?, ? FROM posts WHERE id = ?').bind(body.v, t, ownerOf(user), 'us', pid));
+  if (bodyChanged) stmts.push(env.DB.prepare("INSERT INTO post_files(id,post_id,version,kind,mime,size,name,r2_key,w,h,position,created_by,created_at) SELECT 'pf_' || lower(hex(randomblob(6))), post_id, version + 1, kind, mime, size, name, r2_key, w, h, position, created_by, created_at FROM post_files WHERE post_id = ? AND version = ?").bind(pid, cur.version));
   const name = title.has ? title.v : cur.title, ref = refLabel(cur.ref_no);
   if (moved && status === 'feedback')
     stmts.push(env.DB.prepare('INSERT INTO inbox_items(id,kind,text,post_id,read,created_by,created_at) VALUES (?,?,?,?,0,?,?)').bind(id('ib_'), 'feedback', str(ref + ' "' + name + '": changes asked, draft ' + cur.version + ' (logged by ' + ownerOf(user) + ')', 1000), pid, ownerOf(user), t));
@@ -957,7 +962,9 @@ async function postDelete(env, user, pid) {
   if (cur.status !== 'draft') return bad('Only a draft can be deleted.', 409);
   const r = await env.DB.prepare("DELETE FROM posts WHERE id = ? AND status = 'draft'").bind(pid).run();
   if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
-  await env.DB.batch([env.DB.prepare('DELETE FROM post_versions WHERE post_id = ?').bind(pid), env.DB.prepare('UPDATE inbox_items SET post_id = NULL WHERE post_id = ?').bind(pid)]);
+  const keys = (await env.DB.prepare('SELECT DISTINCT r2_key FROM post_files WHERE post_id = ?').bind(pid).all()).results.map((x) => x.r2_key);
+  await env.DB.batch([env.DB.prepare('DELETE FROM post_versions WHERE post_id = ?').bind(pid), env.DB.prepare('DELETE FROM post_files WHERE post_id = ?').bind(pid), env.DB.prepare('UPDATE inbox_items SET post_id = NULL WHERE post_id = ?').bind(pid)]);
+  if (keys.length) await env.FILES.delete(keys);
   await log(env, user.login_id, 'post_deleted', 'post', pid, cur.title);
   return json({ ok: true });
 }
@@ -1119,6 +1126,7 @@ async function reviewView(env, req, token) {
     state, ref: refLabel(post.ref_no), draft: link.version, who: await personName(env, post), type: post.post_type || 'text',
     planned: post.scheduled_date ? { date: post.scheduled_date, time: post.post_time || null, tz: post.tz || null } : null,
     body: post.body, first_comment: post.first_comment || null, expires_at: link.expires_at,
+    files: (await filesOf(env, post.id, link.version)).map((f) => ({ id: f.id, kind: f.kind, mime: f.mime, name: f.name, w: f.w, h: f.h })),
     approved: state === 'approved' ? { by: viaLink ? post.approved_by.replace(/ \(approval link\)$/, '') : 'the team', at: post.approved_at } : null,
     comments: cm.results.map((c) => ({ id: c.id, parent_id: c.parent_id, draft: c.version, quote: c.quote, text: c.text, by: c.side === 'us' ? 'Team' : c.by_name, side: c.side, resolved: !!c.resolved, at: c.created_at }))
   }));
@@ -1213,6 +1221,98 @@ async function postCommentUpdate(env, pid, cid, req) {
   if (typeof b.resolved !== 'boolean') return bad('Say whether it is resolved.');
   await env.DB.prepare('UPDATE post_comments SET resolved = ? WHERE id = ?').bind(b.resolved ? 1 : 0, cid).run();
   return json({ ok: true });
+}
+
+// ---------- post files: images and PDFs (1.8.5) ----------
+const FILE_COLS = 'id, kind, mime, size, name, w, h, position';
+const canChangeFiles = (status) => status === 'draft' || status === 'feedback';
+async function filesOf(env, pid, version) {
+  return (await env.DB.prepare('SELECT ' + FILE_COLS + ' FROM post_files WHERE post_id = ? AND version = ? ORDER BY position, created_at').bind(pid, version).all()).results;
+}
+function fileResponse(obj, row) {
+  const h = new Headers();
+  h.set('content-type', row.mime);
+  h.set('content-length', String(row.size));
+  // PDFs download instead of opening in the page; images show inline. The name is encoded, so it cannot break the header.
+  h.set('content-disposition', (row.kind === 'pdf' ? 'attachment' : 'inline') + "; filename*=UTF-8''" + encodeURIComponent(row.name));
+  const res = withSec(new Response(obj.body, { status: 200, headers: h }));
+  res.headers.set('cache-control', 'private, max-age=600');
+  return res;
+}
+async function fileUpload(env, user, pid, req) {
+  if (+(req.headers.get('content-length') || 0) > MAX_FILE_BYTES) return bad('Files can be up to 15 MB.', 413);
+  const post = await env.DB.prepare('SELECT id, status, version FROM posts WHERE id = ?').bind(pid).first();
+  if (!post) return bad('Not found.', 404);
+  if (!canChangeFiles(post.status)) return bad('Move the post back to draft to change its files.', 409);
+  const buf = new Uint8Array(await req.arrayBuffer());
+  if (buf.length > MAX_FILE_BYTES) return bad('Files can be up to 15 MB.', 413);
+  if (!buf.length) return bad('The file is empty.');
+  const mime = sniffType(buf);
+  if (!mime) return bad('That file type is not allowed. Use JPG, PNG, GIF, WebP or PDF.', 415);
+  const kind = kindOf(mime);
+  const kinds = (await env.DB.prepare('SELECT kind FROM post_files WHERE post_id = ? AND version = ?').bind(pid, post.version).all()).results.map((x) => x.kind);
+  const why = canAdd(kinds, kind);
+  if (why) return bad(why, 409);
+  let raw = req.headers.get('x-file-name') || '';
+  try { raw = decodeURIComponent(raw); } catch { /* keep it as sent */ }
+  const name = cleanFileName(raw);
+  const w = kind === 'image' ? dimHint(req.headers.get('x-image-w')) : null, h = kind === 'image' ? dimHint(req.headers.get('x-image-h')) : null;
+  const fid = id('pf_'), key = 'posts/' + pid + '/' + fid, t = nowIso(), v = post.version;
+  await env.FILES.put(key, buf, { httpMetadata: { contentType: mime } });
+  // The checks again inside one statement, so uploads at the same moment cannot pass 20 images or mix a PDF in.
+  const ins = await env.DB.prepare(`INSERT INTO post_files(id,post_id,version,kind,mime,size,name,r2_key,w,h,position,created_by,created_at)
+    SELECT ?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM post_files WHERE post_id = ? AND version = ?),?,?
+    WHERE (SELECT COUNT(*) FROM post_files WHERE post_id = ? AND version = ? AND kind = 'pdf') = 0
+      AND (? = 'image' OR (SELECT COUNT(*) FROM post_files WHERE post_id = ? AND version = ?) = 0)
+      AND (SELECT COUNT(*) FROM post_files WHERE post_id = ? AND version = ?) < ?
+      AND (SELECT status FROM posts WHERE id = ?) IN ('draft','feedback') AND (SELECT version FROM posts WHERE id = ?) = ?`)
+    .bind(fid, pid, v, kind, mime, buf.length, name, key, w, h, pid, v, ownerOf(user), t, pid, v, kind, pid, v, pid, v, MAX_IMAGES, pid, pid, v).run();
+  if (!ins.meta || ins.meta.changes < 1) { await env.FILES.delete(key); return bad('That file does not fit on this post (one PDF, or up to 20 images).', 409); }
+  await log(env, user.login_id, 'post_file_added', 'post', pid, kind + ' ' + name);
+  const row = await env.DB.prepare('SELECT ' + FILE_COLS + ' FROM post_files WHERE id = ?').bind(fid).first();
+  return json(row);
+}
+async function fileGet(env, pid, fid) {
+  const row = await env.DB.prepare('SELECT * FROM post_files WHERE id = ? AND post_id = ?').bind(fid, pid).first();
+  if (!row) return bad('Not found.', 404);
+  const obj = await env.FILES.get(row.r2_key);
+  if (!obj) return bad('Not found.', 404);
+  return fileResponse(obj, row);
+}
+async function fileDelete(env, user, pid, fid) {
+  const post = await env.DB.prepare('SELECT status, version FROM posts WHERE id = ?').bind(pid).first();
+  if (!post) return bad('Not found.', 404);
+  const row = await env.DB.prepare('SELECT * FROM post_files WHERE id = ? AND post_id = ? AND version = ?').bind(fid, pid, post.version).first();
+  if (!row) return bad('Not found.', 404);
+  if (!canChangeFiles(post.status)) return bad('Move the post back to draft to change its files.', 409);
+  const r = await env.DB.prepare('DELETE FROM post_files WHERE id = ?').bind(fid).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
+  const still = await env.DB.prepare('SELECT COUNT(*) AS n FROM post_files WHERE r2_key = ?').bind(row.r2_key).first();
+  if (!still || !still.n) await env.FILES.delete(row.r2_key);   // older drafts may still point at the same stored file
+  await log(env, user.login_id, 'post_file_removed', 'post', pid, row.name);
+  return json({ ok: true });
+}
+async function fileMove(env, pid, fid, req) {
+  const b = await readJson(req);
+  const post = await env.DB.prepare('SELECT status, version FROM posts WHERE id = ?').bind(pid).first();
+  if (!post) return bad('Not found.', 404);
+  const list = await filesOf(env, pid, post.version);
+  const at = list.findIndex((f) => f.id === fid);
+  if (at < 0) return bad('Not found.', 404);
+  if (!canChangeFiles(post.status)) return bad('Move the post back to draft to change its files.', 409);
+  if (!Number.isInteger(b.position) || b.position < 0 || b.position >= list.length) return bad('Bad position.');
+  const [it] = list.splice(at, 1); list.splice(b.position, 0, it);
+  await env.DB.batch(list.map((f, i) => env.DB.prepare('UPDATE post_files SET position = ? WHERE id = ?').bind(i, f.id)));
+  return json({ ok: true });
+}
+async function reviewFile(env, req, token, fid) {
+  const x = await reviewLoad(env, req, token); if (x.res) return x.res;
+  if (GONE[x.state]) return gone(x.state);
+  const row = await env.DB.prepare('SELECT * FROM post_files WHERE id = ? AND post_id = ? AND version = ?').bind(fid, x.post.id, x.link.version).first();
+  if (!row) return noIndex(bad('Not found.', 404));
+  const obj = await env.FILES.get(row.r2_key);
+  if (!obj) return noIndex(bad('Not found.', 404));
+  return noIndex(fileResponse(obj, row));
 }
 
 // ---------- intake (founder side) ----------
@@ -1797,6 +1897,10 @@ async function route(req, env, ctx) {
       if (o && o !== url.origin) return bad('Bad origin.', 403);
     }
     // The client approval page. No sign-in: the long random link token is the credential.
+    if ((m0 = api.match(/^\/review\/([^/]+)\/files\/([^/]+)$/))) {
+      if (method === 'GET') return reviewFile(env, req, m0[1], m0[2]);
+      return noIndex(bad('Not found.', 404));
+    }
     if ((m0 = api.match(/^\/review\/([^/]+)(?:\/(approve|changes|comments))?$/))) {
       if (!m0[2] && method === 'GET') return reviewView(env, req, m0[1]);
       if (m0[2] === 'approve' && method === 'POST') return reviewApprove(env, ctx, req, m0[1]);
@@ -1847,6 +1951,12 @@ async function route(req, env, ctx) {
     if ((m = api.match(/^\/clients\/([\w]+)\/touch$/)) && method === 'POST') return clientTouch(env, user, m[1], req);
     if (api === '/delivery' && method === 'GET') return deliveryAll(env);
     if (api === '/posts' && method === 'POST') return postCreate(env, user, req);
+    if ((m = api.match(/^\/posts\/([\w]+)\/files$/)) && method === 'POST') return fileUpload(env, user, m[1], req);
+    if ((m = api.match(/^\/posts\/([\w]+)\/files\/([\w]+)$/))) {
+      if (method === 'GET') return fileGet(env, m[1], m[2]);
+      if (method === 'DELETE') return fileDelete(env, user, m[1], m[2]);
+      if (method === 'PATCH') return fileMove(env, m[1], m[2], req);
+    }
     if ((m = api.match(/^\/posts\/([\w]+)$/))) {
       if (method === 'GET') return postGet(env, m[1]);
       if (method === 'PATCH') return postUpdate(env, user, ctx, m[1], req);
@@ -1950,6 +2060,7 @@ async function route(req, env, ctx) {
   const out = withSec(res);
   // Scripts and styles are app code, not data: the browser may keep them, but must check they are current (cheap 304).
   if (/^\/app\/(js\/[\w.]+\.js|app\.css|early\.js|eye\.js)$/.test(file) && (res.status === 200 || res.status === 304)) out.headers.set('cache-control', 'private, no-cache');
+  if (/^\/app\/vendor\/pdfjs\/pdf(\.worker)?\.min\.mjs$/.test(file) && res.status === 200) { out.headers.set('cache-control', 'public, max-age=604800'); out.headers.set('content-type', 'text/javascript'); }
   return out;
 }
 

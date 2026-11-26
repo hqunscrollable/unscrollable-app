@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.8.5', date: '27 Nov 2026', title: 'Posts show the way they will look on LinkedIn',
+    what: 'You can add images or a PDF to a post, and both the editor and the client approval page now show the post as a real LinkedIn feed card.',
+    does: 'Add up to 20 images, or one PDF for a carousel, up to 15 MB each. The card cuts the text at 3 lines like LinkedIn, with a working see more and see less, shows images in LinkedIn layouts, and turns a PDF into pages you can swipe. Each draft keeps its own files, and they are frozen once a draft is sent, so the client approves exactly what will go out. The client page now leads with one clear card: whose turn it is, the plan, how long the link works, our latest reply, and a strong Approve button.',
+    friction: 'No more screenshots of how a post might look. The client sees the real thing, images and all, and approves it in one tap.',
+    where: 'Posts: open a draft and choose Add images or PDF. The preview on the right is the same card the client sees.' },
   { v: '1.8.4', date: '19 Nov 2026', title: 'Send the client one link to approve',
     what: 'When a post is Sent for approval you can make a private approval link. The client opens it on their phone or laptop with no account and no password, and sees the post the way it will look on LinkedIn.',
     does: 'The link is tied to one draft and works for 24 hours. The client can approve, ask for changes, or select words in the post and comment on exactly those words. We reply under their comment and mark it resolved. Approvals, changes and comments reach the Inbox and Discord with the post number. If we change the draft or take the post out of review, the old link switches off, so nobody approves the wrong version. Making a new link also switches the old one off, and you can stop sharing at any time.',

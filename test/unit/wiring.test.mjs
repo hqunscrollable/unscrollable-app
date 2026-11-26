@@ -51,3 +51,13 @@ test('privacy page: every [bracket] from the draft is filled in', () => {
 test('privacy page is routed to this Worker in wrangler.toml', () => {
   assert.match(rd('wrangler.toml'), /pattern = "unscrollable\.studio\/privacy"/);
 });
+
+test('1.8.5: the feed card is shared, public, built without HTML strings, and pdf.js is served from this site', () => {
+  const worker = rd('src/worker.js'), feed = rd('public/app/js/feed.js');
+  assert.ok(!feed.includes('innerHTML') && !feed.includes('insertAdjacentHTML'), 'feed.js must build the card with DOM calls only');
+  assert.ok(rd('public/app/review.html').includes('/app/js/feed.js'), 'the client page loads the feed card');
+  for (const f of ["'/app/js/feed.js'", "'/app/vendor/pdfjs/pdf.min.mjs'", "'/app/vendor/pdfjs/pdf.worker.min.mjs'"]) assert.ok(worker.includes(f), f + ' must be public');
+  for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs', 'LICENSE.txt']) assert.ok(existsSync(new URL('../../public/app/vendor/pdfjs/' + f, import.meta.url)), f);
+  assert.ok(!/https?:\/\/(?!unscrollable)/.test(feed.replace(/http:\/\/www\.w3\.org[^'"]*/g, '')), 'feed.js loads nothing from other sites');
+  assert.match(rd('wrangler.toml'), /binding = "FILES"\s+bucket_name = "uns-files"/);
+});

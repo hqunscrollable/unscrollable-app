@@ -18,7 +18,7 @@
   css.textContent = '.dv-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dv-form .w{grid-column:1/-1}@media(max-width:620px){.dv-form{grid-template-columns:minmax(0,1fr)}}'
     + '.dv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}.dv-ver{font-size:12px;color:var(--muted);padding:3px 0}'
     + '.dv-in{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.dv-in:first-child{border-top:0}.dv-in .mn{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.dv-dot{width:9px;height:9px;border-radius:50%;background:var(--brand);margin-top:6px;flex:0 0 9px}.dv-dot.r{background:transparent}'
-    + '.dv-split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}@media(max-width:820px){.dv-split{grid-template-columns:minmax(0,1fr)}}.dv-pc{width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;color:inherit;font:inherit;cursor:pointer}';
+    + '.dv-split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}@media(max-width:820px){.dv-split{grid-template-columns:minmax(0,1fr)}}.dv-files{display:grid;gap:6px;margin-top:6px}.dv-file{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px}.dv-file img{width:48px;height:48px;object-fit:cover;border-radius:6px;flex:0 0 48px}.dv-pdf{width:48px;height:48px;border-radius:6px;background:var(--tint);display:grid;place-items:center;font-weight:700;font-size:12px;flex:0 0 48px}.dv-file .mn{flex:1 1 auto;min-width:0}#p_prev{background:#f3f2ef;border-radius:12px;padding:12px}.dv-pc{width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;color:inherit;font:inherit;cursor:pointer}';
   document.head.appendChild(css);
 
   function api(method, path, body) {
@@ -77,7 +77,7 @@
     load(false);
     var h = '<div class="stack">' + head('Posts', 'A client or one of us gives a draft. We edit it, send it for approval, and publish by hand once it is approved.', '<button type="button" class="btn pri" data-act="dvpnew">New post</button>');
     h = gate(h); if (!D.data) return h;
-    if (D.post) h += postCard();
+    if (D.post) { h += postCard(); setTimeout(mountPreview, 0); }
     var all = D.data.posts, t = today();
     h += '<div class="tabs" role="group" aria-label="Show">' + FILTERS.map(function (f) { return '<button type="button" data-act="dvpfilter" data-v="' + f[0] + '" aria-pressed="' + (D.filter === f[0]) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>';
     var xs = all.filter(inFilter);
@@ -124,12 +124,13 @@
       + inp('Publish date', 'p_date', f.scheduled_date, 'type="date"' + dis) + inp('Time', 'p_time', f.post_time, 'type="time"' + dis)
       + '<label class="f w">Time zone<select id="p_tz"' + dis + '>' + opts(ZONES, f.tz || '') + '</select></label>'
       + '<div class="w"><label class="f">First comment (posted right after, optional)<textarea id="p_fc" rows="2" maxlength="1250"' + dis + '>' + esc(f.first_comment || '') + '</textarea></label></div></div>'
+      + filesBlock(f)
       + (isNew ? '<label class="cl-chk" id="p_srcrow" style="' + ((f.sel || '').indexOf('c:') === 0 ? '' : 'display:none') + '"><input type="checkbox" id="p_src" checked> <span>This is the client\'s own draft (kept as Draft 1, never edited)</span></label>' : '');
     if (!locked) h += '<div class="row"><button type="button" class="btn pri" data-act="dvpsave"' + (D.saving ? ' disabled' : '') + '>' + (isNew ? 'Add post' : 'Save') + '</button>'
       + (f.id && f.status === 'draft' ? (f.confirmDel ? '<button type="button" class="btn" data-act="dvpdel" style="margin-left:auto">Yes, delete it</button>' : '<button type="button" class="btn" data-act="dvpdelask" style="margin-left:auto">Delete</button>') : '') + '</div>';
     if (f.id && !locked) h += moves(f) + linkBlock(f);
     if (f.id) h += commentsBlock(f);
-    h += '</div><div class="stack" style="gap:10px"><div class="row" style="justify-content:space-between"><b>Preview</b><div class="seg" role="group" aria-label="Preview size"><button type="button" data-act="dvpview" data-v="desktop" aria-pressed="' + (D.view === 'desktop') + '">Desktop</button><button type="button" data-act="dvpview" data-v="phone" aria-pressed="' + (D.view === 'phone') + '">Phone</button></div></div><div id="p_prev">' + preview(f, name) + '</div>'
+    h += '</div><div class="stack" style="gap:10px"><div class="row" style="justify-content:space-between"><b>Preview</b><div class="seg" role="group" aria-label="Preview size"><button type="button" data-act="dvpview" data-v="desktop" aria-pressed="' + (D.view === 'desktop') + '">Desktop</button><button type="button" data-act="dvpview" data-v="phone" aria-pressed="' + (D.view === 'phone') + '">Phone</button></div></div><div id="p_prev"></div>'
       + (f.id ? versionsBlock(f) : '') + '</div></div></div>';
     return h;
   }
@@ -198,11 +199,67 @@
     if (D.cmp && D.cmp.id === f.id) h += '<div><div class="eyebrow" style="margin:6px 0">Draft ' + D.cmp.from + ' to draft ' + D.cmp.to + '</div>' + (D.cmp.ops ? diffHtml(D.cmp.ops) : '<div class="sm mut">Loading...</div>') + '</div>';
     return h;
   }
+
+  /* ---- the feed preview and files (1.8.5) ---- */
+  function fileUrl(f) { return '/app/api/posts/' + D.post.id + '/files/' + f.id; }
+  function openQuotes(f) { return (f.comments || []).filter(function (c) { return !c.parent_id && c.quote && !c.resolved; }).map(function (c) { return c.quote; }); }
+  function mountPreview() {
+    var box = document.getElementById('p_prev'), f = D.post; if (!box || !f || !window.UNSFeed) return;
+    var nm = f.id ? ownerName(f) : ownerNameFromSel(f);
+    D.prevKey = nm + '|' + (f.first_comment || '') + '|' + D.view;
+    box.textContent = '';
+    box.appendChild(window.UNSFeed.card({ name: nm, sub: 'Now', body: f.body || '', marks: openQuotes(f), files: f.id ? (f.files || []) : [], urlOf: fileUrl, firstComment: f.first_comment || '', size: D.view }));
+  }
+  function filesBlock(f) {
+    if (!f.id) return '<div class="sm mut">Save the post first, then add images or a PDF.</div>';
+    var fs = f.files || [], can = f.status === 'draft' || f.status === 'feedback';
+    var h = '<div><div class="row" style="justify-content:space-between"><div class="eyebrow">Images or PDF</div>' + (can ? '<button type="button" class="btn sm" data-act="dvfpick"' + (D.uploading ? ' disabled' : '') + '>Add images or PDF</button>' : '') + '</div>'
+      + '<input type="file" id="p_files" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" multiple style="display:none">';
+    if (D.uploading) h += '<div class="sm mut" style="margin:6px 0">' + esc(D.uploading) + '</div>';
+    if (!fs.length) h += '<div class="sm mut" style="margin-top:6px">' + (can ? 'Up to 20 images, or one PDF for a carousel. 15 MB each.' : 'No images or PDF on this draft.') + '</div>';
+    else h += '<div class="dv-files">' + fs.map(function (x, i) {
+      var thumb = x.kind === 'image' ? '<img src="' + esc(fileUrl(x)) + '" alt="" loading="lazy">' : '<span class="dv-pdf">PDF</span>';
+      return '<div class="dv-file">' + thumb + '<div class="mn"><div class="t" style="overflow-wrap:anywhere">' + esc(x.name) + '</div><div class="sm mut">' + esc(Math.max(1, Math.round(x.size / 1024)) + ' KB') + '</div></div>'
+        + (can ? (i > 0 ? '<button type="button" class="btn sm" data-act="dvfmove" data-id="' + esc(x.id) + '" data-to="' + (i - 1) + '" aria-label="Move earlier">&larr;</button>' : '') + (i < fs.length - 1 ? '<button type="button" class="btn sm" data-act="dvfmove" data-id="' + esc(x.id) + '" data-to="' + (i + 1) + '" aria-label="Move later">&rarr;</button>' : '') + '<button type="button" class="btn sm" data-act="dvfdel" data-id="' + esc(x.id) + '">Remove</button>' : '') + '</div>';
+    }).join('') + '</div>';
+    if (!can && f.status !== 'published') h += '<div class="sm mut" style="margin-top:6px">Files are frozen while the draft waits for approval or after it is approved. Move it back to draft to change them.</div>';
+    return h + '</div>';
+  }
+  function dims(file) {
+    return new Promise(function (res) {
+      if (!/^image\//.test(file.type)) return res(null);
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () { res({ w: im.naturalWidth, h: im.naturalHeight }); URL.revokeObjectURL(u); };
+      im.onerror = function () { res(null); URL.revokeObjectURL(u); };
+      im.src = u;
+    });
+  }
+  function upload(id, file) {
+    return dims(file).then(function (d) {
+      var h = { 'x-uns': '1', 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name || 'file') };
+      if (d) { h['x-image-w'] = String(d.w); h['x-image-h'] = String(d.h); }
+      return fetch('/app/api/posts/' + id + '/files', { method: 'POST', credentials: 'same-origin', headers: h, body: file })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error((file.name || 'File') + ': ' + (j.error || 'not saved')); return j; }); });
+    });
+  }
+  document.addEventListener('change', function (e) {
+    if (!e.target || e.target.id !== 'p_files' || !D.post || !D.post.id) return;
+    var list = [].slice.call(e.target.files || []), id = D.post.id, i = 0, errs = [];
+    if (!list.length) return;
+    (function next() {
+      if (i >= list.length) { D.uploading = ''; if (errs.length) U.toast('<b>Some files were not added.</b> ' + esc(errs.join(' '))); else U.toast(list.length === 1 ? 'File added.' : list.length + ' files added.'); return loadVersions(id).then(refresh); }
+      D.uploading = 'Uploading ' + (i + 1) + ' of ' + list.length + '...'; U.render();
+      upload(id, list[i]).catch(function (er) { errs.push(er.message); }).then(function () { i++; next(); });
+    })();
+  });
+  U.acts.dvfpick = function () { var i = document.getElementById('p_files'); if (i) i.click(); };
+  U.acts.dvfdel = function (el) { if (!D.post) return; var id = D.post.id; api('DELETE', '/posts/' + id + '/files/' + el.getAttribute('data-id')).then(function () { return loadVersions(id); }).then(function () { U.toast('Removed.'); }).catch(fail); };
+  U.acts.dvfmove = function (el) { if (!D.post) return; var id = D.post.id; api('PATCH', '/posts/' + id + '/files/' + el.getAttribute('data-id'), { position: +el.getAttribute('data-to') }).then(function () { return loadVersions(id); }).catch(fail); };
   U.acts.dvpfilter = function (el) { D.filter = el.getAttribute('data-v'); U.render(); };
   U.acts.dvpview = function (el) { D.view = el.getAttribute('data-v'); U.render(); };
   U.acts.dvpnew = function () { D.post = { id: null, title: '', body: '', sel: '', owner: ME.name || 'Tabish', scheduled_date: '', post_time: '', tz: '', first_comment: '', post_type: 'text', status: 'draft', version: 1, src: 'client' }; D.cmp = null; D.approving = false; U.render(); window.scrollTo(0, 0); };
   function openPost(p) { D.post = Object.assign({}, p, { versions: null }); D.cmp = null; D.approving = false; }
-  function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; U.render(); } }).catch(function () {}); }
+  function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; D.post.files = r.files || []; U.render(); } }).catch(function () {}); }
   U.acts.dvpopen = function (el) { var id = el.getAttribute('data-id'), p = D.data.posts.filter(function (x) { return x.id === id; })[0]; if (!p) return; openPost(p); U.render(); window.scrollTo(0, 0); loadVersions(id); };
   U.acts.dvpclose = function () { D.post = null; D.cmp = null; D.approving = false; U.render(); };
   /* keep the live preview and the counter in step with what is typed, without redrawing the form */
@@ -215,7 +272,8 @@
     if (f.id) { if (sel0.indexOf('c:') === 0) { f.client_id = sel0.slice(2); f.for_founder = null; } else if (sel0.indexOf('f:') === 0) { f.for_founder = sel0.slice(2); f.client_id = null; } }
     var c = document.getElementById('p_count'); if (c) c.textContent = f.body.length + ' of 3,000 characters';
     var s = val('p_owner'); var nm = f.id ? ownerName(f) : (s.indexOf('c:') === 0 ? clientName(s.slice(2)) : s.indexOf('f:') === 0 ? s.slice(2) : '');
-    var pv = document.getElementById('p_prev'); if (pv) pv.innerHTML = preview(f, nm);
+    var key = nm + '|' + (f.first_comment || '') + '|' + D.view;
+    if (key !== D.prevKey) mountPreview(); else if (window.UNSFeed) window.UNSFeed.setText(document.querySelector('#p_prev .uf-card'), f.body, openQuotes(f));
   });
   function pform() {
     var sel = val('p_owner'), b = { title: val('p_title').trim(), body: val('p_body'), post_type: val('p_type'), owner: val('p_writer'), scheduled_date: val('p_date') || null, post_time: val('p_time') || null, tz: val('p_tz') || null, first_comment: val('p_fc') || null };

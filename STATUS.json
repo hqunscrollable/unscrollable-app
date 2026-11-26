@@ -1,16 +1,16 @@
 {
   "updated": "2026-11-27",
   "live": "1.8.4",
-  "built": "1.8.4",
-  "next": "1.8.5",
+  "built": "1.8.5",
+  "next": "1.8.6",
   "pending_on_pc": [
-    "Open one approval link on your phone with no sign-in (make it from a post that is Sent for approval)",
-    "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
+    "Deploy 1.8.5: back up the database, run migration 0017, npm test, deploy (the R2 bucket uns-files already exists)",
+    "After deploying, add an image to a post, send the approval link and open it on your phone",
     "Apply for the LinkedIn Community Management API under the Unscrollable page, using https://unscrollable.studio/privacy",
     "Add Katarzyna in Clients and put her December drafts in Posts",
-    "Before 1.8.5 (files): create the file storage bucket with npx wrangler r2 bucket create uns-files"
+    "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.8.4 is live (deployed 27 Nov 2026 by Claude from Tabish's PC, after a database backup and migrations 0013 to 0016), with the privacy page at unscrollable.studio/privacy. Next: 1.8.6 post analytics (needs one LinkedIn export file and Tabish's go), 1.8.5 files (needs the R2 bucket), then the client door.",
+  "right_now": "1.8.4 is live. 1.8.5 (images and PDFs on posts, the real LinkedIn feed preview with a working see more, and the redesigned client approval page) is built and checked locally, not deployed. Needs migration 0017 and the R2 bucket uns-files (created 27 Nov). Next: deploy 1.8.5, then the client door for Katarzyna.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -20,9 +20,9 @@
     "Set next action dates on the 34 new leads; confirm which founders got a request"
   ],
   "next_three": [
-    "Phase 3b step C (1.8.5): image and PDF files in R2 (15 MB limit), shown in the preview and on the client page. Needs the bucket",
-    "Phase 3b step D (1.8.6): manual analytics per post",
-    "Phase 4 (Agreements and Business). Needs Tabish's answer on who sees money screens"
+    "Deploy 1.8.5 (images, PDF carousel, feed preview, new approval page)",
+    "Client door for Katarzyna: email code sign-in, she sees only her own calendar, approvals and numbers; later her own domain",
+    "1.8.6 post analytics with LinkedIn export import (needs one export file)"
   ],
   "phases": [
     {
@@ -242,6 +242,12 @@
       "state": "Deployed",
       "ver": "1.8.4",
       "note": "Public page at unscrollable.studio/privacy (new route in wrangler.toml), needed for the LinkedIn API application. No sign-in, no scripts, no tracking, the app's own U mark, phone friendly. Contact tabish@unscrollable.studio, Lahore address, 12 months retention, approved by Tabish 27 Nov 2026. Goes live with the next deploy; update the Last updated date to the deploy day."
+    },
+    {
+      "name": "Images, PDF carousel and the real feed preview (Phase 3b step C)",
+      "state": "Built",
+      "ver": "1.8.5",
+      "note": "Up to 20 images or one PDF per draft, 15 MB each, stored in the private R2 bucket uns-files and served only through the Worker. Type read from the file's bytes (JPG, PNG, GIF, WebP, PDF); SVG and everything else refused. Each draft keeps its own files; files freeze once a draft is sent for approval. One shared LinkedIn feed card (public/app/js/feed.js) in the editor and on the client page: 3-line cut with a working see more and see less, LinkedIn layouts for 1, 2, 3 and 4+ images, a PDF shown as a swipeable page carousel (pdf.js served from this site), first comment. Client page redesigned: one decision card with progress steps, headline, plan and link time, our latest reply, Phone or Desktop view, strong Approve button. Migration 0017. Checked locally at phone and desktop width."
     }
   ],
   "risks": [
@@ -255,6 +261,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.8.5 (27 Nov 2026): images and PDFs on posts (R2 bucket uns-files, migration 0017), shared LinkedIn feed card with a working see more, PDF carousel, redesigned client approval page",
     "Deploy (27 Nov 2026): 1.7.4 to 1.8.4 and the privacy page went live. Live database backed up first (D:\\Unscrollable\\db-backups), migrations 0013 to 0016 applied, npm test passed. Screen tests not run (no Playwright).",
     "1.8.4 (19 Nov 2026): Approval link: private 24 hour link tied to one draft, client page with no sign-in (read, comment on a highlighted line, reply, approve, ask for changes), founders reply and resolve, inbox and Discord notices, link switched off when a post leaves review; migration 0016; throttle on wrong guesses",
     "1.8.3 (19 Nov 2026): Posts are client first: client or founder owner, references (PO-0042), Draft 1 from the client and our edits, compare, live preview, time and zone, first comment, approval gate and a logged approval; migration 0015; statuses renamed Sent for approval and Changes asked",
