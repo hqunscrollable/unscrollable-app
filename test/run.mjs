@@ -16,6 +16,8 @@ let failed = false;
 const ONLY = process.argv[2] || '';
 // 1.9.3: a fake LinkedIn on its own port, so npm test never calls the real LinkedIn.
 const LI_PORT = process.env.UNS_TEST_LI_PORT || '8796', LI = 'http://127.0.0.1:' + LI_PORT;
+// site 1.0.0: the launch page Worker (site/wrangler.toml) runs as a second server with its own throw-away database.
+const SITE_PORT = process.env.UNS_TEST_SITE_PORT || '8797', SITE = 'http://localhost:' + SITE_PORT;
 
 // 1. unit tests (pure logic, no server)
 const unitFiles = readdirSync(join(root, 'test', 'unit')).filter(f => f.endsWith('.mjs')).map(f => join('test', 'unit', f));
@@ -23,9 +25,9 @@ console.log('== unit tests ==');
 if (spawnSync(node, ['--test', ...unitFiles], { cwd: root, stdio: 'inherit' }).status !== 0) failed = true;
 
 // 2. integration tests against a fresh local database
-const state = mkdtempSync(join(tmpdir(), 'uns-test-'));
+const state = mkdtempSync(join(tmpdir(), 'uns-test-')), siteState = mkdtempSync(join(tmpdir(), 'uns-site-test-'));
 const run = (args, opts = {}) => spawnSync(node, [wr, ...args], { cwd: root, encoding: 'utf8', ...opts });
-let server, fake;
+let server, fake, site;
 try {
   let r = run(['d1', 'migrations', 'apply', 'uns-app', '--local', '--persist-to', state]);
   if (r.status !== 0) throw new Error('migrations failed\n' + r.stdout + r.stderr);
@@ -59,19 +61,27 @@ try {
   for (let i = 0; i < 90 && !up; i++) { try { up = (await fetch(BASE + '/app/login.html')).status > 0; } catch { await new Promise(r => setTimeout(r, 1000)); } }
   if (!up) throw new Error('local server did not start');
 
+  r = run(['d1', 'migrations', 'apply', 'uns-app', '--local', '--persist-to', siteState, '-c', 'site/wrangler.toml']);
+  if (r.status !== 0) throw new Error('site migrations failed: ' + r.stdout + r.stderr);
+  site = spawn(node, [wr, 'dev', '-c', 'site/wrangler.toml', '--local', '--persist-to', siteState, '--port', SITE_PORT, '--infer-origin-from-routes=false'], { cwd: root, stdio: 'ignore' });
+  let siteUp = false;
+  for (let i = 0; i < 90 && !siteUp; i++) { try { siteUp = (await fetch(SITE + '/')).status > 0; } catch { await new Promise(r => setTimeout(r, 1000)); } }
+  if (!siteUp) throw new Error('local launch site server did not start');
+
   const files = readdirSync(join(root, 'test', 'integration')).filter(f => f.endsWith('.mjs')).filter(f => !ONLY || f.includes(ONLY)).sort();
   for (const file of files) {
     console.log('\n== integration: ' + file + ' ==');
-    const p = spawnSync(node, [join('test', 'integration', file)], { cwd: root, stdio: 'inherit', env: { ...process.env, UNS_BASE: BASE, UNS_STATE: state, UNS_FAKE_LI: LI } });
+    const p = spawnSync(node, [join('test', 'integration', file)], { cwd: root, stdio: 'inherit', env: { ...process.env, UNS_BASE: BASE, UNS_STATE: state, UNS_FAKE_LI: LI, UNS_SITE: SITE, UNS_SITE_STATE: siteState } });
     if (p.status !== 0) failed = true;
   }
 } catch (e) {
   console.error(String(e.message || e)); failed = true;
 } finally {
   if (server) { spawnSync('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); try { server.kill(); } catch { /* gone */ } }
+  if (site) { spawnSync('taskkill', ['/pid', String(site.pid), '/T', '/F'], { stdio: 'ignore' }); try { site.kill(); } catch { /* gone */ } }
   if (fake) { spawnSync('taskkill', ['/pid', String(fake.pid), '/T', '/F'], { stdio: 'ignore' }); try { fake.kill(); } catch { /* gone */ } }
   await new Promise(r => setTimeout(r, 1500));
-  try { rmSync(state, { recursive: true, force: true }); } catch { /* temp folder, fine */ }
+  for (const d of [state, siteState]) { try { rmSync(d, { recursive: true, force: true }); } catch { /* temp folder, fine */ } }
 }
 console.log(failed ? '\nTESTS FAILED' : '\nALL TESTS PASSED');
 process.exit(failed ? 1 : 0);

@@ -1,0 +1,26 @@
+# site 1.0.0: the public launch page at the root of unscrollable.studio, with the launch list signup.
+# Its own Worker, so it ships apart from the founders app (unscrollable-app, /app and /privacy).
+name = "uns-site"
+# Pinned to the hq.unscrollable@gmail.com Cloudflare account, like the app.
+account_id = "ec2f152af8a9c76d57b6cb4dc413fc64"
+main = "src/worker.js"
+compatibility_date = "2026-10-01"
+
+# Only the home page and its own files. Everything else on the domain is left alone.
+routes = [
+  { pattern = "unscrollable.studio/", zone_name = "unscrollable.studio" },
+  { pattern = "unscrollable.studio/launch*", zone_name = "unscrollable.studio" }
+]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+
+# The same database as the app (the launch list sits in launch_signups), so the founders can see it later.
+[[d1_databases]]
+binding = "DB"
+database_name = "uns-app"
+database_id = "36cd6f9f-65d1-4ee5-9547-f72e0b4891c4"
+migrations_dir = "../migrations"

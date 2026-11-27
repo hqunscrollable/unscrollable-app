@@ -5,6 +5,9 @@ ok('the page opens with no sign-in and no redirect', r.status === 200, r.status)
 ok('it is an HTML page', /text\/html/.test(r.headers.get('content-type') || ''), r.headers.get('content-type'));
 ok('it is the privacy policy', /<h1[^>]*>Privacy policy<\/h1>/i.test(html) && /Cloudflare/.test(html) && /Resend/.test(html) && /Your rights/.test(html));
 ok('LinkedIn sign-in line (1.9.3): only the member id is kept', /link LinkedIn to sign in:<\/strong> we keep your LinkedIn member id, nothing else\./.test(html));
+ok('launch list line (site 1.0.0): email only, used only for the launch', /<strong>Launch list, only if you join it on unscrollable\.studio:<\/strong> your email address, used only to tell you when we launch\./.test(html));
+ok('launch list emails are deleted within 3 months of launch', /Launch list emails are deleted within 3 months of the launch/.test(html));
+ok('Google Fonts is listed with the processors', /<li>Google Fonts \(the typefaces on our pages\)<\/li>/.test(html));
 ok('no scripts on the page', !/<script/i.test(html));
 ok('nothing loads from another site (no tracking, no web fonts)', !/(src|href)=["']https?:\/\/(?!unscrollable\.studio)/i.test(html.replace(/href="mailto:[^"]*"/g, '')));
 ok('security headers are set', r.headers.get('x-content-type-options') === 'nosniff' && /frame-ancestors 'none'/.test(r.headers.get('content-security-policy') || '') && r.headers.get('referrer-policy') === 'no-referrer');
