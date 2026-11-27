@@ -14,6 +14,7 @@ import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
 import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
 import { pktDayStart, launchSummary } from './launchlist.js';
+import { cleanPlan, dueAt, commentState, whatToSend } from './comments.js';
 import { LI_VERSION, CLAIM_MINUTES, publishTarget, publishProblem, postBody, postLink, readUpload, readPostId } from './publish.js';
 import STATUS from '../STATUS.json';
 import HQ from '../HQ.json';
@@ -879,7 +880,8 @@ async function postCreate(env, user, req) {
   await env.DB.batch([
     env.DB.prepare('INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,scheduled_date,post_time,tz,first_comment,post_type,version,ref_no,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?)')
       .bind(pid, cid.v, fo.has ? fo.v : null, title.v, text, 'draft', owner, sd.has ? sd.v : null, tm.has ? tm.v : null, tz.has ? tz.v : null, fc.has ? fc.v : null, ty.has ? ty.v : 'text', 1, ownerOf(user), t, t),
-    env.DB.prepare('INSERT INTO post_versions(post_id,n,body,at,by,source) VALUES (?,?,?,?,?,?)').bind(pid, 1, text, t, ownerOf(user), source)
+    env.DB.prepare('INSERT INTO post_versions(post_id,n,body,at,by,source) VALUES (?,?,?,?,?,?)').bind(pid, 1, text, t, ownerOf(user), source),
+    ...(fc.has && fc.v ? firstCommentStmts(env, pid, fc.v, t) : [])
   ]);
   await log(env, user.login_id, 'post_created', 'post', pid, title.v);
   const row = await env.DB.prepare('SELECT ref_no FROM posts WHERE id = ?').bind(pid).first();
@@ -895,7 +897,7 @@ async function postGet(env, pid) {
   ]);
   const links = lk.results.map((l) => ({ ...l, state: linkState({ link: l, post, nowMs: Date.now() }) }));
   const counts = Object.fromEntries((await env.DB.prepare('SELECT version, COUNT(*) AS n FROM post_files WHERE post_id = ? GROUP BY version').bind(pid).all()).results.map((x) => [x.version, x.n]));
-  return json({ post: postOut(post), versions: v.results.map((x) => ({ ...x, files: counts[x.n] || 0 })), files: await filesOf(env, pid, post.version), links, comments: cm.results.map((c) => ({ ...c, resolved: !!c.resolved })) });
+  return json({ post: postOut(post), comment_plan: planOut(await planRows(env, pid), post), versions: v.results.map((x) => ({ ...x, files: counts[x.n] || 0 })), files: await filesOf(env, pid, post.version), links, comments: cm.results.map((c) => ({ ...c, resolved: !!c.resolved })) });
 }
 async function postCompare(env, pid, url) {
   const a = url.searchParams.get('from'), c = url.searchParams.get('to');
@@ -917,6 +919,8 @@ async function postUpdate(env, user, ctx, pid, req) {
   const tm = fldTime(b), tz = fldTz(b), ty = fldType(b), fo = fldFounder(b);
   const cid = await refField(env, b, 'client_id', 'clients', 'client');
   const err = firstErr(title, body, ow, sd, cid, url, fc, tm, tz, ty, fo); if (err) return bad(err);
+  const fcChanged = fc.has && (fc.v || null) !== (cur.first_comment || null);   // 1.9.5
+  if (fcChanged && !PLAN_OPEN.includes(cur.status)) return bad(FROZEN_PLAN, 409);
   if (title.has && !title.v) return bad('Title needed.');
   if (url.has && url.v && !isLinkedInUrl(url.v)) return bad('Use the https link of the live LinkedIn post.');
   let newClient = cur.client_id, newFounder = cur.for_founder;
@@ -963,6 +967,7 @@ async function postUpdate(env, user, ctx, pid, req) {
   add('updated_at', t);
   const stmts = [];
   if (bodyChanged) set.push('version = version + 1');
+  if (fcChanged) stmts.push(...firstCommentStmts(env, pid, fc.v || null, t));
   stmts.push(env.DB.prepare('UPDATE posts SET ' + set.join(', ') + ' WHERE id = ?').bind(...vals, pid));
   if (bodyChanged) stmts.push(env.DB.prepare('INSERT INTO post_versions(post_id,n,body,at,by,source) SELECT id, version, ?, ?, ?, ? FROM posts WHERE id = ?').bind(body.v, t, ownerOf(user), 'us', pid));
   if (bodyChanged) stmts.push(env.DB.prepare("INSERT INTO post_files(id,post_id,version,kind,mime,size,name,r2_key,w,h,position,created_by,created_at) SELECT 'pf_' || lower(hex(randomblob(6))), post_id, version + 1, kind, mime, size, name, r2_key, w, h, position, created_by, created_at FROM post_files WHERE post_id = ? AND version = ?").bind(pid, cur.version));
@@ -1163,7 +1168,8 @@ async function reviewView(env, req, token) {
     body: post.body, first_comment: post.first_comment || null, expires_at: link.expires_at,
     files: (await filesOf(env, post.id, link.version)).map((f) => ({ id: f.id, kind: f.kind, mime: f.mime, name: f.name, w: f.w, h: f.h })),
     approved: state === 'approved' ? { by: viaLink ? post.approved_by.replace(/ \(approval link\)$/, '') : 'the team', at: post.approved_at } : null,
-    comments: cm.results.map((c) => ({ id: c.id, parent_id: c.parent_id, draft: c.version, quote: c.quote, text: c.text, by: c.side === 'us' ? 'Team' : c.by_name, side: c.side, resolved: !!c.resolved, at: c.created_at }))
+    comments: cm.results.map((c) => ({ id: c.id, parent_id: c.parent_id, draft: c.version, quote: c.quote, text: c.text, by: c.side === 'us' ? 'Team' : c.by_name, side: c.side, resolved: !!c.resolved, at: c.created_at })),
+    comment_plan: (await planRows(env, post.id)).map((c) => ({ n: c.n, text: c.text, after_min: c.after_min, pin: !!c.pin }))
   }));
 }
 async function reviewApprove(env, ctx, req, token) {
@@ -1243,7 +1249,7 @@ async function doorView_(env, req) {
   ]);
   await env.DB.prepare('UPDATE client_doors SET opened = opened + 1, last_opened_at = ? WHERE id = ?').bind(nowIso(), x.door.id).run();
   const li = connectionStatus(await liRow(env, 'client', cid));
-  return noIndex(json({ ...doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today }), linkedin: li }));
+  return noIndex(json({ ...doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today }), linkedin: li, comments_due: await doorCommentsDue(env, cid) }));
 }
 async function doorPost(env, x, pid) {
   if (typeof pid !== 'string' || pid.length > 40) return null;
@@ -1263,7 +1269,8 @@ async function doorPostView(env, req, pid) {
     url: post.status === 'published' ? post.url || null : null, published_at: post.published_at || null, numbers: post.status === 'published' ? numbersOf(st) : null,
     files: hidden ? [] : (await filesOf(env, post.id, post.version)).map((f) => ({ id: f.id, kind: f.kind, mime: f.mime, name: f.name, w: f.w, h: f.h })),
     approved: post.approved_at ? { at: post.approved_at, version: post.approved_version } : null,
-    comments: cm.results.map((c) => ({ id: c.id, parent_id: c.parent_id, draft: c.version, quote: c.quote, text: c.text, by: c.side === 'us' ? 'Team' : c.by_name, side: c.side, resolved: !!c.resolved, at: c.created_at }))
+    comments: cm.results.map((c) => ({ id: c.id, parent_id: c.parent_id, draft: c.version, quote: c.quote, text: c.text, by: c.side === 'us' ? 'Team' : c.by_name, side: c.side, resolved: !!c.resolved, at: c.created_at })),
+    comment_plan: hidden ? [] : planOut(await planRows(env, post.id), post).map((c) => ({ id: c.id, n: c.n, text: c.text, after_min: c.after_min, pin: c.pin, state: c.state, due_at: c.due_at }))
   }));
 }
 async function doorFile(env, req, fid) {
@@ -2008,6 +2015,90 @@ async function liRevoke(env, tokenEnc) {
       body: new URLSearchParams({ client_id: env.LINKEDIN_CLIENT_ID || '', client_secret: env.LINKEDIN_CLIENT_SECRET || '', token: t }), signal: AbortSignal.timeout(8000) });
   } catch { /* best effort: our copy is already deleted */ }
 }
+// ---------- Comments with set times (1.9.5) ----------
+// The plan lives in post_comment_plan. Rules in src/comments.js (unit tested). Editable only while the draft is ours (draft, changes asked).
+const PLAN_OPEN = ['draft', 'feedback'];
+const FROZEN_PLAN = 'Comments are frozen while the draft waits for approval, after it is approved and once it is live. Move it back to draft to change them.';
+const planRows = (env, pid) => env.DB.prepare('SELECT * FROM post_comment_plan WHERE post_id = ? ORDER BY n').bind(pid).all().then((r) => r.results);
+function planOut(rows, post, now = Date.now()) {
+  const live = post.status === 'published' ? post.published_at : null;
+  return rows.map((c) => ({ id: c.id, n: c.n, text: c.text, after_min: c.after_min, pin: !!c.pin, state: commentState(c, live, now), due_at: dueAt(live, c.after_min), done_at: c.done_at || null, done_by: c.done_by || null, pinned_at: c.pinned_at || null }));
+}
+// The old single First comment box writes comment 1 (keeping its time and pin). Empty removes comment 1 and moves the rest up.
+function firstCommentStmts(env, pid, text, t) {
+  if (text) return [env.DB.prepare('INSERT INTO post_comment_plan(id,post_id,n,text,after_min,pin,created_at,updated_at) VALUES (?,?,1,?,2,0,?,?) ON CONFLICT(post_id, n) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at').bind(id('cp_'), pid, text, t, t)];
+  return [env.DB.prepare('DELETE FROM post_comment_plan WHERE post_id = ? AND n = 1').bind(pid),
+    env.DB.prepare('UPDATE post_comment_plan SET n = -n WHERE post_id = ? AND n > 1').bind(pid),
+    env.DB.prepare('UPDATE post_comment_plan SET n = -n - 1 WHERE post_id = ? AND n < 0').bind(pid)];
+}
+async function commentPlanSave(env, user, pid, req) {
+  const b = await readJson(req);
+  const post = await env.DB.prepare('SELECT id, status FROM posts WHERE id = ?').bind(pid).first();
+  if (!post) return bad('Not found.', 404);
+  if (!PLAN_OPEN.includes(post.status)) return bad(FROZEN_PLAN, 409);
+  const c = cleanPlan(b.comments);
+  if (c.err) return bad(c.err);
+  const t = nowIso();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM post_comment_plan WHERE post_id = ?').bind(pid),
+    ...c.v.map((x) => env.DB.prepare('INSERT INTO post_comment_plan(id,post_id,n,text,after_min,pin,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').bind(id('cp_'), pid, x.n, x.text, x.after_min, x.pin ? 1 : 0, t, t)),
+    env.DB.prepare("UPDATE posts SET first_comment = ?, updated_at = ? WHERE id = ? AND status IN ('draft','feedback')").bind(c.v.length ? c.v[0].text : null, t, pid)
+  ]);
+  await log(env, user.login_id, 'comment_plan_saved', 'post', pid, c.v.length + ' comments');
+  return json({ ok: true });
+}
+// A Done (and Pinned) tick. Only once the comment is due. Ticks never change the text. A pin tick only counts on the comment marked to pin.
+async function commentTick(env, row, post, who, b) {
+  if (commentState(row, post.status === 'published' ? post.published_at : null, Date.now()) === 'waiting') return bad('This comment is not due yet.', 409);
+  const t = nowIso(), pinned = b.pinned === true && !!row.pin;
+  await env.DB.prepare('UPDATE post_comment_plan SET done_at = COALESCE(done_at, ?), done_by = COALESCE(done_by, ?), pinned_at = CASE WHEN ? = 1 THEN COALESCE(pinned_at, ?) ELSE pinned_at END, updated_at = ? WHERE id = ?')
+    .bind(t, who, pinned ? 1 : 0, t, t, row.id).run();
+  return json({ ok: true });
+}
+async function commentDone(env, user, pid, cid, req) {
+  const b = await readJson(req);
+  const row = await env.DB.prepare('SELECT * FROM post_comment_plan WHERE id = ? AND post_id = ?').bind(cid, pid).first();
+  if (!row) return bad('Not found.', 404);
+  const post = await env.DB.prepare('SELECT status, published_at FROM posts WHERE id = ?').bind(pid).first();
+  const r = await commentTick(env, row, post, ownerOf(user), b);
+  if (r.status === 200) await log(env, user.login_id, 'comment_done', 'post', pid, 'comment ' + row.n);
+  return r;
+}
+async function doorCommentDone(env, req, cid) {
+  const b = await readJson(req);
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  if (typeof cid !== 'string' || cid.length > 40) return noIndex(bad('Not found.', 404));
+  const row = await env.DB.prepare('SELECT c.*, p.status AS p_status, p.published_at AS p_live FROM post_comment_plan c JOIN posts p ON p.id = c.post_id WHERE c.id = ? AND p.client_id = ?').bind(cid, x.client.id).first();
+  if (!row) return noIndex(bad('Not found.', 404));
+  return noIndex(await commentTick(env, row, { status: row.p_status, published_at: row.p_live }, str(x.client.name, 50) + ' (door)', b));
+}
+// Her door: comments that are due (reminded) and not done yet, on her own live posts only.
+async function doorCommentsDue(env, cid) {
+  const r = await env.DB.prepare("SELECT c.id, c.post_id, c.n, c.text, c.pin, c.done_at, c.pinned_at, c.after_min, p.ref_no, p.body, p.published_at FROM post_comment_plan c JOIN posts p ON p.id = c.post_id WHERE p.client_id = ? AND p.status = 'published' AND c.reminded_at IS NOT NULL AND (c.done_at IS NULL OR (c.pin = 1 AND c.pinned_at IS NULL)) ORDER BY p.published_at, c.n LIMIT 50").bind(cid).all();
+  return r.results.map((c) => ({ id: c.id, post_id: c.post_id, ref: refLabel(c.ref_no), label: postLabel(c.body), n: c.n, text: c.text, pin: !!c.pin, needs_pin: !!c.done_at && !!c.pin && !c.pinned_at, due_at: dueAt(c.published_at, c.after_min) }));
+}
+// The 5-minute run: remind what is due, nudge what is still open 30 minutes later. Each row is claimed once.
+async function commentsTick(env, now = Date.now()) {
+  const rows = (await env.DB.prepare("SELECT c.*, p.published_at, p.ref_no, p.title, p.client_id, p.for_founder, p.owner FROM post_comment_plan c JOIN posts p ON p.id = c.post_id WHERE p.status = 'published' AND p.published_at IS NOT NULL AND (c.done_at IS NULL OR (c.pin = 1 AND c.pinned_at IS NULL)) AND (c.reminded_at IS NULL OR c.nudged_at IS NULL) LIMIT 500").all()).results;
+  const send = whatToSend(rows, now), byId = new Map(rows.map((r) => [r.id, r])), t = new Date(now).toISOString();
+  const names = new Map();
+  const clientName = async (cid) => { if (!names.has(cid)) { const c = await env.DB.prepare('SELECT name FROM clients WHERE id = ?').bind(cid).first(); names.set(cid, c ? c.name : 'the client'); } return names.get(cid); };
+  for (const [kind, ids] of [['remind', send.remind], ['nudge', send.nudge]]) {
+    for (const rid of ids) {
+      const c = byId.get(rid), col = kind === 'remind' ? 'reminded_at' : 'nudged_at';
+      const claim = await env.DB.prepare(`UPDATE post_comment_plan SET ${col} = ? WHERE id = ? AND ${col} IS NULL`).bind(t, rid).run();
+      if (!claim.meta || claim.meta.changes < 1) continue;
+      const ref = refLabel(c.ref_no), who = c.client_id ? await clientName(c.client_id) : (c.for_founder || c.owner);
+      const where = c.client_id ? ', on ' + who + "'s client door" : ', for ' + who;
+      const text = kind === 'remind'
+        ? ref + ' "' + c.title + '": comment ' + c.n + ' is due now' + (c.pin ? ' (pin it after posting)' : '') + where + ': "' + str(c.text, 300) + '"'
+        : ref + ' "' + c.title + '": comment ' + c.n + ' is still not done, due over 30 minutes ago' + where + '.';
+      await env.DB.prepare('INSERT INTO inbox_items(id,kind,text,post_id,client_id,read,created_by,created_at) VALUES (?,?,?,?,?,0,?,?)').bind(id('ib_'), 'comment', str(text, 1000), c.post_id, c.client_id || null, 'App', t).run();
+      if (kind === 'remind') await notify(env, 'alerts', ref + ' "' + c.title + '": comment ' + c.n + ' is due now on ' + who + "'s LinkedIn" + (c.pin ? ' (pin it)' : '') + '.');
+    }
+  }
+  return send;
+}
 // ---------- Publish now (1.9.4) ----------
 // One press puts an approved post on the right LinkedIn: the client's, or the founder's own (only that founder may press).
 // The rules live in src/publish.js (unit tested). A press claims the post first, so a double press or a replay sends nothing twice.
@@ -2377,6 +2468,7 @@ async function route(req, env, ctx) {
       if ((m0 = api.match(/^\/door\/posts\/([^/]+)$/)) && method === 'GET') return doorPostView(env, req, m0[1]);
       if ((m0 = api.match(/^\/door\/posts\/([^/]+)\/(approve|changes|comments)$/)) && method === 'POST') return doorAnswer(env, ctx, req, m0[1], m0[2]);
       if ((m0 = api.match(/^\/door\/linkedin\/(connect|disconnect)$/)) && method === 'POST') return doorLinkedIn(env, req, ctx, url, m0[1]);
+      if ((m0 = api.match(/^\/door\/comments\/([^/]+)\/done$/)) && method === 'POST') return doorCommentDone(env, req, m0[1]);
       return noIndex(bad('Not found.', 404));
     }
     // The client approval page. No sign-in: the long random link token is the credential.
@@ -2471,6 +2563,8 @@ async function route(req, env, ctx) {
       if (method === 'GET') return publishInfo(env, user, m[1]);
       if (method === 'POST') return postPublish(env, user, ctx, m[1], req);
     }
+    if ((m = api.match(/^\/posts\/([\w]+)\/comment-plan$/)) && method === 'PUT') return commentPlanSave(env, user, m[1], req);
+    if ((m = api.match(/^\/posts\/([\w]+)\/comment-plan\/([\w]+)\/done$/)) && method === 'POST') return commentDone(env, user, m[1], m[2], req);
     if ((m = api.match(/^\/clients\/([\w]+)\/door$/))) {
       if (method === 'POST') return doorCreate(env, user, m[1], url.origin);
       if (method === 'DELETE') return doorRevoke(env, user, m[1]);
@@ -2598,6 +2692,10 @@ export default {
     }
   },
   async scheduled(event, env, ctx) {
+    if (event.cron === '*/5 * * * *') {   // 1.9.5: comment reminders only
+      try { await commentsTick(env); } catch (e) { await notify(env, 'errors', `Comment reminders error: ${String(e && e.message || e).slice(0, 200)}`); }
+      return;
+    }
     try {
       const ok = await health(env);
       if (!ok) { await notify(env, 'errors', 'Health check failed: no active users found.'); return; }

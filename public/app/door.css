@@ -29,3 +29,5 @@ button.agenda:hover .dmain b{color:var(--brand)}
 .btnlink{display:inline-block;padding:10px 16px;border-radius:10px;background:var(--ink);color:var(--card);text-decoration:none;font-weight:600}
 .foot{font-size:13px;margin:18px 4px 0;text-align:center}
 @media(max-width:420px){.hello h1{font-size:26px}.tile b{font-size:20px}}
+/* 1.9.5: comments to post now */
+.row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row-btns button{flex:0 0 auto}

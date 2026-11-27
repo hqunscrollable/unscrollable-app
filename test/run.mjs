@@ -56,7 +56,7 @@ try {
   let liUp = false;
   for (let i = 0; i < 30 && !liUp; i++) { try { liUp = (await fetch(LI + '/_last')).status === 200; } catch { await new Promise(r => setTimeout(r, 300)); } }
   if (!liUp) throw new Error('fake LinkedIn did not start');
-  server = spawn(node, [wr, 'dev', '--local', '--persist-to', state, '--port', PORT, '--env-file', envFile, '--infer-origin-from-routes=false'], { cwd: root, stdio: 'ignore' });
+  server = spawn(node, [wr, 'dev', '--local', '--persist-to', state, '--port', PORT, '--env-file', envFile, '--infer-origin-from-routes=false', '--test-scheduled'], { cwd: root, stdio: 'ignore' });
   let up = false;
   for (let i = 0; i < 90 && !up; i++) { try { up = (await fetch(BASE + '/app/login.html')).status > 0; } catch { await new Promise(r => setTimeout(r, 1000)); } }
   if (!up) throw new Error('local server did not start');

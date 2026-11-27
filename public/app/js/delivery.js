@@ -116,8 +116,9 @@
       + '<label class="f">Post type<select id="p_type"' + dis + '>' + opts(PTYPES, f.post_type || 'text') + '</select></label><label class="f">Who writes it<select id="p_writer"' + dis + '>' + opts(PEOPLE, f.owner || ME.name) + '</select></label>'
       + inp('Publish date', 'p_date', f.scheduled_date, 'type="date"' + dis) + inp('Time', 'p_time', f.post_time, 'type="time"' + dis)
       + '<label class="f w">Time zone<select id="p_tz"' + dis + '>' + opts(ZONES, f.tz || '') + '</select></label>'
-      + '<div class="w"><label class="f">First comment (optional: you paste it under the post once it is live)<textarea id="p_fc" rows="2" maxlength="1250"' + dis + '>' + esc(f.first_comment || '') + '</textarea></label></div></div>'
+      + (isNew ? '<div class="w"><label class="f">First comment (optional: you paste it under the post once it is live)<textarea id="p_fc" rows="2" maxlength="1250"' + dis + '>' + esc(f.first_comment || '') + '</textarea></label></div>' : '') + '</div>'
       + filesBlock(f)
+      + (isNew ? '' : planBlock(f))
       + (isNew ? '<label class="cl-chk" id="p_srcrow" style="' + ((f.sel || '').indexOf('c:') === 0 ? '' : 'display:none') + '"><input type="checkbox" id="p_src" checked> <span>This is the client\'s own draft (kept as Draft 1, never edited)</span></label>' : '');
     if (!locked) h += '<div class="row"><button type="button" class="btn pri" data-act="dvpsave"' + (D.saving ? ' disabled' : '') + '>' + (isNew ? 'Add post' : 'Save') + '</button>'
       + (f.id && f.status === 'draft' ? (f.confirmDel ? '<button type="button" class="btn" data-act="dvpdel" style="margin-left:auto">Yes, delete it</button>' : '<button type="button" class="btn" data-act="dvpdelask" style="margin-left:auto">Delete</button>') : '') + '</div>';
@@ -139,6 +140,67 @@
     if (!(f.status === 'review' && D.approving)) h += nx.filter(function (n) { return n[0] !== 'approved'; }).map(function (n) { return '<button type="button" class="btn' + (n[2] && f.status !== 'review' ? ' pri' : '') + '" data-act="dvpmove" data-to="' + n[0] + '"' + (D.saving ? ' disabled' : '') + '>' + esc(n[1]) + '</button>'; }).join('') + '</div>';
     return h + '<div class="sm mut" style="margin-top:6px">Nothing can be scheduled or published until the client has approved the current draft. Saving new text makes a new draft and clears the approval.</div></div>';
   }
+
+  /* ---- Comments with set times (1.9.5) ---- */
+  var CP_STATE = { waiting: ['Waiting', 'mut'], due: ['Due now', 'warn'], pin: ['Done, pin it', 'warn'], done: ['Done', 'good'] };
+  function cpRead() {
+    if (!D.cp) return;
+    D.cp.rows = D.cp.rows.map(function (r, i) {
+      var t = document.getElementById('cp_t_' + i), m = document.getElementById('cp_m_' + i), pn = document.getElementById('cp_p_' + i);
+      return { text: t ? t.value : r.text, after_min: m ? m.value : r.after_min, pin: pn ? pn.checked : r.pin };
+    });
+  }
+  function minutesText(m) { m = Number(m) || 0; return m === 0 ? 'as it goes live' : m < 60 ? m + ' min after live' : (m % 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : (m / 60) + ' h') + ' after live'; }
+  function planBlock(f) {
+    if (!f.comment_plan) return '<div class="sm mut">Loading comments</div>';
+    var editable = f.status === 'draft' || f.status === 'feedback';
+    var h = '<div><div class="eyebrow" style="margin-bottom:6px">Comments</div><div class="sm mut" style="margin-bottom:8px">LinkedIn does not let the app post or pin comments yet. Plan them here: when each is due, the app reminds ' + (f.client_id ? 'the client on her door, and you in the Inbox and on Discord.' : 'you in the Inbox and on Discord.') + '</div>';
+    if (editable) {
+      if (!D.cp || D.cp.id !== f.id) D.cp = { id: f.id, rows: f.comment_plan.map(function (c) { return { text: c.text, after_min: c.after_min, pin: c.pin }; }) };
+      h += D.cp.rows.map(function (r, i) {
+        return '<div class="card tight" style="margin-bottom:8px"><div class="row" style="justify-content:space-between"><b>Comment ' + (i + 1) + '</b><button type="button" class="btn sm" data-act="dvcpdel" data-i="' + i + '">Remove</button></div>'
+          + '<textarea id="cp_t_' + i + '" rows="2" maxlength="1250" style="margin-top:6px">' + esc(r.text || '') + '</textarea>'
+          + '<div class="row" style="gap:12px;margin-top:6px;flex-wrap:wrap"><label class="row sm" style="gap:6px">Minutes after live <input id="cp_m_' + i + '" type="number" min="0" max="1440" step="1" inputmode="numeric" value="' + esc(String(r.after_min)) + '" style="width:90px"></label>'
+          + '<label class="row sm" style="gap:6px"><input type="radio" name="cp_pin" id="cp_p_' + i + '"' + (r.pin ? ' checked' : '') + ' style="width:18px;height:18px;min-height:0;padding:0"> Pin this one</label></div></div>';
+      }).join('');
+      h += '<div class="row" style="flex-wrap:wrap">' + (D.cp.rows.length < 5 ? '<button type="button" class="btn" data-act="dvcpadd">Add a comment</button>' : '')
+        + (D.cp.rows.some(function (r) { return r.pin; }) ? '<button type="button" class="btn" data-act="dvcpnopin">No pin</button>' : '')
+        + '<button type="button" class="btn pri" data-act="dvcpsave"' + (D.saving ? ' disabled' : '') + '>Save comments</button></div>';
+      return h + '</div>';
+    }
+    if (!f.comment_plan.length) return h + '<div class="sm mut">No comments planned for this post.</div></div>';
+    h += f.comment_plan.map(function (c, i) {
+      var st = CP_STATE[c.state] || [c.state, ''], act = c.state === 'due' || c.state === 'pin';
+      return '<div class="card tight" style="margin-bottom:8px"><div class="row" style="justify-content:space-between;gap:8px"><b>Comment ' + c.n + '</b>' + pill(st[0], st[1]) + '</div>'
+        + '<div style="white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0">' + esc(c.text) + '</div>'
+        + '<div class="sm mut">' + esc(minutesText(c.after_min)) + (c.pin ? ' · pin this one' : '') + (c.done_by ? ' · done by ' + esc(c.done_by) : '') + '</div>'
+        + (act ? '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="dvcpcopy" data-i="' + i + '">Copy</button>'
+          + (c.state === 'due' ? '<button type="button" class="btn sm pri" data-act="dvcpdone" data-id="' + esc(c.id) + '">Done</button>' : '')
+          + (c.pin ? '<button type="button" class="btn sm' + (c.state === 'pin' ? ' pri' : '') + '" data-act="dvcpdone" data-id="' + esc(c.id) + '" data-pin="1">Done and pinned</button>' : '') + '</div>' : '')
+        + '</div>';
+    }).join('');
+    if (f.status !== 'published') h += '<div class="sm mut">Frozen while the draft waits for approval or after it is approved. Move it back to draft to change them.</div>';
+    return h + '</div>';
+  }
+  U.acts.dvcpadd = function () { cpRead(); if (D.cp && D.cp.rows.length < 5) { D.cp.rows.push({ text: '', after_min: D.cp.rows.length ? 60 : 2, pin: false }); U.render(); } };
+  U.acts.dvcpdel = function (el) { cpRead(); if (D.cp) { D.cp.rows.splice(Number(el.getAttribute('data-i')), 1); U.render(); } };
+  U.acts.dvcpnopin = function () { cpRead(); if (D.cp) { D.cp.rows.forEach(function (r) { r.pin = false; }); U.render(); } };
+  U.acts.dvcpsave = function () {
+    if (D.saving || !D.post || !D.post.id || !D.cp) return; cpRead();
+    var id = D.post.id, rows = D.cp.rows.map(function (r) { return { text: String(r.text || '').trim(), after_min: Math.round(Number(r.after_min)), pin: !!r.pin }; });
+    D.saving = true;
+    api('PUT', '/posts/' + id + '/comment-plan', { comments: rows }).then(function () { D.saving = false; return refresh(); }).then(function () { U.toast('Comments saved.'); return reopen(id); }).catch(fail);
+  };
+  U.acts.dvcpcopy = function (el) {
+    var c = D.post && D.post.comment_plan && D.post.comment_plan[Number(el.getAttribute('data-i'))]; if (!c) return;
+    try { navigator.clipboard.writeText(c.text).then(function () { U.toast('Comment copied.'); }, function () { U.toast('Could not copy. Select the text and copy it.'); }); } catch (e) { U.toast('Could not copy. Select the text and copy it.'); }
+  };
+  U.acts.dvcpdone = function (el) {
+    if (D.saving || !D.post || !D.post.id) return; var id = D.post.id;
+    D.saving = true;
+    api('POST', '/posts/' + id + '/comment-plan/' + encodeURIComponent(el.getAttribute('data-id')) + '/done', el.getAttribute('data-pin') ? { pinned: true } : {})
+      .then(function () { D.saving = false; U.toast('Ticked.'); return loadVersions(id); }).catch(fail);
+  };
 
   /* ---- Publish now (1.9.4): one press puts an approved post on the right LinkedIn ---- */
   function pubKey(f) { return f.id + ':' + f.status + ':' + f.version; }
@@ -313,14 +375,14 @@
   U.acts.dvpview = function (el) { if (!window.UNSFeed) return; D.view = window.UNSFeed.pickSize(el.getAttribute('data-v'), D.view); window.UNSFeed.saveSize(store(), VIEWKEY, D.view); U.render(); };
   U.acts.dvpnew = function () { D.post = { id: null, title: '', body: '', sel: '', owner: ME.name || 'Tabish', scheduled_date: '', post_time: '', tz: '', first_comment: '', post_type: 'text', status: 'draft', version: 1, src: 'client' }; D.cmp = null; D.approving = false; U.render(); window.scrollTo(0, 0); };
   function openPost(p) { D.post = Object.assign({}, p, { versions: null }); D.cmp = null; D.approving = false; }
-  function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; D.post.files = r.files || []; U.render(); } }).catch(function () {}); }
+  function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; D.post.files = r.files || []; D.post.comment_plan = r.comment_plan || []; D.cp = null; U.render(); } }).catch(function () {}); }
   U.acts.dvpopen = function (el) { var id = el.getAttribute('data-id'), p = D.data.posts.filter(function (x) { return x.id === id; })[0]; if (!p) return; openPost(p); U.render(); window.scrollTo(0, 0); loadVersions(id); };
   U.acts.dvpclose = function () { D.post = null; D.cmp = null; D.approving = false; U.render(); };
   /* keep the live preview and the counter in step with what is typed, without redrawing the form */
   U.inputs = U.inputs || {};
   document.addEventListener('input', function (e) {
     var t = e.target; if (!t || !D.post || !t.id || t.id.indexOf('p_') !== 0) return;
-    var f = D.post; f.body = val('p_body'); f.first_comment = val('p_fc'); f.post_type = val('p_type'); f.title = val('p_title'); f.scheduled_date = val('p_date'); f.post_time = val('p_time'); f.tz = val('p_tz'); f.owner = val('p_writer') || f.owner;
+    var f = D.post; f.body = val('p_body'); if (document.getElementById('p_fc')) f.first_comment = val('p_fc'); f.post_type = val('p_type'); f.title = val('p_title'); f.scheduled_date = val('p_date'); f.post_time = val('p_time'); f.tz = val('p_tz'); f.owner = val('p_writer') || f.owner;
     var sel0 = val('p_owner'); f.sel = sel0;
     var sr = document.getElementById('p_srcrow'); if (sr) sr.style.display = sel0.indexOf('c:') === 0 ? '' : 'none';
     if (f.id) { if (sel0.indexOf('c:') === 0) { f.client_id = sel0.slice(2); f.for_founder = null; } else if (sel0.indexOf('f:') === 0) { f.for_founder = sel0.slice(2); f.client_id = null; } }
@@ -330,7 +392,8 @@
     if (key !== D.prevKey) mountPreview(); else if (window.UNSFeed) [].forEach.call(document.querySelectorAll('#p_prev .uf-card'), function (c) { window.UNSFeed.setText(c, f.body, openQuotes(f)); });
   });
   function pform() {
-    var sel = val('p_owner'), b = { title: val('p_title').trim(), body: val('p_body'), post_type: val('p_type'), owner: val('p_writer'), scheduled_date: val('p_date') || null, post_time: val('p_time') || null, tz: val('p_tz') || null, first_comment: val('p_fc') || null };
+    var sel = val('p_owner'), b = { title: val('p_title').trim(), body: val('p_body'), post_type: val('p_type'), owner: val('p_writer'), scheduled_date: val('p_date') || null, post_time: val('p_time') || null, tz: val('p_tz') || null, };
+    if (document.getElementById('p_fc')) b.first_comment = val('p_fc') || null;
     if (sel.indexOf('c:') === 0) { b.client_id = sel.slice(2); b.for_founder = null; } else if (sel.indexOf('f:') === 0) { b.for_founder = sel.slice(2); b.client_id = null; } else { b.client_id = null; b.for_founder = null; }
     return b;
   }
@@ -340,7 +403,11 @@
     if (!b.client_id && !b.for_founder) { U.toast('Choose whose post it is first.'); return; }
     if (!f.id) { var src = document.getElementById('p_src'); b.source = b.client_id && src && src.checked ? 'client' : 'us'; }
     D.saving = true;
-    (f.id ? api('PATCH', '/posts/' + f.id, b).then(function () { return f.id; }) : api('POST', '/posts', b).then(function (r) { return r.id; }))
+    var cpRows = null;   // 1.9.5: the main Save also saves the comment plan, so edits there are never lost
+    if (f.id && D.cp && D.cp.id === f.id && (f.status === 'draft' || f.status === 'feedback')) { cpRead(); cpRows = D.cp.rows.map(function (r) { return { text: String(r.text || '').trim(), after_min: Math.round(Number(r.after_min)), pin: !!r.pin }; }); }
+    (f.id ? (cpRows ? api('PUT', '/posts/' + f.id + '/comment-plan', { comments: cpRows }) : Promise.resolve(null))
+        .then(function () { return api('PATCH', '/posts/' + f.id, b).catch(function (e) { if (cpRows && e.message === 'Nothing to change.') return null; throw e; }); }).then(function () { return f.id; })
+      : api('POST', '/posts', b).then(function (r) { return r.id; }))
       .then(function (id) { D.saving = false; return refresh().then(function () { U.toast(f.id ? 'Saved.' : 'Post added.'); return reopen(id); }); }).catch(fail);
   };
   U.acts.dvpmove = function (el) {

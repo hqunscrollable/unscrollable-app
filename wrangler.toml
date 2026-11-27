@@ -35,7 +35,7 @@ bucket_name = "uns-files"
 
 # Cron: weekly health check and Monday all-clear.
 [triggers]
-crons = ["0 4 * * 1", "30 3 * * *"]
+crons = ["0 4 * * 1", "30 3 * * *", "*/5 * * * *"]   # 1.9.5: */5 is the comment reminders only
 
 # Secrets (set in the Cloudflare dashboard or with `wrangler secret put`, never in this file):
 #   TOTP_KEY          32 random bytes, base64. Encrypts two-factor secrets.

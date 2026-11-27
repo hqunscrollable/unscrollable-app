@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.5', date: '28 Nov 2026', title: 'Comments with set times, and reminders when each is due',
+    what: 'Plan up to five comments for a post, each a set number of minutes after it goes live, and mark one to pin. The app reminds the right person when each one is due.',
+    does: 'In the post editor, the Comments block holds each comment, its minutes after live and Pin this one. The client sees them on the approval link and approves them with the post. Once the post is live, the app checks every 5 minutes: for our own posts you get an Inbox line and a Discord alert; for client posts the client sees Comments to post now on her door, with Copy, Done and Done and pinned, and you get a copy. Anything still open 30 minutes later gets one more nudge. LinkedIn does not let apps post or pin comments yet, so the comment itself is still posted by hand.',
+    friction: 'No more forgetting the first comment or the follow-ups, and no more chasing the client to post hers.',
+    where: 'Posts: open a draft, the Comments block under the files. Live posts show each comment as Waiting, Due now or Done. Client door: the card at the top.' },
   { v: '1.9.4', date: '28 Nov 2026', title: 'Publish now: approved posts go to LinkedIn with one press',
     what: 'An approved post can now go live on LinkedIn from the app, on the client\'s LinkedIn or your own, with its images or PDF.',
     does: 'Open an Approved or Scheduled post. The Publish on LinkedIn box says whose LinkedIn it goes to. Press Publish now, then Yes, post it now. The post goes live, gets marked Published with its link, and the first comment shows ready to copy. Client posts can be sent by any founder; your own posts only by you. If LinkedIn says no, the post stays Approved and you see why. If the connection drops halfway, the app holds the post until you check LinkedIn, so it never goes out twice.',

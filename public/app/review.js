@@ -68,6 +68,14 @@
     busy = true; errBox.textContent = '';
     api('POST', '/comments', body).then(function () { busy = false; quote = ''; open = ''; return load(); }).catch(function (e) { busy = false; errBox.textContent = e.message; });
   }
+  /* 1.9.5: the comments planned for after the post goes live. The client approves them with the post. Shown as text only. */
+  function planCard() {
+    var list = D.comment_plan || []; if (!list.length) return null;
+    var after = function (m) { return m === 0 ? 'as it goes live' : m < 60 ? m + ' min after it goes live' : (m % 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : (m / 60) + ' h') + ' after it goes live'; };
+    var box = el('section', { 'class': 'card' }, [el('h2', { text: 'Planned comments' }), el('p', { 'class': 'mute', text: 'These go under the post after it is live. Approving the draft approves these too.' })]);
+    list.forEach(function (c) { box.appendChild(el('div', { 'class': 'cm' }, [el('div', { 'class': 'by', text: 'Comment ' + c.n + ' · ' + after(c.after_min) + (c.pin ? ' · pinned' : '') }), el('div', { 'class': 't', text: c.text })])); });
+    return box;
+  }
   function comments() {
     var tops = D.comments.filter(function (c) { return !c.parent_id; });
     var box = el('section', { 'class': 'card' }, [el('h2', { text: 'Comments' + (tops.length ? ' (' + tops.length + ')' : '') })]);
@@ -93,6 +101,7 @@
     app.textContent = '';
     app.appendChild(hero());
     app.appendChild(feed());
+    var pc = planCard(); if (pc) app.appendChild(pc);
     if (D.state === 'open' && (open === 'approve' || open === 'changes')) app.appendChild(answerForm());
     app.appendChild(comments());
     if (D.state === 'open' && open !== 'approve' && open !== 'changes')

@@ -49,9 +49,10 @@
     var w = D.waiting.length;
     app.appendChild(el('header', { 'class': 'hello' }, [el('p', { 'class': 'mute', text: 'Your content with Unscrollable' }), el('h1', { text: 'Hi ' + String(D.name).split(' ')[0] }), D.company ? el('p', { 'class': 'mute', text: D.company }) : null]));
 
-    var hero = el('section', { 'class': 'card hero' + (w ? '' : ' state-approved') }, [el('h2', { 'class': 'big', text: w ? (w === 1 ? 'One post needs your yes' : w + ' posts need your yes') : 'Nothing needs you right now' }),
+    var hero = el('section', { 'class': 'card hero' + (w ? '' : ' state-approved') }, [el('h2', { 'class': 'big', text: w ? (w === 1 ? 'One post needs your yes' : w + ' posts need your yes') : ((D.comments_due || []).length ? 'No drafts need your yes right now' : 'Nothing needs you right now') }),
       el('p', { 'class': 'lead', text: w ? 'Open each one, read it the way it will look on LinkedIn, then approve it or tell us what to change.' : 'We will show new drafts here as soon as they are ready for you.' })]);
     if (w) hero.appendChild(el('div', { 'class': 'dlist' }, D.waiting.map(function (x) { return row({ label: x.label, ref: x.ref, sub: 'Draft ' + x.draft + (x.date ? ', planned ' + day(x.date) : '') }, 'Review', function () { openPost(x.id); }); })));
+    var dc = dueCard(); if (dc) app.appendChild(dc);
     app.appendChild(hero);
 
     var N = D.numbers;
@@ -166,12 +167,50 @@
     api('POST', '/posts/' + encodeURIComponent(P.id) + '/' + (kind === 'approve' ? 'approve' : 'changes'), kind === 'approve' ? { draft: P.draft } : { draft: P.draft, note: note })
       .then(function () { busy = false; return openPost(P.id); }).catch(function (e) { busy = false; if (e.status === 409) { errBox.textContent = e.message; } else errBox.textContent = e.message; });
   }
+  /* ---------- comments with set times (1.9.5) ---------- */
+  function copyText(text, msg) {
+    var done = function (ok) { msg.textContent = ok ? 'Copied. Paste it under your post on LinkedIn.' : 'Could not copy. Hold the text to select it and copy.'; };
+    try { navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
+  }
+  function tickComment(id, pinned, msg) {
+    if (busy) return; busy = true;
+    api('POST', '/comments/' + encodeURIComponent(id) + '/done', pinned ? { pinned: true } : {}).then(function () { busy = false; load(); }).catch(function (e) { busy = false; msg.textContent = e.message; });
+  }
+  function dueCard() {
+    var list = D.comments_due || []; if (!list.length) return null;
+    var box = el('section', { 'class': 'card hero' }, [el('h2', { 'class': 'big', text: list.length === 1 ? 'One comment to post now' : list.length + ' comments to post now' }),
+      el('p', { 'class': 'lead', text: 'Copy each one, post it as a comment under your post on LinkedIn, then tap Done here.' })]);
+    list.forEach(function (c) {
+      var msg = el('p', { 'class': 'hint', role: 'status' });
+      var btns = [el('button', { type: 'button', text: 'Copy', on: { click: function () { copyText(c.text, msg); } } })];
+      if (!c.needs_pin) btns.push(el('button', { type: 'button', 'class': c.pin ? '' : 'pri', text: 'Done', on: { click: function () { tickComment(c.id, false, msg); } } }));
+      if (c.pin) btns.push(el('button', { type: 'button', 'class': 'pri', text: c.needs_pin ? 'I pinned it' : 'Done and pinned', on: { click: function () { tickComment(c.id, true, msg); } } }));
+      box.appendChild(el('div', { 'class': 'cm' }, [
+        el('div', { 'class': 'by', text: 'Comment ' + c.n + ' on ' + c.label + '  ·  ' + c.ref + (c.pin ? '  ·  pin this one at the top' : '') }),
+        c.needs_pin ? el('p', { 'class': 'hint', text: 'Posted. Now pin it: tap the three dots on your comment and choose Pin.' }) : null,
+        el('div', { 'class': 't', text: c.text }), el('div', { 'class': 'row-btns' }, btns), msg]));
+    });
+    return box;
+  }
+  var CP_LABEL = { waiting: 'Coming', due: 'Due now', pin: 'Pin it', done: 'Done' };
+  function after(m) { return m === 0 ? 'as it goes live' : m < 60 ? m + ' min after it goes live' : (m % 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : (m / 60) + ' h') + ' after it goes live'; }
+  function planCard() {
+    var list = P.comment_plan || []; if (!list.length) return null;
+    var box = el('section', { 'class': 'card' }, [el('h2', { text: 'Planned comments' }),
+      el('p', { 'class': 'mute', text: P.status === 'published' ? 'We remind you here when each one is due.' : 'These go under the post after it is live. We remind you here when each one is due.' })]);
+    list.forEach(function (c) {
+      box.appendChild(el('div', { 'class': 'cm' }, [el('div', { 'class': 'by' }, ['Comment ' + c.n + ' · ' + after(c.after_min) + (c.pin ? ' · pin this one' : ''), P.status === 'published' ? el('span', { 'class': 'tag', text: CP_LABEL[c.state] || c.state }) : null]),
+        el('div', { 'class': 't', text: c.text })]));
+    });
+    return box;
+  }
   function post() {
     app.textContent = '';
     app.appendChild(el('div', { 'class': 'backbar' }, [el('button', { type: 'button', 'class': 'back', text: '< All your posts', on: { click: back } })]));
     app.appendChild(postHero());
     var nc = numbersCard(); if (nc) app.appendChild(nc);
     app.appendChild(feed());
+    var pc = planCard(); if (pc) app.appendChild(pc);
     if (P.can_answer && (open === 'approve' || open === 'changes')) app.appendChild(answerForm());
     app.appendChild(comments());
     if (P.can_answer && open !== 'approve' && open !== 'changes')
