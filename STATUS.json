@@ -5,10 +5,9 @@
   "next": "1.9.2",
   "pending_on_pc": [
     "Open the shout-outs post approval link on your phone and on desktop: the GIF should show whole in portrait. Then send it to Katarzyna",
-    "Launch page (site 1.0.0, its own Worker, does not touch the app): 1) npx wrangler d1 migrations apply uns-app --remote -c site/wrangler.toml (adds the launch list tables; it also applies 0019 if 1.9.3 is not live yet, which only adds tables) 2) npx wrangler deploy -c site/wrangler.toml 3) open https://unscrollable.studio/ . If it still shows the Hostinger page, the domain address record at Cloudflare must be set to proxied (orange cloud): Claude walks you through it",
     "After the launch page is live: the app privacy page has the launch list line, so deploy the app too (any app deploy carries it)",
     "Deploy 1.9.1.2 (no database change). Then open one post with a long first paragraph in Phone view, and the same post in the LinkedIn app on your phone: see more should fall on about the same line",
-    "Deploy 1.9.3 after 1.9.1.2 (patch order matters): git am uns-1.9.3.patch, then the new database table: npx wrangler d1 migrations apply uns-app --remote (migration 0019, only adds tables), then npx wrangler deploy",
+    "Deploy 1.9.3 after 1.9.1.2 (patch order matters): git am uns-1.9.3.patch, then npx wrangler deploy (migration 0019 is already on the live database since 28 Nov, applied with the launch page)",
     "For 1.9.3 LinkedIn: in the LinkedIn developer portal, Auth tab, add the redirect URL https://unscrollable.studio/app/api/linkedin/callback (and http://localhost:8795/app/api/linkedin/callback for local tests)",
     "For 1.9.3 sign-in: in the LinkedIn developer portal, Products tab, check that Sign In with LinkedIn using OpenID Connect is added to the Unscrollable App (it gives openid profile email)",
     "For 1.9.3: set the two Worker secrets on your PC: npx wrangler secret put LINKEDIN_CLIENT_ID, then npx wrangler secret put LINKEDIN_CLIENT_SECRET (paste them only into those prompts, never in chat or files). Until they are set, Connect LinkedIn and Sign in with LinkedIn say LinkedIn is not set up yet and nothing else changes",
@@ -19,7 +18,7 @@
     "Send one LinkedIn post analytics export (XLSX or CSV) so the numbers can be imported instead of typed",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.1.1 is live (28 Nov 2026). Built, not deployed: 1.9.1.2 (post preview on Phone, Desktop or Both) and 1.9.3 (Connect LinkedIn and Sign in with LinkedIn). Deploy 1.9.1.2 first, then 1.9.3. LinkedIn needs the redirect URL, the OpenID product check and two secrets before it works. Next: 1.9.2 LinkedIn export import, then 1.9.4 Publish now. Also built, not deployed: launch page site 1.0.0 (countdown to 20 December at unscrollable.studio, its own Worker uns-site, deploys apart from the app).",
+  "right_now": "1.9.1.1 is live (28 Nov 2026). Built, not deployed: 1.9.1.2 (post preview on Phone, Desktop or Both) and 1.9.3 (Connect LinkedIn and Sign in with LinkedIn). Deploy 1.9.1.2 first, then 1.9.3. LinkedIn needs the redirect URL, the OpenID product check and two secrets before it works. Next: 1.9.2 LinkedIn export import, then 1.9.4 Publish now. Launch page site 1.0.0 is LIVE at unscrollable.studio (28 Nov 2026, Worker uns-site, version 7138e8b9): countdown to 20 December and the launch list. Migrations 0019 and 0020 are applied on the live database.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -297,7 +296,7 @@
     },
     {
       "name": "Launch page: countdown to 20 December with the launch list (unscrollable.studio, Worker uns-site)",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "site 1.0.0"
     }
   ],
@@ -312,6 +311,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "site 1.0.0 deployed (28 Nov 2026): unscrollable.studio shows the launch countdown; database backed up first; migrations 0019 and 0020 applied on live",
     "site 1.0.0 (28 Nov 2026): launch page at the root of unscrollable.studio as its own Worker (uns-site): hook mark animation that stops a scrolling feed, countdown to 00:00 on 20 Dec Pakistan time, then Launching any moment; launch list signup (email only, same answer for everyone, hidden bot field, 5 tries per address per 10 minutes, 300 an hour overall); migration 0020; privacy page lines for the launch list and Google Fonts",
     "1.9.3 (28 Nov 2026): Connect LinkedIn (founders, contractors, clients and the client door), status with the 60 day run-out warning, disconnect that deletes and revokes, and Sign in with LinkedIn that keeps two-factor and never makes accounts; migration 0019; privacy page line",
     "1.9.1.2 (28 Nov 2026): post preview opens on Phone and remembers the choice, phone card edge to edge, Both shows phone and desktop together",
