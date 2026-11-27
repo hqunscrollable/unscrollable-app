@@ -12,7 +12,8 @@
     "Send one LinkedIn post analytics export (XLSX or CSV) so the numbers can be imported instead of typed",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "For 1.9.3 LinkedIn posting: in the LinkedIn app's Auth tab add the redirect URL https://unscrollable.studio/app/api/linkedin/callback (and http://localhost:8795/app/api/linkedin/callback)",
-    "For 1.9.3: set the Worker secrets LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET on your PC (npx wrangler secret put), and pick one LinkedIn account for a real test post"
+    "For 1.9.3: set the Worker secrets LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET on your PC (npx wrangler secret put), and pick one LinkedIn account for a real test post",
+    "For 1.9.3 sign-in: in the LinkedIn developer portal, Products tab, check that Sign In with LinkedIn using OpenID Connect is added to the Unscrollable App"
   ],
   "right_now": "1.9.1.1 is live (28 Nov 2026). 1.9.1.2 is built, not deployed: the post preview opens on Phone, remembers Phone, Desktop or Both on this device, the phone card runs edge to edge like the LinkedIn app, and Both shows the phone and desktop cards together. Next: send Katarzyna the shout-outs approval link, then 1.9.2 LinkedIn export import.",
   "blocked_on_tabish": [
@@ -25,7 +26,7 @@
   ],
   "next_three": [
     "1.9.2: import post numbers from a LinkedIn analytics export (needs one export file)",
-    "1.9.3: LinkedIn posting: Connect LinkedIn, Publish now on approved posts, disconnect and delete (plan written, needs the redirect URL and two secrets)",
+    "1.9.3: LinkedIn base and Sign in with LinkedIn (connect, status, disconnect, one-tap sign-in that keeps two-factor), then 1.9.4 Publish now on approved posts. Plan written, needs the redirect URL, the OpenID product check and two secrets",
     "Phase 4: Agreements and Business (needs who sees money screens)"
   ],
   "phases": [
@@ -273,10 +274,10 @@
       "note": "One image or GIF in the LinkedIn feed card keeps its real shape: portrait down to 3:4 (was 4:5) and landscape up to 1.91:1, no landscape guess when the size is unknown. The Worker reads width and height from the file header (GIF, PNG, JPG, WebP) and only falls back to the browser hint when it cannot, so uploads made without the hint (scripts, some browsers) now save a size. The card also reads the size from the picture once it loads, which fixes files saved before this build. Same card on the editor preview (phone 375 px, desktop 555 px), the approval link and the client door. No migration. Tested: unit tests for the ratio and the header reader (including hostile JPGs), integration checks on upload, checked in a browser with the real 3:4 shout-outs GIF."
     },
     {
-      "name": "LinkedIn posting",
+      "name": "LinkedIn sign-in and posting",
       "state": "Planned",
-      "ver": "1.9.3",
-      "note": "Connect LinkedIn (OAuth, w_member_social), Publish now on approved posts with images or PDF, connection status and 60 day expiry warning, disconnect and delete. Plan in PLAN_FULL_FUNCTIONAL.md, Phase 5b. API analytics and Page posting wait for the Community Management API after the Wyoming LLC."
+      "ver": "1.9.3 and 1.9.4",
+      "note": "1.9.3: Connect LinkedIn (OAuth), status and 60 day expiry warning, disconnect and delete, and Sign in with LinkedIn for founders who linked their account (no new accounts from LinkedIn, two-factor still asked, one-use state tied to the browser). 1.9.4: Publish now on approved posts with images or PDF. Plan in PLAN_FULL_FUNCTIONAL.md, Phase 5b. API analytics and Page posting wait for the Community Management API after the Wyoming LLC."
     },
     {
       "name": "Phone first post preview",

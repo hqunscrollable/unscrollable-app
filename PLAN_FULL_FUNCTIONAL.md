@@ -54,7 +54,7 @@ Decisions made: links last 24 hours (can be re-sent, can be revoked); post owner
 
 Needs from Tabish: before step C is deployed, create the bucket with `npx wrangler r2 bucket create uns-files`.
 
-## Phase 5b: LinkedIn posting (planned 27 Nov 2026, after 1.9.2, as 1.9.3)
+## Phase 5b: LinkedIn sign-in and posting (planned 27 Nov 2026, sign-in added 28 Nov 2026; 1.9.3 connect and sign-in, 1.9.4 publish)
 
 Why: today a founder copies an approved post into LinkedIn by hand. With the existing LinkedIn app ("Unscrollable App", Share on LinkedIn approved, scope w_member_social) the app can publish an approved post to the person's own profile. Analytics through the API waits for the Community Management API, which needs the Wyoming LLC (see the HQ LinkedIn and LLC note), so post numbers stay typed in or imported (1.9.2).
 
@@ -76,5 +76,29 @@ Tests and security (as always: failing test first)
 - API: against a fake LinkedIn server inside the test run (no real LinkedIn calls in npm test). Connect, callback with a wrong or replayed state, publish twice at once (only one goes out), publish a draft or an unapproved draft (refused), another client's post or token (refused), disconnect, contractor and Claude tokens (refused), missing x-uns, bad origin.
 - Tokens never appear in any answer, log or error message; the redirect only goes back to our own site.
 - One real publish to the test account, by hand, after Tabish says yes.
+
+### Sign in with LinkedIn (added 28 Nov 2026, Tabish asked for it)
+
+Why: one tap to get into the app on a phone, without typing a password. It is an extra door, not a replacement: the password and two-factor stay.
+
+Split: 1.9.3 builds the shared LinkedIn base (Connect, status, disconnect) plus Sign in with LinkedIn. 1.9.4 adds Publish now on top. Each is its own patch.
+
+How it works
+1. Link first, from inside the app. A signed-in founder (or contractor) presses Connect LinkedIn in Settings. That one connection is used for posting (1.9.4) and, with a switch "Let me sign in with LinkedIn" (on by default, can be turned off), for signing in. We store the LinkedIn member id (the sub from LinkedIn's OpenID answer) on the connection. One LinkedIn account links to one person here, and one person has one LinkedIn. Client connections (from Clients or the client door) are only ever for posting, never for signing in.
+2. No new accounts from LinkedIn. If a LinkedIn account is not linked to anyone, the answer is the same plain message for every case: "This LinkedIn is not linked to an account here. Sign in with your password, then link it in Settings." Nothing says whether a person or email exists.
+3. Sign-in page: a Sign in with LinkedIn button under the password form. It goes to linkedin.com asking only for openid profile email (never the posting permission). Back on our callback, the server swaps the code for a token server to server, reads the member id from LinkedIn's userinfo, and throws that sign-in token away at once. It is never stored.
+4. Same rules as the password door: the account must be active, not locked, not waiting for a password setup. If two-factor is on and the device is not remembered, no session yet: the page asks for the 6 digit code (or a recovery code) using a short one-use ticket that lasts 5 minutes. Wrong codes count toward the same lock as wrong passwords.
+5. The state value is random, one use, 10 minutes, tied to this browser by a cookie and to its purpose (sign-in or connect), so a connect state cannot be used to sign in and nobody can sign someone into another account (login CSRF). After sign-in the only place it goes is /app/.
+6. Every LinkedIn sign-in is logged ("login" with "linkedin"), and a sign-in from a new device is posted to the alerts channel like a recovery code is today. Disconnecting LinkedIn also switches off sign-in with it.
+7. Claude tokens can never link or use LinkedIn sign-in.
+
+Needs from Tabish (in addition to the list above)
+- In the LinkedIn developer portal, Products tab: check that "Sign In with LinkedIn using OpenID Connect" is added to the Unscrollable App (it gives openid profile email).
+- The same redirect URL and the same two secrets cover both sign-in and posting.
+- The privacy page gets one line: if you link LinkedIn for sign-in we keep your LinkedIn member id, nothing else.
+
+Tests and security for sign-in (failing test first, fake LinkedIn server in npm test)
+- Unit: state create and check (purpose, expiry, one use, browser cookie), matching a member id to a person, the two-factor ticket.
+- API: unknown LinkedIn gets the generic message; replayed state, expired state, state from another browser, connect state used for sign-in, all refused; inactive, locked and must-reset people refused; two-factor person gets no session without the code; ticket replay and wrong codes refused and counted toward the lock; linking a LinkedIn that is already linked to someone else refused; switch off sign-in then try it, refused; disconnect then try it, refused; Claude token and contractor rules; missing x-uns and bad origin on the POST routes; LinkedIn returning an error or junk handled without a 500; no token or code in any answer, log or error.
 
 Not in this phase: company Page posting, analytics from the API, follower growth (all need the Community Management API after the LLC).
