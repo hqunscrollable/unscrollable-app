@@ -102,3 +102,35 @@ Tests and security for sign-in (failing test first, fake LinkedIn server in npm 
 - API: unknown LinkedIn gets the generic message; replayed state, expired state, state from another browser, connect state used for sign-in, all refused; inactive, locked and must-reset people refused; two-factor person gets no session without the code; ticket replay and wrong codes refused and counted toward the lock; linking a LinkedIn that is already linked to someone else refused; switch off sign-in then try it, refused; disconnect then try it, refused; Claude token and contractor rules; missing x-uns and bad origin on the POST routes; LinkedIn returning an error or junk handled without a 500; no token or code in any answer, log or error.
 
 Not in this phase: company Page posting, analytics from the API, follower growth (all need the Community Management API after the LLC).
+
+## Phase 5c: Comments with set times (planned 28 Nov 2026, build 1.9.5)
+
+Why: the first comment and the follow-up comments matter for reach, and today they rely on memory. LinkedIn does not let our app post comments yet (that needs the Community Management API after the LLC) and, as far as we know, no app can pin a comment. So the app plans every comment, reminds the right person at the right moment with the text ready to copy, and keeps score.
+
+Decisions (Tabish, 28 Nov 2026)
+- Client posts: the reminder goes to the client on her client door (the comment must come from her own LinkedIn). The founder in charge gets a copy so they can nudge her.
+- Founder reminders: the in-app Inbox and the Discord alerts channel (no preference given, so the recommended default).
+- Timing: minutes after the post goes live (no preference given, so the recommended default). Works even when a post goes out early or late.
+
+What it does
+1. Comment plan on each post: up to 5 comments. Each has its text (up to 1,250 characters), minutes after live (0 to 1,440; the first comment starts at 2), and "Pin this one" (at most one per post). The old single First comment box becomes comment 1, and existing first comments are moved into it.
+2. The plan can be edited until the post is live, then it is locked except for the ticks. It is shown on the approval link and the client door preview, so the client approves the comments with the post.
+3. The clock starts when the post goes live: Publish now, or Mark published by hand. Each comment is due at live time plus its minutes.
+4. A new 5-minute cron finds comments that are due and not yet reminded, claims each one once (so two runs never send two reminders), and:
+   - our own post: an Inbox line for that founder with the text and a Done tick, plus a Discord alert;
+   - a client post: a "Your comment is ready" card on her client door with Copy and Done, plus an Inbox copy and a Discord alert for the founder in charge.
+   The 5-minute cron only does this job; the daily health check and the Monday message stay on their own times.
+5. Right after Publish now the app already shows comment 1 ready to copy (as in 1.9.4), so the first comment never waits for the cron.
+6. Done and Pinned ticks: by the founder (post editor or Inbox) or by the client (her door, only her own posts). A comment marked "Pin this one" asks for both Done and Pinned. The post editor shows each comment as Waiting, Due, Done or Pinned.
+7. A missed comment (not Done 30 minutes after it was due) gets one more nudge, Inbox only.
+8. Later, when the LLC access arrives: the same plan posts the comments by itself. Pinning stays a tap in LinkedIn unless LinkedIn adds it.
+
+Data: migration 0022 adds post_comment_plan (id, post_id, n, text, after_min, pin, reminded_at, nudged_at, done_at, done_by, pinned_at, created_at, updated_at) and copies posts.first_comment into it. posts.first_comment stays for older screens until they are moved over.
+
+Tests and security (failing test first)
+- Unit: plan checks (count, length, minutes range, one pin), due times from live time, which comments are due or missed at a given moment.
+- API: save and edit the plan, locked after live; the cron run through wrangler's test-scheduled address: due comments reminded once, a second run sends nothing, nothing before live, the nudge after 30 minutes.
+- Door: only her own posts' comments, only ticks (never the text), wrong or missing door code, another client's comment id, replayed and double ticks.
+- Founders only in the app; contractors, Claude tokens, missing x-uns and bad origin refused. HTML in comment text shown as text everywhere, including Discord.
+
+Needs from Tabish: nothing new. No LinkedIn change, no secrets.

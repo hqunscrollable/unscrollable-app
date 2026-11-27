@@ -24,9 +24,9 @@
     "Set next action dates on the 34 new leads; confirm which founders got a request"
   ],
   "next_three": [
+    "1.9.5: Comments with set times. Up to 5 comments per post, each minutes after live, one can be marked Pin this one; reminders in the Inbox and Discord, and on the client door for client posts; Done and Pinned ticks. Plan: PLAN_FULL_FUNCTIONAL.md, Phase 5c",
     "1.9.2: import post numbers from a LinkedIn analytics export (needs one export file)",
-    "Phase 4: Agreements and Business (needs who sees money screens)",
-    "Comments: a time for the first comment, with a reminder (posting and pinning comments through LinkedIn need more access, see the plan)"
+    "Phase 4: Agreements and Business (needs who sees money screens)"
   ],
   "phases": [
     {
@@ -318,6 +318,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "Plan (28 Nov 2026): Phase 5c Comments with set times (1.9.5). Client posts remind the client on her door; founders get Inbox and Discord; times are minutes after live",
     "1.9.4 deployed (28 Nov 2026, version 0ad36074): database backed up, migration 0021 applied, app deployed. Checked: app 1.9.4, sign-in message says My account, publish refuses signed out",
     "1.9.4 (28 Nov 2026): Publish now. Approved or Scheduled posts go to the right LinkedIn with one press (text, images, one PDF, hashtags kept), claimed first so nothing goes twice, held when LinkedIn cannot be heard, first comment ready to copy after. Also: the sign-in message says My account, and LinkedIn card dates are your own day. Migration 0021",
     "28 Nov 2026: LinkedIn switched on. Redirect URL added, OpenID Connect product confirmed, LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET set as Worker secrets by Tabish. Sign in with LinkedIn now starts the LinkedIn flow",
