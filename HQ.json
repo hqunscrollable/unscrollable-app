@@ -473,7 +473,7 @@
         },
         {
           "label": "Live version",
-          "value": "1.8.5, deployed 27 Nov 2026 (Command center, Calendar, Analytics, Posts with images and PDF carousels, Inbox, Templates, Audits, client approval link with LinkedIn feed preview, privacy page at unscrollable.studio/privacy). Latest commit on main is pushed"
+          "value": "1.9.0, deployed 27 Nov 2026 (adds the client door with a private link, post results and team numbers in Analytics). Latest commit on main is pushed"
         },
         {
           "label": "Posts workspace (Phase 3b)",
@@ -481,11 +481,11 @@
         },
         {
           "label": "Next build",
-          "value": "1.9.0 is built and tested locally, not deployed: client door for Katarzyna (private link, approve on the door, her calendar and numbers), post results and team numbers in Analytics. Needs migration 0018. Then 1.9.1 LinkedIn export import, then Phase 4"
+          "value": "creator mode (blur private data for screen recordings), then 1.9.1 LinkedIn export import, then Phase 4"
         },
         {
           "label": "Database",
-          "value": "migrations up to 0017 are on the live database. Files in the private R2 bucket uns-files. Backups: node scripts/backup-db.mjs D:\\Unscrollable\\db-backups"
+          "value": "migrations up to 0018 are on the live database. Files in the private R2 bucket uns-files. Backups: node scripts/backup-db.mjs D:\\Unscrollable\\db-backups"
         },
         {
           "label": "Tests",

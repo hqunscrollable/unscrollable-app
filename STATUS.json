@@ -1,17 +1,16 @@
 {
   "updated": "2026-11-27",
-  "live": "1.8.5",
+  "live": "1.9.0",
   "built": "1.9.0",
   "next": "1.9.1",
   "pending_on_pc": [
-    "Deploy 1.9.0: back up the database, run migration 0018, npm test, deploy",
     "After deploying: in Clients, open Katarzyna, press Make the link under Client door, and open it on your phone before sending it to her",
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Apply for the LinkedIn Community Management API under the Unscrollable page, using https://unscrollable.studio/privacy",
     "Send one LinkedIn post analytics export (XLSX or CSV) so the numbers can be imported instead of typed",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.8.5 is live. 1.9.0 is built and tested locally, not deployed: the client door (one private link per client, no sign-in; Katarzyna sees her posts waiting for her yes, approves or asks for changes right there, her calendar, what went live and her numbers), post results inside Analytics (the old Stats screen, now real), and the team numbers moved off Leads into Analytics. Needs migration 0018.",
+  "right_now": "1.9.0 is live (27 Nov 2026): the client door (one private link per client; Katarzyna approves posts, sees her calendar, live posts and numbers), post results and team numbers in Analytics. Next: creator mode (blur private data for screen recordings).",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -21,7 +20,7 @@
     "Set next action dates on the 34 new leads; confirm which founders got a request"
   ],
   "next_three": [
-    "Deploy 1.9.0 and send Katarzyna her client door link",
+    "Send Katarzyna her client door link (Clients, Client door, Make the link)",
     "1.9.1: import post numbers from a LinkedIn analytics export (needs one export file)",
     "Phase 4: Agreements and Business (needs who sees money screens)"
   ],
@@ -157,7 +156,7 @@
     },
     {
       "name": "Client door and approvals",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.9.0",
       "note": "One private link per client, made in Clients (Client door block), shown once, only a hash is kept, a new link switches the old one off, can be switched off. The token sits after the # so it never appears in page addresses, referrers or server logs; the page sends it in a header. The client sees: posts waiting for their yes (approve or ask for changes right on the door, tied to the draft they saw, only once), coming up (post dates, calls marked Show on the client door, check-in, pilot end), approved posts, live posts with numbers, and what is with us (text hidden until we send it). Nothing from another client or inside the team is shown. Migration 0018."
     },
@@ -253,7 +252,7 @@
     },
     {
       "name": "Post results and team numbers in Analytics",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.9.0",
       "note": "The old demo Stats screen is gone from the menu. Analytics now has Post results: every live post with impressions, reactions, comments, reposts, profile views and DMs, typed in from LinkedIn (Add numbers on each row), totals and engagement rate, filtered by founder. Team today (Watchlist comments per founder, today and 7 days) moved here from the Leads screen, and the Numbers strip no longer floats on top of Leads."
     }
@@ -269,6 +268,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "Deploy (27 Nov 2026): 1.9.0 went live after a database backup; migration 0018 applied",
     "1.9.0 (27 Nov 2026): client door with a private link (migration 0018), post results and team numbers in Analytics, Stats screen and the team strip removed from Leads. Security pass: drafts with us are hidden on the door, comments on drafts and live posts refused, link tokens hidden in error logs",
     "Deploy (27 Nov 2026): 1.8.5 went live after a database backup; migration 0017 applied; R2 bucket uns-files bound as FILES",
     "1.8.5 (27 Nov 2026): images and PDFs on posts (R2 bucket uns-files, migration 0017), shared LinkedIn feed card with a working see more, PDF carousel, redesigned client approval page",
