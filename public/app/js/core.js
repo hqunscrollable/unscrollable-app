@@ -24,7 +24,7 @@ var SECTIONS=[
  ['home','Today','home','Daily'],['leads','Leads','target','Daily'],['tasks','Tasks','check','Daily'],['calendar','Calendar','cal','Daily'],['analytics','Analytics','chart','Daily'],
  ['clients','Clients','users','Delivery'],['posts','Posts','file','Delivery'],['inbox','Inbox','inbox','Delivery'],['templates','Templates','layers','Delivery'],['audits','Audits','clip','Delivery'],
  ['onboarding','Onboarding','check','Agreements'],['ndas','NDAs','clip','Agreements'],['contracts','Contracts','file','Agreements'],
- ['billing','Billing','receipt','Business'],['stats','Stats','chart','Business'],['contractors','Contractors','brief','Business'],['decisions','Decisions','book','Business'],
+ ['billing','Billing','receipt','Business'],['contractors','Contractors','brief','Business'],['decisions','Decisions','book','Business'],
  ['settings','Settings','sliders','System'],['developer','Developer','code','System']
 ];
 W.U.STAGES=STAGES;W.U.SEGS=SEGS;W.U.OWNERS=OWNERS;W.U.POST_ST=POST_ST;W.U.SECTIONS=SECTIONS;

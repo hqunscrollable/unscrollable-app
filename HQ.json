@@ -481,7 +481,7 @@
         },
         {
           "label": "Next build",
-          "value": "client door for Katarzyna (Phase 5: email code sign-in, she sees only her own calendar, approvals and numbers, later her own domain), then 1.8.6 post analytics with LinkedIn export import, then Phase 4"
+          "value": "1.9.0 is built and tested locally, not deployed: client door for Katarzyna (private link, approve on the door, her calendar and numbers), post results and team numbers in Analytics. Needs migration 0018. Then 1.9.1 LinkedIn export import, then Phase 4"
         },
         {
           "label": "Database",
@@ -489,7 +489,7 @@
         },
         {
           "label": "Tests",
-          "value": "npm test runs 72 unit tests and the API checks on its own temporary database. Playwright screen tests are written but not run here"
+          "value": "npm test runs 89 unit tests and 898 API checks on its own temporary database. Playwright screen tests are written but not run here"
         },
         {
           "label": "Blocked on Tabish",

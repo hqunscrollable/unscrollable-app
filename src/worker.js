@@ -8,6 +8,8 @@ import { wordDiff } from './diff.js';
 import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, canAdd } from './files.js';
 import { LINK_HOURS, MAX_COMMENTS, isLinkToken, linkExpiry, linkState, cleanQuote, cleanName } from './review.js';
 import { computeAnalytics, mondayOf, FOUNDERS } from './analytics.js';
+import { cleanStats, statTotals, teamToday } from './stats.js';
+import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
 import STATUS from '../STATUS.json';
@@ -18,7 +20,7 @@ const SESSION_DAYS = 30;
 const COOKIE = 'uns_app';
 const TRUST_COOKIE = 'uns_dev', TRUST_DAYS = 30;     // remembered device: skips the authenticator code, never the password
 const LOCK_AFTER = 5, LOCK_MINUTES = 15;
-const PUBLIC_PAGES = new Set(['/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/js/feed.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
+const PUBLIC_PAGES = new Set(['/app/door.js', '/app/door.css', '/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/js/feed.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
   '/app/sw.js', '/app/favicon.svg', '/app/icon-180.png', '/app/icon-192.png', '/app/icon-512.png', '/app/icon-maskable-512.png', '/app/manifest.webmanifest']);
 const OWNERS = ['Tabish', 'Ali', 'Mehak'];
 
@@ -589,7 +591,11 @@ async function clientsAll(env) {
     env.DB.prepare('SELECT client_id, at, kind, detail, by FROM client_events ORDER BY id DESC LIMIT 300').all(),
     env.DB.prepare('SELECT id, title, owner, status, due, client_id FROM tasks WHERE client_id IS NOT NULL ORDER BY done_at IS NOT NULL, due IS NULL, due').all()
   ]);
-  return json({ clients: c.results, events: e.results.map(x => x.kind === 'touch' ? { ...x, day: todayStr(new Date(x.at)) } : x), tasks: t.results });
+  const dr = (await env.DB.prepare('SELECT client_id, revoked, created_at, opened, last_opened_at FROM client_doors ORDER BY created_at DESC LIMIT 2000').all()).results;
+  const door = new Map();
+  for (const d of dr) if (!door.has(d.client_id) || (!d.revoked && door.get(d.client_id).revoked)) door.set(d.client_id, d);
+  const doorOf = (cid) => { const d = door.get(cid); return d ? { active: !d.revoked, created_at: d.created_at, opened: d.opened, last_opened_at: d.last_opened_at } : null; };
+  return json({ clients: c.results.map((x) => ({ ...x, door: doorOf(x.id) })), events: e.results.map(x => x.kind === 'touch' ? { ...x, day: todayStr(new Date(x.at)) } : x), tasks: t.results });
 }
 async function clientCreate(env, user, req) {
   const b = await readJson(req);
@@ -674,7 +680,7 @@ async function calendarAll(env, url) {
   const span = dayDiff(to, from);
   if (span < 0 || span > 400) return bad('Bad date range.');
   const [ev, ld, tk, cl, cn, pp] = await Promise.all([
-    env.DB.prepare('SELECT id, title, kind, date, start_time, end_time, owner, lead_id, client_id, location, notes FROM events WHERE date BETWEEN ? AND ? ORDER BY date, start_time IS NULL, start_time, title').bind(from, to).all(),
+    env.DB.prepare('SELECT id, title, kind, date, start_time, end_time, owner, lead_id, client_id, location, notes, visible_to_client FROM events WHERE date BETWEEN ? AND ? ORDER BY date, start_time IS NULL, start_time, title').bind(from, to).all(),
     env.DB.prepare("SELECT id, name, company, owner, next_action, next_due FROM leads WHERE next_due BETWEEN ? AND ? AND stage <> 'away'").bind(from, to).all(),
     env.DB.prepare("SELECT id, title, owner, due FROM tasks WHERE due BETWEEN ? AND ? AND status <> 'done'").bind(from, to).all(),
     env.DB.prepare("SELECT id, name, owner, next_step, next_checkin, pilot_end FROM clients WHERE stage <> 'ended' AND ((next_checkin BETWEEN ? AND ?) OR (pilot_end BETWEEN ? AND ?))").bind(from, to, from, to).all(),
@@ -699,6 +705,7 @@ async function eventClean(env, b, base) {
   for (const k of ['start_time', 'end_time']) if (k in b) e[k] = b[k] || null;
   if ('owner' in b) e.owner = b.owner || null;
   for (const k of ['lead_id', 'client_id']) if (k in b) e[k] = b[k] || null;
+  if ('visible_to_client' in b) { const v = b.visible_to_client; if (v !== true && v !== false && v !== 1 && v !== 0) return { err: 'Bad visible_to_client.' }; e.visible_to_client = v ? 1 : 0; }
   if (!e.title || !String(e.title).trim()) return { err: 'Title needed.' };
   if (!EV_KINDS.includes(e.kind)) return { err: 'Bad kind.' };
   if (!isRealDate(e.date)) return { err: 'Date needed.' };
@@ -708,16 +715,17 @@ async function eventClean(env, b, base) {
   if (e.owner && !OWNERS.includes(e.owner) && e.owner !== 'Everyone') return { err: 'Bad owner.' };
   if (e.lead_id && !(await env.DB.prepare('SELECT id FROM leads WHERE id = ?').bind(String(e.lead_id)).first())) return { err: 'That lead was not found.' };
   if (e.client_id && !(await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(String(e.client_id)).first())) return { err: 'That client was not found.' };
+  if (!e.client_id) e.visible_to_client = 0;
   e.title = String(e.title).trim();
   return { e };
 }
 async function calendarCreate(env, user, req) {
   const b = await readJson(req);
-  const r = await eventClean(env, b, { title: '', kind: 'event', date: '', start_time: null, end_time: null, owner: ownerOf(user), lead_id: null, client_id: null, location: '', notes: '' });
+  const r = await eventClean(env, b, { title: '', kind: 'event', date: '', start_time: null, end_time: null, owner: ownerOf(user), lead_id: null, client_id: null, location: '', notes: '', visible_to_client: 0 });
   if (r.err) return bad(r.err);
   const e = r.e, eid = id('e_'), t = nowIso();
-  await env.DB.prepare('INSERT INTO events(id,title,kind,date,start_time,end_time,owner,lead_id,client_id,location,notes,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .bind(eid, e.title, e.kind, e.date, e.start_time, e.end_time, e.owner, e.lead_id, e.client_id, e.location, e.notes, user.name, t, t).run();
+  await env.DB.prepare('INSERT INTO events(id,title,kind,date,start_time,end_time,owner,lead_id,client_id,location,notes,visible_to_client,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(eid, e.title, e.kind, e.date, e.start_time, e.end_time, e.owner, e.lead_id, e.client_id, e.location, e.notes, e.visible_to_client, user.name, t, t).run();
   await log(env, user.login_id, 'event_created', 'event', eid, e.title);
   return json({ id: eid });
 }
@@ -728,8 +736,8 @@ async function calendarUpdate(env, user, eid, req) {
   const r = await eventClean(env, b, cur);
   if (r.err) return bad(r.err);
   const e = r.e;
-  await env.DB.prepare('UPDATE events SET title=?, kind=?, date=?, start_time=?, end_time=?, owner=?, lead_id=?, client_id=?, location=?, notes=?, updated_at=? WHERE id = ?')
-    .bind(e.title, e.kind, e.date, e.start_time, e.end_time, e.owner, e.lead_id, e.client_id, e.location, e.notes, nowIso(), eid).run();
+  await env.DB.prepare('UPDATE events SET title=?, kind=?, date=?, start_time=?, end_time=?, owner=?, lead_id=?, client_id=?, location=?, notes=?, visible_to_client=?, updated_at=? WHERE id = ?')
+    .bind(e.title, e.kind, e.date, e.start_time, e.end_time, e.owner, e.lead_id, e.client_id, e.location, e.notes, e.visible_to_client ? 1 : 0, nowIso(), eid).run();
   await log(env, user.login_id, 'event_updated', 'event', eid, e.title);
   return json({ ok: true });
 }
@@ -759,7 +767,34 @@ async function analyticsAll(env, url) {
     env.DB.prepare('SELECT id, lead_id, logged, created_by, created_at FROM audits').all(),
     env.DB.prepare('SELECT id, owner, status FROM templates').all()
   ]);
-  return json(computeAnalytics({ today, owner, leads: ld.results, leadEvents: le.results, tasks: tk.results, clients: cl.results, events: ev.results, posts: po.results, inbox: ib.results, audits: au.results, templates: tp.results }));
+  const out = computeAnalytics({ today, owner, leads: ld.results, leadEvents: le.results, tasks: tk.results, clients: cl.results, events: ev.results, posts: po.results, inbox: ib.results, audits: au.results, templates: tp.results });
+  // 1.9.0: post results (the old Stats screen, now real) and the team's Watchlist comments (moved off the Leads screen)
+  const [pr, cn, wc, tg] = await Promise.all([
+    env.DB.prepare("SELECT p.id, p.ref_no, p.title, p.body, p.owner, p.for_founder, p.client_id, p.published_at, p.url, s.impressions, s.reactions, s.comments, s.reposts, s.profile_views, s.dms, s.updated_at AS stats_at FROM posts p LEFT JOIN post_stats s ON s.post_id = p.id WHERE p.status = 'published' ORDER BY p.published_at DESC LIMIT 500").all(),
+    env.DB.prepare('SELECT id, name FROM clients').all(),
+    env.DB.prepare('SELECT day, by FROM watch_comments WHERE day >= ?').bind(addDay(today, -6)).all(),
+    env.DB.prepare("SELECT value FROM app_settings WHERE key = 'watch_target'").first()
+  ]);
+  const cname = new Map(cn.results.map((c) => [c.id, c.name]));
+  const whoOf = (x) => x.client_id ? (cname.get(x.client_id) || 'Client') : (x.for_founder || x.owner);
+  const mineP = pr.results.filter((x) => owner === 'All' || (x.client_id ? x.owner === owner : (x.for_founder || x.owner) === owner));
+  const posts = mineP.map((x) => ({ id: x.id, ref: refLabel(x.ref_no), title: x.title, label: postLabel(x.body), who: whoOf(x), client: !!x.client_id, published_at: x.published_at, url: x.url, numbers: x.stats_at ? numbersOf(x) : null, stats_at: x.stats_at || null }));
+  out.results = { totals: statTotals(posts.filter((x) => x.numbers).map((x) => x.numbers)), posts };
+  out.team = teamToday({ comments: wc.results, owners: FOUNDERS, today, target: +(tg && tg.value) || 25 });
+  return json(out);
+}
+async function postStatsSave(env, user, pid, req) {
+  const b = await readJson(req);
+  const post = await env.DB.prepare('SELECT id, status FROM posts WHERE id = ?').bind(pid).first();
+  if (!post) return bad('Not found.', 404);
+  if (post.status !== 'published') return bad('Numbers go on a post once it is live.', 409);
+  const r = cleanStats(b);
+  if (r.err) return bad(r.err);
+  const v = r.v, t = nowIso();
+  await env.DB.prepare('INSERT INTO post_stats(post_id,impressions,reactions,comments,reposts,profile_views,dms,updated_by,updated_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(post_id) DO UPDATE SET impressions=excluded.impressions, reactions=excluded.reactions, comments=excluded.comments, reposts=excluded.reposts, profile_views=excluded.profile_views, dms=excluded.dms, updated_by=excluded.updated_by, updated_at=excluded.updated_at')
+    .bind(pid, v.impressions, v.reactions, v.comments, v.reposts, v.profile_views, v.dms, ownerOf(user), t).run();
+  await log(env, user.login_id, 'post_stats_saved', 'post', pid);
+  return json({ ok: true, numbers: v, updated_at: t });
 }
 
 // ---------- delivery: posts, templates, inbox, audits (1.8.2) ----------
@@ -1186,6 +1221,112 @@ async function reviewComment(env, ctx, req, token) {
   if (ctx) ctx.waitUntil(notify(env, 'alerts', refLabel(x.post.ref_no) + ' "' + x.post.title + '": new comment from ' + name + '.'));
   return noIndex(json({ id: r.id }));
 }
+// ---------- the client door (1.9.0) ----------
+// One private link per client, no sign-in. The page keeps the token after the # (never sent in a page request) and sends it in the x-door header.
+// Every query below is tied to the door's client_id, so one client can never reach another client's posts, files or dates.
+async function doorLoad(env, req) {
+  const tk = req.headers.get('x-door') || '';
+  if (!isDoorToken(tk)) return { res: await reviewFail(env, req) };
+  const d = await env.DB.prepare('SELECT * FROM client_doors WHERE token_hash = ? AND revoked = 0').bind(await sha256hex(tk)).first();
+  if (!d) return { res: await reviewFail(env, req) };
+  const client = await env.DB.prepare('SELECT id, name, company, next_checkin, pilot_end FROM clients WHERE id = ?').bind(d.client_id).first();
+  if (!client) return { res: noIndex(bad('This link is not valid.', 404)) };
+  return { door: d, client };
+}
+async function doorView_(env, req) {
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const cid = x.client.id, today = todayStr();
+  const [po, st, ev] = await Promise.all([
+    env.DB.prepare('SELECT id, client_id, ref_no, status, version, body, scheduled_date, post_time, tz, url, published_at FROM posts WHERE client_id = ? ORDER BY updated_at DESC LIMIT 500').bind(cid).all(),
+    env.DB.prepare('SELECT s.* FROM post_stats s JOIN posts p ON p.id = s.post_id WHERE p.client_id = ?').bind(cid).all(),
+    env.DB.prepare('SELECT id, client_id, visible_to_client, date, start_time, title, kind FROM events WHERE client_id = ? AND visible_to_client = 1 AND date >= ? ORDER BY date LIMIT 200').bind(cid, today).all()
+  ]);
+  await env.DB.prepare('UPDATE client_doors SET opened = opened + 1, last_opened_at = ? WHERE id = ?').bind(nowIso(), x.door.id).run();
+  return noIndex(json(doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today })));
+}
+async function doorPost(env, x, pid) {
+  if (typeof pid !== 'string' || pid.length > 40) return null;
+  return env.DB.prepare('SELECT * FROM posts WHERE id = ? AND client_id = ?').bind(pid, x.client.id).first();
+}
+async function doorPostView(env, req, pid) {
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const post = await doorPost(env, x, pid);
+  if (!post) return noIndex(bad('Not found.', 404));
+  const st = await env.DB.prepare('SELECT * FROM post_stats WHERE post_id = ?').bind(post.id).first();
+  const hidden = post.status === 'draft' || post.status === 'feedback';   // our edits are not shown until we send them
+  const cm = await env.DB.prepare('SELECT id, parent_id, version, quote, text, by_name, side, resolved, created_at FROM post_comments WHERE post_id = ? ORDER BY created_at, rowid LIMIT 200').bind(post.id).all();
+  return noIndex(json({
+    id: post.id, ref: refLabel(post.ref_no), label: postLabel(post.body), status: post.status, draft: post.version, can_answer: post.status === 'review',
+    who: x.client.name, type: post.post_type || 'text', body: hidden ? null : post.body, first_comment: hidden ? null : post.first_comment || null,
+    planned: post.scheduled_date ? { date: post.scheduled_date, time: post.post_time || null, tz: post.tz || null } : null,
+    url: post.status === 'published' ? post.url || null : null, published_at: post.published_at || null, numbers: post.status === 'published' ? numbersOf(st) : null,
+    files: hidden ? [] : (await filesOf(env, post.id, post.version)).map((f) => ({ id: f.id, kind: f.kind, mime: f.mime, name: f.name, w: f.w, h: f.h })),
+    approved: post.approved_at ? { at: post.approved_at, version: post.approved_version } : null,
+    comments: cm.results.map((c) => ({ id: c.id, parent_id: c.parent_id, draft: c.version, quote: c.quote, text: c.text, by: c.side === 'us' ? 'Team' : c.by_name, side: c.side, resolved: !!c.resolved, at: c.created_at }))
+  }));
+}
+async function doorFile(env, req, fid) {
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const row = typeof fid === 'string' && fid.length < 40 ? await env.DB.prepare("SELECT f.* FROM post_files f JOIN posts p ON p.id = f.post_id WHERE f.id = ? AND p.client_id = ? AND f.version = p.version AND p.status NOT IN ('draft', 'feedback')").bind(fid, x.client.id).first() : null;
+  if (!row) return noIndex(bad('Not found.', 404));
+  const obj = await env.FILES.get(row.r2_key);
+  if (!obj) return noIndex(bad('Not found.', 404));
+  const res = fileResponse(obj, row);
+  res.headers.set('cache-control', 'no-store');
+  return noIndex(res);
+}
+async function doorAnswer(env, ctx, req, pid, kind) {
+  const b = await readJson(req);
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const post = await doorPost(env, x, pid);
+  if (!post) return noIndex(bad('Not found.', 404));
+  const name = x.client.name, t = nowIso(), ref = refLabel(post.ref_no);
+  if (kind === 'comments') {
+    if (post.status === 'draft' || post.status === 'published') return noIndex(bad(post.status === 'draft' ? 'We are still writing this one.' : 'This post is already live.', 409));
+    const r = await addComment(env, post, post.version, 'client', str(name, 60), b);
+    if (r.err) return noIndex(bad(r.err, r.status || 400));
+    await env.DB.prepare('INSERT INTO inbox_items(id,kind,text,post_id,client_id,read,created_by,created_at) VALUES (?,?,?,?,?,0,?,?)').bind(id('ib_'), 'feedback', str(ref + ' "' + post.title + '": ' + name + ' left a comment on the client door' + (r.quote ? ' on "' + r.quote + '"' : '') + ': ' + r.text, 1000), post.id, x.client.id, null, t).run();
+    if (ctx) ctx.waitUntil(notify(env, 'alerts', ref + ' "' + post.title + '": new comment from ' + name + ' on the client door.'));
+    return noIndex(json({ id: r.id }));
+  }
+  if (!Number.isInteger(b.draft)) return noIndex(bad('Missing draft.'));
+  let note = null;
+  if (kind === 'changes') {
+    const n = fld(b, 'note', 500);
+    if (n.err) return noIndex(bad(n.err));
+    if (!n.has || n.v.length < 3) return noIndex(bad('Tell us what to change.'));
+    note = n.v;
+  }
+  if (post.status !== 'review') return noIndex(bad(post.status === 'approved' ? 'This draft is already approved.' : 'This post is not waiting for you.', 409));
+  if (b.draft !== post.version) return noIndex(bad('We changed this draft since you opened it. Reload to see the new one.', 409));
+  const claim = kind === 'approve'
+    ? await env.DB.prepare("UPDATE posts SET status = 'approved', approved_version = version, approved_by = ?, approved_at = ?, approved_note = ?, updated_at = ? WHERE id = ? AND client_id = ? AND status = 'review' AND version = ?").bind(str(name + ' (client door)', 120), t, 'Approved on the client door', t, post.id, x.client.id, b.draft).run()
+    : await env.DB.prepare("UPDATE posts SET status = 'feedback', approved_version = NULL, approved_by = NULL, approved_at = NULL, approved_note = NULL, updated_at = ? WHERE id = ? AND client_id = ? AND status = 'review' AND version = ?").bind(t, post.id, x.client.id, b.draft).run();
+  if (!claim.meta || claim.meta.changes < 1) return noIndex(bad('This draft was already answered.', 409));
+  const what = kind === 'approve' ? 'draft ' + b.draft + ' approved by ' + name + ' on the client door' : name + ' asked for changes on draft ' + b.draft + ' on the client door: ' + note;
+  await env.DB.prepare('INSERT INTO inbox_items(id,kind,text,post_id,client_id,read,created_by,created_at) VALUES (?,?,?,?,?,0,?,?)').bind(id('ib_'), kind === 'approve' ? 'approved' : 'feedback', str(ref + ' "' + post.title + '": ' + what, 1000), post.id, x.client.id, null, t).run();
+  await log(env, 'client-door', kind === 'approve' ? 'post_approved' : 'post_changes_asked', 'post', post.id, 'draft ' + b.draft);
+  if (ctx) ctx.waitUntil(notify(env, 'alerts', ref + ' "' + post.title + '": ' + (kind === 'approve' ? 'approved by ' + name : name + ' asked for changes') + ' on the client door.'));
+  return noIndex(json({ ok: true }));
+}
+async function doorCreate(env, user, cid, origin) {
+  const c = await env.DB.prepare('SELECT id, name FROM clients WHERE id = ?').bind(cid).first();
+  if (!c) return bad('Not found.', 404);
+  const token = 'cd_' + randomHex(32);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE client_doors SET revoked = 1 WHERE client_id = ? AND revoked = 0').bind(cid),
+    env.DB.prepare('INSERT INTO client_doors(id,token_hash,client_id,created_by,created_at) VALUES (?,?,?,?,?)').bind(id('door_'), await sha256hex(token), cid, ownerOf(user), nowIso())
+  ]);
+  await log(env, user.login_id, 'client_door_created', 'client', cid, c.name);
+  return json({ url: origin + '/app/c/#' + token });
+}
+async function doorRevoke(env, user, cid) {
+  if (!(await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(cid).first())) return bad('Not found.', 404);
+  const r = await env.DB.prepare('UPDATE client_doors SET revoked = 1 WHERE client_id = ? AND revoked = 0').bind(cid).run();
+  await log(env, user.login_id, 'client_door_revoked', 'client', cid);
+  return json({ revoked: (r.meta && r.meta.changes) || 0 });
+}
+
 // founders
 async function postLinkCreate(env, user, pid, origin) {
   const post = await env.DB.prepare('SELECT id, status, version, title, ref_no FROM posts WHERE id = ?').bind(pid).first();
@@ -1896,6 +2037,14 @@ async function route(req, env, ctx) {
       const o = req.headers.get('origin');
       if (o && o !== url.origin) return bad('Bad origin.', 403);
     }
+    // The client door. No sign-in: the token in the x-door header is the credential.
+    if (api === '/door' || api.startsWith('/door/')) {
+      if (api === '/door' && method === 'GET') return doorView_(env, req);
+      if ((m0 = api.match(/^\/door\/files\/([^/]+)$/)) && method === 'GET') return doorFile(env, req, m0[1]);
+      if ((m0 = api.match(/^\/door\/posts\/([^/]+)$/)) && method === 'GET') return doorPostView(env, req, m0[1]);
+      if ((m0 = api.match(/^\/door\/posts\/([^/]+)\/(approve|changes|comments)$/)) && method === 'POST') return doorAnswer(env, ctx, req, m0[1], m0[2]);
+      return noIndex(bad('Not found.', 404));
+    }
     // The client approval page. No sign-in: the long random link token is the credential.
     if ((m0 = api.match(/^\/review\/([^/]+)\/files\/([^/]+)$/))) {
       if (method === 'GET') return reviewFile(env, req, m0[1], m0[2]);
@@ -1968,6 +2117,11 @@ async function route(req, env, ctx) {
     if ((m = api.match(/^\/posts\/([\w]+)\/comments$/)) && method === 'POST') return postCommentCreate(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/comments\/([\w]+)$/)) && method === 'PATCH') return postCommentUpdate(env, m[1], m[2], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/approve$/)) && method === 'POST') return postApprove(env, user, m[1], req);
+    if ((m = api.match(/^\/posts\/([\w]+)\/stats$/)) && method === 'PUT') return postStatsSave(env, user, m[1], req);
+    if ((m = api.match(/^\/clients\/([\w]+)\/door$/))) {
+      if (method === 'POST') return doorCreate(env, user, m[1], url.origin);
+      if (method === 'DELETE') return doorRevoke(env, user, m[1]);
+    }
     if (api === '/templates' && method === 'POST') return templateCreate(env, user, req);
     if ((m = api.match(/^\/templates\/([\w]+)$/))) {
       if (method === 'PATCH') return templateUpdate(env, user, m[1], req);
@@ -2036,6 +2190,12 @@ async function route(req, env, ctx) {
     return bad('Not found.', 404);
   }
 
+  // The client door page. The token stays after the #, so the page address is always just /app/c/.
+  if (p === '/app/c' || p.startsWith('/app/c/')) {
+    if (method !== 'GET' || (p !== '/app/c' && p !== '/app/c/')) return noIndex(withSec(new Response('Not found', { status: 404 })));
+    const res = await env.ASSETS.fetch(new Request(new URL('/app/door.html', url.origin), req));
+    return noIndex(withSec(new Response(res.body, res)));
+  }
   // The client approval page. Same page for every token, the data comes from the API. Bad shapes are not found.
   if (p === '/app/r' || p.startsWith('/app/r/')) {
     const tk = p.slice('/app/r/'.length);
@@ -2079,7 +2239,7 @@ export default {
     try { return await route(req, env, ctx); }
     catch (e) {
       if (e instanceof HttpError) return bad(e.message, e.status);
-      console.error('App error', new URL(req.url).pathname, e && e.stack || e);   // shows in the Worker logs and in the local dev log
+      console.error('App error', redactPath(new URL(req.url).pathname), e && e.stack || e);   // shows in the Worker logs and in the local dev log
       ctx.waitUntil(notify(env, 'errors', `App error on ${new URL(req.url).pathname}: ${String(e && e.message || e).slice(0, 200)}`));
       return bad('Something broke. The team was alerted.', 500);
     }

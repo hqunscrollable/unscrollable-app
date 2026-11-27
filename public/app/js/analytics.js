@@ -87,7 +87,7 @@
     var f = U.screens[name]; if (!f) return;
     U.screens[name] = function () { var h = f.apply(this, arguments); var s = strip(kind || name, who(kind || name)); return s ? '<div class="stack">' + s + h + '</div>' : h; };
   }
-  wrap('home', 'home'); wrap('followups', 'followups'); wrap('leads', 'leads'); wrap('tasks', 'tasks'); wrap('calendar', 'calendar'); wrap('posts', 'posts'); wrap('inbox', 'inbox'); wrap('templates', 'templates'); wrap('audits', 'audits'); wrap('clients', 'clients');
+  wrap('home', 'home'); wrap('followups', 'followups'); wrap('tasks', 'tasks'); wrap('calendar', 'calendar'); wrap('posts', 'posts'); wrap('inbox', 'inbox'); wrap('templates', 'templates'); wrap('audits', 'audits'); wrap('clients', 'clients');
 
   /* ---------- the Analytics screen ---------- */
   function head(sub) {
@@ -108,6 +108,7 @@
     h += '<div class="tday-tiles">' + [tile('Leads', num(L.total), num(L.open) + ' open', ''), tile('Accept rate', pc(L.accept_rate), num(L.accepted_total) + ' of ' + num(L.sent_total) + ' requests', ''),
       tile('Calls booked', num(L.booked), pc(L.booked_rate) + ' of all leads', ''), tile('Open tasks', num(T.open), num(T.late) + ' late', T.late ? 'bad' : '')].map(function (x) { return x.replace('nm-t', 'card tile nm-t'); }).join('') + '</div>';
 
+    h += teamSection(d) + resultsSection(d);
     var fmax = Math.max.apply(null, L.funnel.map(function (x) { return num(x.reached); }).concat([1]));
     h += '<section class="card stack" style="gap:8px"><h2>Lead funnel</h2><div class="sm mut">How many leads ever reached each step, and what share of the step before.</div>'
       + bars(L.funnel.map(function (x) { return [x.label, x.reached, num(x.reached) + (x.pct_of_prev == null ? '' : ' · ' + num(x.pct_of_prev) + '%')]; }), fmax) + '</section>';
@@ -145,6 +146,49 @@
       + Object.keys(C.by_stage).map(function (k) { return '<span class="pill ' + (num(C.by_stage[k]) ? '' : 'mut') + '">' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + ' ' + num(C.by_stage[k]) + '</span>'; }).join('') + '</div></section>';
     return h + '</div>';
   };
+  /* ---------- 1.9.0: post results (the old Stats screen, now real) and the team today (moved off Leads) ---------- */
+  var KEYS = [['impressions', 'Impressions'], ['reactions', 'Reactions'], ['comments', 'Comments'], ['reposts', 'Reposts'], ['profile_views', 'Profile views'], ['dms', 'DMs']];
+  var fmtN = function (v) { return v == null ? '–' : Number(v).toLocaleString('en-US'); };
+  function teamSection(d) {
+    var T = d.team; if (!T) return '';
+    var ppl = N.owner === 'All' ? PEOPLE : [N.owner];
+    return '<section class="card stack" style="gap:8px"><h2>Team today</h2><div class="sm mut">Watchlist comments. Target ' + num(T.target) + ' a day each. Set the target in Leads, Watchlist.</div><div class="tday-tiles">'
+      + ppl.map(function (o) { var b = T.by[o] || { today: 0, last7: 0 }; return tile(o, num(b.today) + '/' + num(T.target), num(b.last7) + ' in the last 7 days', b.today >= T.target ? '' : '').replace('nm-t', 'card tile nm-t'); }).join('')
+      + (N.owner === 'All' ? tile('Team today', num(T.today_total), 'Comments by all three', '').replace('nm-t', 'card tile nm-t') : '') + '</div></section>';
+  }
+  function resultsSection(d) {
+    var R = d.results; if (!R) return '';
+    var t = R.totals, open = N.statOpen;
+    var h = '<section class="card stack" style="gap:8px"><h2>Post results</h2><div class="sm mut">Numbers for live posts, typed in from LinkedIn analytics. Clients see their own on the client door.</div>'
+      + '<div class="tday-tiles">' + [tile('Impressions', fmtN(t.impressions), 'From ' + num(t.posts) + ' post' + (t.posts === 1 ? '' : 's') + ' with numbers', ''), tile('Reactions', fmtN(t.reactions), fmtN(t.comments) + ' comments, ' + fmtN(t.reposts) + ' reposts', ''),
+        tile('Engagement', t.engagement_rate == null ? 'none yet' : t.engagement_rate + '%', 'Reactions, comments, reposts per impression', ''), tile('Profile views and DMs', fmtN(t.profile_views) + ' / ' + fmtN(t.dms), 'What turns into leads', '')].map(function (x) { return x.replace('nm-t', 'card tile nm-t'); }).join('') + '</div>';
+    if (!R.posts.length) return h + '<div class="empty">No live posts yet. When a post is marked Published in Posts, it shows here for its numbers.</div></section>';
+    h += '<div class="scroll"><table class="nm-tb"><thead><tr><th>Post</th><th>Whose</th>' + KEYS.map(function (k) { return '<th class="n">' + k[1] + '</th>'; }).join('') + '<th></th></tr></thead><tbody>';
+    R.posts.slice(0, 100).forEach(function (p) {
+      var nb = p.numbers || {};
+      h += '<tr><td style="min-width:180px"><b>' + esc(p.ref) + '</b> ' + esc(p.label) + (p.url ? ' <a href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer" class="sm">open</a>' : '') + '</td><td>' + esc(p.who) + '</td>';
+      if (open === p.id) {
+        h += KEYS.map(function (k) { return '<td class="n"><input id="ps_' + k[0] + '" type="number" min="0" step="1" inputmode="numeric" style="width:84px" aria-label="' + k[1] + '" value="' + (nb[k[0]] == null ? '' : esc(String(nb[k[0]]))) + '"></td>'; }).join('')
+          + '<td><div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="btn pri sm" data-act="anstatsave" data-id="' + esc(p.id) + '">Save</button><button type="button" class="btn sm" data-act="anstat" data-id="">Cancel</button></div></td></tr>';
+      } else {
+        h += KEYS.map(function (k) { return '<td class="n">' + fmtN(nb[k[0]]) + '</td>'; }).join('') + '<td><button type="button" class="btn sm" data-act="anstat" data-id="' + esc(p.id) + '">' + (p.numbers ? 'Edit' : 'Add numbers') + '</button></td></tr>';
+      }
+    });
+    return h + '</tbody></table></div>' + (R.posts.length > 100 ? '<div class="sm mut">Showing the newest 100.</div>' : '') + '</section>';
+  }
+  U.acts.anstat = function (el) { N.statOpen = el.getAttribute('data-id') || null; U.render(); var f = document.getElementById('ps_impressions'); if (f) f.focus(); };
+  U.acts.anstatsave = function (el) {
+    if (N.saving) return;
+    var id = el.getAttribute('data-id'), b = {};
+    KEYS.forEach(function (k) { var i = document.getElementById('ps_' + k[0]); b[k[0]] = i ? i.value.trim() : ''; });
+    N.saving = true;
+    fetch('/app/api/posts/' + encodeURIComponent(id) + '/stats', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-uns': '1' }, body: JSON.stringify(b) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Not saved.'); return j; }); })
+      .then(function () { N.saving = false; N.statOpen = null; N.cache = {}; U.toast('Numbers saved.'); U.render(); })
+      .catch(function (e) { N.saving = false; U.toast('<b>Not saved.</b> ' + esc(e.message)); });
+  };
   U.acts.anwho = function (el) { var p = el.getAttribute('data-id'); N.owner = p === 'All' || PEOPLE.indexOf(p) >= 0 ? p : 'All'; U.render(); };
   U.acts.anretry = function () { N.err = null; N.cache = {}; U.render(); };
 })();
+/* 1.9.0: the old Stats screen now lives inside Analytics. An old #stats bookmark opens Analytics. */
+(function () { var U = window.U; U.screens.stats = function () { return U.screens.analytics(); }; var l0 = U.isLive; U.isLive = function (k) { return k === 'stats' || l0(k); }; })();

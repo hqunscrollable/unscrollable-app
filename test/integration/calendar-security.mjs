@@ -85,4 +85,10 @@ const pa = await Promise.all([1, 2, 3].map(i => call(ali, 'PATCH', '/calendar/' 
 r = await call(ali, 'PATCH', '/calendar/' + xid, { owner: 'Mehak' }); ok('another founder may edit a shared event (events are shared by design)', r.s === 200);
 
 for (const id of [xid, nid]) await call(tab, 'DELETE', '/calendar/' + id);
+// 1.9.0: an event with no client can never be shown on a client door, and the flag takes only yes or no
+{ const v = await call(tab, 'POST', '/calendar', { title: 'No client event', date: day(3), visible_to_client: true }); const vid = v.j && v.j.id;
+  r = await call(tab, 'GET', '/calendar?from=' + day(0) + '&to=' + day(10)); const ve = (r.j.events || []).find(e => e.id === vid);
+  ok('an event with no client stays off every client door, even when asked', v.s === 200 && ve && !ve.visible_to_client, ve);
+  for (const x of ['yes', 2, ['x'], { a: 1 }]) { r = await call(tab, 'PATCH', '/calendar/' + vid, { visible_to_client: x }); ok('visible_to_client = ' + JSON.stringify(x) + ' is refused', r.s === 400, r.s); }
+  await call(tab, 'DELETE', '/calendar/' + vid); }
 done('calendar security');

@@ -568,7 +568,7 @@
   }
   function phoneWatchBody() {
     var tab = S.ui.wtab || 'today', who = S.ui.wwho || ME.name, tg = wtarget(), wd = wdone(who), pc = tg ? Math.min(100, Math.round(wd / tg * 100)) : 100, C = 2 * Math.PI * 26;
-    var h = '<div class="pprog"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--tint)" stroke-width="8"/><circle cx="32" cy="32" r="26" fill="none" stroke="var(--brand)" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + (C * pc / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="15" font-weight="800" fill="var(--fg)">' + pc + '%</text></svg><div><b>' + esc(who) + ': ' + wd + ' of ' + tg + '</b><small>Team today: ' + OWN.map(function (o) { return esc(o) + ' ' + wdone(o); }).join(', ') + '</small></div></div>';
+    var h = '<div class="pprog"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--tint)" stroke-width="8"/><circle cx="32" cy="32" r="26" fill="none" stroke="var(--brand)" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + (C * pc / 100).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="15" font-weight="800" fill="var(--fg)">' + pc + '%</text></svg><div><b>' + esc(who) + ': ' + wd + ' of ' + tg + '</b><small>' + (wd >= tg ? 'Done for today.' : (tg - wd) + ' to go today.') + ' Team numbers are in Analytics.</small></div></div>';
     h += '<div class="psteps" role="group" aria-label="Watchlist view">' + [['today', 'Today'], ['all', 'All people'], ['add', 'Add people']].map(function (t) { return '<button type="button" class="pchip' + (tab === t[0] ? ' on' : '') + '" data-act="wtab" data-id="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (tab === 'today') {
       var b = wbatch(who), left = Math.max(0, tg - wd), shown = b.slice(0, left);
@@ -595,8 +595,8 @@
     var tab = S.ui.wtab || 'today', who = S.ui.wwho || ME.name, tg = wtarget();
     var nopic = photosMissing().length;
     var h = '<div class="row" style="justify-content:space-between"><div>' + (nopic ? '<button type="button" class="btn sm" data-act="pfetchall">Try to fetch ' + Math.min(nopic, 8) + ' missing photos (' + nopic + ' without)</button>' : '<span class="sm mut">All photos in place.</span>') + '</div><label class="sm row" style="gap:6px">Daily target<select data-chg="wtarget">' + opts([10, 15, 20, 25, 30, 40].map(String), String(tg)) + '</select></label></div>';
-    h += '<div class="grid g4">' + OWN.map(function (o) { var n = wdone(o); return '<div class="card tile"><b class="tn">' + n + '/' + tg + '</b><span>' + esc(o) + ' commented today</span></div>'; }).join('')
-      + '<div class="card tile"><b class="tn">' + (L.watch || []).filter(function (w) { return w.active; }).length + '</b><span>People on the list</span></div></div>';
+    var mine = wdone(ME.name);
+    h += '<div class="sm mut">' + (OWN.indexOf(ME.name) >= 0 ? 'You: ' + mine + ' of ' + tg + ' today. ' : '') + (L.watch || []).filter(function (w) { return w.active; }).length + ' people on the list. Team numbers are in Analytics.</div>';
     h += '<div class="seg" role="group">' + [['today', 'Today'], ['all', 'All people'], ['add', 'Add people']].map(function (t) { return '<button type="button" data-act="wtab" data-id="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (tab === 'today') {
       var b = wbatch(who), left = Math.max(0, tg - wdone(who)), shown = b.slice(0, left);

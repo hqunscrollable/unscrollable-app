@@ -104,6 +104,7 @@
       + '<div class="cl-rail">' + STAGES.map(function (s, i) { return '<span class="' + (i === si ? 'on' : i < si ? 'done' : '') + '">' + s[1] + '</span>'; }).join('') + '</div>'
       + (next ? '<div class="row"><button type="button" class="btn sm" data-act="clstage" data-id="' + esc(c.id) + '" data-v="' + next[0] + '">Move to ' + next[1] + '</button></div>' : '')
       + '<div><div class="mut sm" style="margin-bottom:6px">Last 7 days of contact</div><div class="cl-week">' + wk + '</div></div></div>';
+    h += doorCard(c);
     h += '<div class="card"><h3 style="margin-bottom:6px">Checklist</h3>' + CHECKS.map(function (t, i) { return '<label class="cl-chk"><input type="checkbox" data-act="clchk" data-id="' + esc(c.id) + '" data-i="' + i + '"' + (ck[i] ? ' checked' : '') + '> ' + esc(t) + '</label>'; }).join('') + '</div>';
     h += '<div class="card"><h3 style="margin-bottom:8px">Plan and terms</h3><div class="cl-form">'
       + '<label class="f">Terms<select id="cd_terms_status">' + opts(TERMS, c.terms_status) + '</select></label>'
@@ -127,6 +128,22 @@
     return h;
   }
 
+  /* Client door (1.9.0): one private link per client. The link is shown once, right after it is made; only a hash is kept. */
+  var DOORURL = {};
+  function doorCard(c) {
+    var d = c.door, on = d && d.active, url = DOORURL[c.id];
+    var h = '<div class="card stack" style="gap:10px"><div class="row" style="justify-content:space-between"><h3>Client door</h3>' + pill(on ? 'On' : d ? 'Switched off' : 'Not made yet', on ? 'good' : 'mut') + '</div>'
+      + '<div class="sm mut">Their own private page: posts waiting for their yes, what is coming up, what went live and the numbers. No sign-in. Anyone with the link can open it, so send it only to them.</div>';
+    if (on && d.last_opened_at) h += '<div class="sm">Opened ' + esc(String(d.opened)) + ' time' + (d.opened === 1 ? '' : 's') + ', last on ' + esc(fmt(String(d.last_opened_at).slice(0, 10))) + '.</div>';
+    else if (on) h += '<div class="sm">Not opened yet.</div>';
+    if (url) h += '<label class="f">Copy this link now. It is shown only once.<input id="door_url" readonly value="' + esc(url) + '"></label>';
+    h += '<div class="row" style="gap:8px">' + (url ? '<button type="button" class="btn pri sm" data-act="cldoorcopy">Copy link</button>' : '')
+      + '<button type="button" class="btn sm' + (url ? '' : ' pri') + '" data-act="cldoor" data-id="' + esc(c.id) + '">' + (on ? 'Make a new link' : 'Make the link') + '</button>'
+      + (on ? '<button type="button" class="btn sm" data-act="cldooroff" data-id="' + esc(c.id) + '">Switch off</button>' : '') + '</div>'
+      + (on && !url ? '<div class="sm mut">Lost the link? Make a new one. The old one stops working.</div>' : '') + '</div>';
+    return h;
+  }
+
   U.screens.clients = function () {
     if (!D && !busy && !ERR) load();
     var c = S.ui.clId && D && get(S.ui.clId);
@@ -145,6 +162,20 @@
   };
   A.cltouch = function (el) {
     api('POST', '/clients/' + el.getAttribute('data-id') + '/touch', {}).then(load).then(function () { U.toast('Logged. Ball is with them.'); }).catch(fail);
+  };
+  A.cldoor = function (el) {
+    var id = el.getAttribute('data-id'), c = get(id);
+    if (c && c.door && c.door.active && !confirm('Make a new link? The old link stops working at once.')) return;
+    api('POST', '/clients/' + id + '/door', {}).then(function (r) { DOORURL[id] = r.url; return load(); }).then(function () { U.toast('Link made. Copy it and send it to them.'); }).catch(fail);
+  };
+  A.cldooroff = function (el) {
+    var id = el.getAttribute('data-id');
+    if (!confirm('Switch the client door off? The link stops working at once.')) return;
+    api('DELETE', '/clients/' + id + '/door').then(function () { delete DOORURL[id]; return load(); }).then(function () { U.toast('Door switched off.'); }).catch(fail);
+  };
+  A.cldoorcopy = function () {
+    var i = document.getElementById('door_url'); if (!i) return;
+    (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function () { U.toast('Copied.'); }).catch(function () { i.select(); U.toast('Press Ctrl+C to copy.'); });
   };
   A.clball = function (el) { patch(el.getAttribute('data-id'), { ball: el.getAttribute('data-v') }); };
   A.clstage = function (el) { patch(el.getAttribute('data-id'), { stage: el.getAttribute('data-v') }, 'Moved.'); };

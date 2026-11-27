@@ -141,6 +141,7 @@
       + inputF('Where', 'cal_loc', f.location, 'maxlength="160" placeholder="Zoom, office, phone"')
       + '<label class="f">Lead<select id="cal_lead"><option value="">None</option>' + leads.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === f.lead_id ? ' selected' : '') + '>' + esc(l.name + (l.company ? ', ' + l.company : '')) + '</option>'; }).join('') + '</select></label>'
       + '<label class="f">Client<select id="cal_client"><option value="">None</option>' + cl.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === f.client_id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>'
+      + '<label class="cl-chk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cal_vis"' + (f.visible_to_client ? ' checked' : '') + '> Show on the client door (only with a client chosen)</label>'
       + '<div class="w"><label class="f">Notes<textarea id="cal_notes" maxlength="1000" rows="3">' + esc(f.notes || '') + '</textarea></label></div></div>'
       + '<div class="row" style="margin-top:12px"><button type="button" class="btn pri sm" data-act="calsave">' + (f.id ? 'Save changes' : 'Add event') + '</button><button type="button" class="btn sm" data-act="calcancel">Cancel</button>'
       + (f.id ? (f.confirmDel ? '<button type="button" class="btn sm" data-act="caldelete" style="margin-left:auto">Yes, delete it</button>' : '<button type="button" class="btn sm" data-act="calask" style="margin-left:auto">Delete</button>') : '') + '</div></div>';
@@ -164,11 +165,11 @@
 
   /* ---------- actions ---------- */
   var A = U.acts;
-  function blank(date) { return { id: null, title: '', kind: 'event', date: date || today(), start_time: '', end_time: '', owner: ME.name || 'Tabish', lead_id: '', client_id: '', location: '', notes: '' }; }
+  function blank(date) { return { id: null, title: '', kind: 'event', date: date || today(), start_time: '', end_time: '', owner: ME.name || 'Tabish', lead_id: '', client_id: '', location: '', notes: '', visible_to_client: false }; }
   A.calnew = function (el) { C.form = blank(el.getAttribute('data-date')); U.render(); window.scrollTo(0, 0); var t = document.getElementById('cal_title'); if (t) t.focus(); };
   A.caledit = function (el) {
     var id = el.getAttribute('data-id'), e = C.data && C.data.events.filter(function (x) { return x.id === id; })[0]; if (!e) return;
-    C.form = { id: e.id, title: e.title, kind: e.kind, date: e.date, start_time: e.start_time || '', end_time: e.end_time || '', owner: e.owner || 'Everyone', lead_id: e.lead_id || '', client_id: e.client_id || '', location: e.location || '', notes: e.notes || '' };
+    C.form = { id: e.id, title: e.title, kind: e.kind, date: e.date, start_time: e.start_time || '', end_time: e.end_time || '', owner: e.owner || 'Everyone', lead_id: e.lead_id || '', client_id: e.client_id || '', location: e.location || '', notes: e.notes || '', visible_to_client: !!e.visible_to_client };
     U.render(); window.scrollTo(0, 0);
   };
   A.calcancel = function () { C.form = null; U.render(); };
@@ -176,6 +177,7 @@
   A.calsave = function () {
     if (C.saving || !C.form) return;
     var b = { title: val('cal_title'), kind: val('cal_kind'), date: val('cal_date'), start_time: val('cal_start'), end_time: val('cal_end'), owner: val('cal_owner'), location: val('cal_loc'), notes: val('cal_notes'), lead_id: val('cal_lead'), client_id: val('cal_client') };
+    var vis = document.getElementById('cal_vis'); b.visible_to_client = !!(vis && vis.checked && b.client_id);
     var id = C.form.id; C.saving = true;
     api(id ? 'PATCH' : 'POST', id ? '/calendar/' + id : '/calendar', b)
       .then(function () { C.saving = false; if (b.date) { C.day = b.date; C.y = +b.date.slice(0, 4); C.m = +b.date.slice(5, 7) - 1; } C.form = null; return refresh(); })

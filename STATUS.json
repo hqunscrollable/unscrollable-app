@@ -1,16 +1,17 @@
 {
   "updated": "2026-11-27",
   "live": "1.8.5",
-  "built": "1.8.5",
-  "next": "1.8.6",
+  "built": "1.9.0",
+  "next": "1.9.1",
   "pending_on_pc": [
-    "Add an image or PDF to a post, send the approval link and open it on your phone (live check of 1.8.5)",
+    "Deploy 1.9.0: back up the database, run migration 0018, npm test, deploy",
+    "After deploying: in Clients, open Katarzyna, press Make the link under Client door, and open it on your phone before sending it to her",
+    "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Apply for the LinkedIn Community Management API under the Unscrollable page, using https://unscrollable.studio/privacy",
-    "Add Katarzyna in Clients and put her December drafts in Posts",
-    "Send one LinkedIn post analytics export (XLSX or CSV) for the 1.8.6 importer",
+    "Send one LinkedIn post analytics export (XLSX or CSV) so the numbers can be imported instead of typed",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.8.5 is live (27 Nov 2026): images and PDFs on posts, the LinkedIn feed preview with a working see more, the PDF carousel and the redesigned client approval page, plus everything from 1.7.4 to 1.8.4 and the privacy page. Next: the client door for Katarzyna (email code sign-in, she sees only her own calendar, approvals and numbers), then 1.8.6 post analytics.",
+  "right_now": "1.8.5 is live. 1.9.0 is built and tested locally, not deployed: the client door (one private link per client, no sign-in; Katarzyna sees her posts waiting for her yes, approves or asks for changes right there, her calendar, what went live and her numbers), post results inside Analytics (the old Stats screen, now real), and the team numbers moved off Leads into Analytics. Needs migration 0018.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -20,8 +21,8 @@
     "Set next action dates on the 34 new leads; confirm which founders got a request"
   ],
   "next_three": [
-    "Client door for Katarzyna (Phase 5): email code sign-in, she sees only her own calendar, approvals and numbers; later her own domain",
-    "1.8.6 post analytics with LinkedIn export import (needs one export file)",
+    "Deploy 1.9.0 and send Katarzyna her client door link",
+    "1.9.1: import post numbers from a LinkedIn analytics export (needs one export file)",
     "Phase 4: Agreements and Business (needs who sees money screens)"
   ],
   "phases": [
@@ -156,8 +157,9 @@
     },
     {
       "name": "Client door and approvals",
-      "state": "Designed",
-      "ver": "later"
+      "state": "Built",
+      "ver": "1.9.0",
+      "note": "One private link per client, made in Clients (Client door block), shown once, only a hash is kept, a new link switches the old one off, can be switched off. The token sits after the # so it never appears in page addresses, referrers or server logs; the page sends it in a header. The client sees: posts waiting for their yes (approve or ask for changes right on the door, tied to the draft they saw, only once), coming up (post dates, calls marked Show on the client door, check-in, pilot end), approved posts, live posts with numbers, and what is with us (text hidden until we send it). Nothing from another client or inside the team is shown. Migration 0018."
     },
     {
       "name": "Paste a photo with Ctrl+V",
@@ -248,6 +250,12 @@
       "state": "Deployed",
       "ver": "1.8.5",
       "note": "Up to 20 images or one PDF per draft, 15 MB each, stored in the private R2 bucket uns-files and served only through the Worker. Type read from the file's bytes (JPG, PNG, GIF, WebP, PDF); SVG and everything else refused. Each draft keeps its own files; files freeze once a draft is sent for approval. One shared LinkedIn feed card (public/app/js/feed.js) in the editor and on the client page: 3-line cut with a working see more and see less, LinkedIn layouts for 1, 2, 3 and 4+ images, a PDF shown as a swipeable page carousel (pdf.js served from this site), first comment. Client page redesigned: one decision card with progress steps, headline, plan and link time, our latest reply, Phone or Desktop view, strong Approve button. Migration 0017. Checked locally at phone and desktop width."
+    },
+    {
+      "name": "Post results and team numbers in Analytics",
+      "state": "Built",
+      "ver": "1.9.0",
+      "note": "The old demo Stats screen is gone from the menu. Analytics now has Post results: every live post with impressions, reactions, comments, reposts, profile views and DMs, typed in from LinkedIn (Add numbers on each row), totals and engagement rate, filtered by founder. Team today (Watchlist comments per founder, today and 7 days) moved here from the Leads screen, and the Numbers strip no longer floats on top of Leads."
     }
   ],
   "risks": [
@@ -261,6 +269,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.0 (27 Nov 2026): client door with a private link (migration 0018), post results and team numbers in Analytics, Stats screen and the team strip removed from Leads. Security pass: drafts with us are hidden on the door, comments on drafts and live posts refused, link tokens hidden in error logs",
     "Deploy (27 Nov 2026): 1.8.5 went live after a database backup; migration 0017 applied; R2 bucket uns-files bound as FILES",
     "1.8.5 (27 Nov 2026): images and PDFs on posts (R2 bucket uns-files, migration 0017), shared LinkedIn feed card with a working see more, PDF carousel, redesigned client approval page",
     "Deploy (27 Nov 2026): 1.7.4 to 1.8.4 and the privacy page went live. Live database backed up first (D:\\Unscrollable\\db-backups), migrations 0013 to 0016 applied, npm test passed. Screen tests not run (no Playwright).",
@@ -385,5 +394,6 @@
       "date": "2026-10-30",
       "text": "Eye icon, recovery codes, remember this device."
     }
-  ]
+  ],
+  "known_issues": null
 }

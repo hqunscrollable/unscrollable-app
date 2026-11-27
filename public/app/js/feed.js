@@ -90,7 +90,13 @@
   }
   function pdfPages(url) {
     if (!pdfCache[url]) pdfCache[url] = loadPdfLib().then(function (lib) {
-      return lib.getDocument({ url: url, isEvalSupported: false }).promise.then(function (doc) {
+      var src = { url: url, isEvalSupported: false };
+      if (url.indexOf('data:') === 0) {   // the client door hands over the file as data, so its token never sits in an address
+        var bin = atob(url.split(',')[1] || ''), bytes = new Uint8Array(bin.length);
+        for (var j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+        src = { data: bytes, isEvalSupported: false };
+      }
+      return lib.getDocument(src).promise.then(function (doc) {
         var n = Math.min(doc.numPages, 30), out = [], chain = Promise.resolve();
         for (var i = 1; i <= n; i++) (function (k) {
           chain = chain.then(function () { return doc.getPage(k); }).then(function (page) {

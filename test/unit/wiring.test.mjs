@@ -61,3 +61,25 @@ test('1.8.5: the feed card is shared, public, built without HTML strings, and pd
   assert.ok(!/https?:\/\/(?!unscrollable)/.test(feed.replace(/http:\/\/www\.w3\.org[^'"]*/g, '')), 'feed.js loads nothing from other sites');
   assert.match(rd('wrangler.toml'), /binding = "FILES"\s+bucket_name = "uns-files"/);
 });
+
+test('1.9.0: Stats lives inside Analytics, the team numbers left Leads, and the client door is public and safe', () => {
+  const worker = rd('src/worker.js'), live = rd('public/app/js/live.js');
+  assert.ok(!/\['stats','Stats'/.test(core), 'the separate Stats screen is gone from the menu');
+  assert.ok(!/commented today<\/span>/.test(live), 'the per-founder team tiles are no longer on the Leads screen');
+  assert.ok(!/Team today:/.test(live), 'the phone Leads screen no longer shows the team line');
+  for (const f of ['door.html', 'door.js', 'door.css']) assert.ok(existsSync(new URL('../../public/app/' + f, import.meta.url)), f);
+  assert.ok(worker.includes("'/app/door.js'") && worker.includes("'/app/door.css'"), 'door.js and door.css must be public');
+  assert.ok(sw.includes("'/app/c/'"), 'the service worker must never cache the client door');
+  const dj = rd('public/app/door.js');
+  assert.ok(!dj.includes('innerHTML') && !dj.includes('insertAdjacentHTML'), 'the client door must not build HTML from text');
+  assert.ok(dj.includes('location.hash') && dj.includes("'x-door'"), 'the door token comes from the # part and goes in a header');
+  assert.ok(rd('public/app/door.html').includes('/app/js/feed.js'), 'the door shows posts with the shared feed card');
+  assert.ok(/redactPath\(/.test(worker), 'error logs hide link tokens');
+});
+test('releases.js is valid JavaScript (a stray apostrophe once broke What is new)', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const ctx = { window: {} };
+  runInNewContext(rd('public/app/js/releases.js'), ctx);
+  assert.ok(Array.isArray(ctx.window.UNS_RELEASES) && ctx.window.UNS_RELEASES.length > 10);
+  assert.equal(ctx.window.UNS_RELEASES[0].v, status.built);
+});
