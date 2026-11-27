@@ -5,7 +5,7 @@ import { totpNow } from '../../src/crypto.js';
 
 const LI = process.env.UNS_FAKE_LI;
 if (!LI) { console.log('FAIL linkedin-api needs the fake LinkedIn (run through npm test)'); process.exit(1); }
-const NOT_LINKED = 'This LinkedIn is not linked to an account here. Sign in with your password, then link it in Settings.';
+const NOT_LINKED = 'This LinkedIn is not linked to an account here. Sign in with your password, then link it in My account.';
 const run = Date.now().toString(36);
 const cookiesOf = (r) => (r.headers.getSetCookie ? r.headers.getSetCookie() : []);
 const pairs = (r) => cookiesOf(r).map((c) => c.split(';')[0]);

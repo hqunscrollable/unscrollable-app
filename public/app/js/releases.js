@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.4', date: '28 Nov 2026', title: 'Publish now: approved posts go to LinkedIn with one press',
+    what: 'An approved post can now go live on LinkedIn from the app, on the client\'s LinkedIn or your own, with its images or PDF.',
+    does: 'Open an Approved or Scheduled post. The Publish on LinkedIn box says whose LinkedIn it goes to. Press Publish now, then Yes, post it now. The post goes live, gets marked Published with its link, and the first comment shows ready to copy. Client posts can be sent by any founder; your own posts only by you. If LinkedIn says no, the post stays Approved and you see why. If the connection drops halfway, the app holds the post until you check LinkedIn, so it never goes out twice.',
+    friction: 'No more copying text, downloading images and uploading them again by hand for every approved post.',
+    where: 'Posts: open an approved post, the Publish on LinkedIn box above Next step. The client or founder needs their LinkedIn connected first.' },
   { v: '1.9.3.1', date: '28 Nov 2026', title: 'The launch list count, in the Command center',
     what: 'The Command center now shows how many people joined the launch list on unscrollable.studio.',
     does: 'Four tiles at the top of the Overview: how many are on the list and when the newest joined, how many joined today and in the last 7 days (Pakistan days), and how many days are left to the launch. Only the numbers show here. The email addresses stay in the database.',

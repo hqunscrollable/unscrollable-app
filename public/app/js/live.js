@@ -484,7 +484,7 @@
   U.screens.followups = U.screens.home;
 
   /* ---------- LinkedIn (1.9.3): connect, status, sign-in switch, disconnect ---------- */
-  function liDay(iso) { return iso ? fmt(String(iso).slice(0, 10)) + ' ' + String(iso).slice(0, 4) : ''; }
+  function liDay(iso) { var d = iso ? new Date(String(iso)) : null; if (!d || isNaN(d.getTime())) return ''; var p = function (n) { return (n < 10 ? '0' : '') + n; }; return fmt(d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())) + ' ' + d.getFullYear(); }   // 1.9.4: the viewer's own day
   // Status lines for a connection, shared with Clients. s comes from the API and never holds the token.
   U.liStatus = function (s) {
     if (!s || !s.connected) return '';

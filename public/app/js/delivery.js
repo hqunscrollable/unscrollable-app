@@ -116,12 +116,13 @@
       + '<label class="f">Post type<select id="p_type"' + dis + '>' + opts(PTYPES, f.post_type || 'text') + '</select></label><label class="f">Who writes it<select id="p_writer"' + dis + '>' + opts(PEOPLE, f.owner || ME.name) + '</select></label>'
       + inp('Publish date', 'p_date', f.scheduled_date, 'type="date"' + dis) + inp('Time', 'p_time', f.post_time, 'type="time"' + dis)
       + '<label class="f w">Time zone<select id="p_tz"' + dis + '>' + opts(ZONES, f.tz || '') + '</select></label>'
-      + '<div class="w"><label class="f">First comment (posted right after, optional)<textarea id="p_fc" rows="2" maxlength="1250"' + dis + '>' + esc(f.first_comment || '') + '</textarea></label></div></div>'
+      + '<div class="w"><label class="f">First comment (optional: you paste it under the post once it is live)<textarea id="p_fc" rows="2" maxlength="1250"' + dis + '>' + esc(f.first_comment || '') + '</textarea></label></div></div>'
       + filesBlock(f)
       + (isNew ? '<label class="cl-chk" id="p_srcrow" style="' + ((f.sel || '').indexOf('c:') === 0 ? '' : 'display:none') + '"><input type="checkbox" id="p_src" checked> <span>This is the client\'s own draft (kept as Draft 1, never edited)</span></label>' : '');
     if (!locked) h += '<div class="row"><button type="button" class="btn pri" data-act="dvpsave"' + (D.saving ? ' disabled' : '') + '>' + (isNew ? 'Add post' : 'Save') + '</button>'
       + (f.id && f.status === 'draft' ? (f.confirmDel ? '<button type="button" class="btn" data-act="dvpdel" style="margin-left:auto">Yes, delete it</button>' : '<button type="button" class="btn" data-act="dvpdelask" style="margin-left:auto">Delete</button>') : '') + '</div>';
-    if (f.id && !locked) h += moves(f) + linkBlock(f);
+    if (f.id && !locked) h += publishBlock(f) + moves(f) + linkBlock(f);
+    if (f.id && locked) h += firstCommentBlock(f);
     if (f.id) h += commentsBlock(f);
     h += '</div><div class="stack" style="gap:10px"><div class="row" style="justify-content:space-between"><b>Preview</b><div class="seg" role="group" aria-label="Preview size"><button type="button" data-act="dvpview" data-v="phone" aria-pressed="' + (D.view === 'phone') + '">Phone</button><button type="button" data-act="dvpview" data-v="desktop" aria-pressed="' + (D.view === 'desktop') + '">Desktop</button><button type="button" data-act="dvpview" data-v="both" aria-pressed="' + (D.view === 'both') + '">Both</button></div></div><div id="p_prev"></div>'
       + (f.id ? versionsBlock(f) : '') + '</div></div></div>';
@@ -138,6 +139,65 @@
     if (!(f.status === 'review' && D.approving)) h += nx.filter(function (n) { return n[0] !== 'approved'; }).map(function (n) { return '<button type="button" class="btn' + (n[2] && f.status !== 'review' ? ' pri' : '') + '" data-act="dvpmove" data-to="' + n[0] + '"' + (D.saving ? ' disabled' : '') + '>' + esc(n[1]) + '</button>'; }).join('') + '</div>';
     return h + '<div class="sm mut" style="margin-top:6px">Nothing can be scheduled or published until the client has approved the current draft. Saving new text makes a new draft and clears the approval.</div></div>';
   }
+
+  /* ---- Publish now (1.9.4): one press puts an approved post on the right LinkedIn ---- */
+  function pubKey(f) { return f.id + ':' + f.status + ':' + f.version; }
+  function publishBlock(f) {
+    if (f.status !== 'approved' && f.status !== 'scheduled') return '';
+    var P = D.pub;
+    if (!P || P.key !== pubKey(f)) {
+      var key = pubKey(f); D.pub = { key: key, info: null };
+      api('GET', '/posts/' + f.id + '/publish').then(function (r) { if (D.pub && D.pub.key === key) { D.pub.info = r; U.render(); } })
+        .catch(function (e) { if (D.pub && D.pub.key === key) { D.pub.info = { can: false, problem: e.message, target: {} }; U.render(); } });
+      P = D.pub;
+    }
+    var h = '<div class="card tight" style="border-color:var(--brand)"><div class="eyebrow" style="margin-bottom:6px">Publish on LinkedIn</div>';
+    if (!P.info) return h + '<div class="sm mut">Checking the LinkedIn connection</div></div>';
+    var i = P.info, t = i.target || {}, who = t.name ? esc(t.name) + (t.kind === 'client' ? '' : '') : 'this person';
+    var where = t.linkedin_name ? who + ' (LinkedIn: <span class="priv">' + esc(t.linkedin_name) + '</span>)' : who;
+    var what = i.pdf ? ' with the PDF' : i.images ? ' with ' + (i.images === 1 ? 'the image' : i.images + ' images') : '';
+    if (i.unsure) {
+      h += '<div class="banner warn">We could not tell if the last try went out. Open LinkedIn and look before you do anything.</div>'
+        + '<div class="sm" style="margin:8px 0">If it is there: paste its link below and press Mark published. If it is not there: try again.</div>'
+        + (P.sure === 'retry' ? '<div class="row"><button type="button" class="btn pri" data-act="dvpubgo" data-retry="1"' + (P.sending ? ' disabled' : '') + '>' + (P.sending ? 'Sending' : 'Yes, it is not there. Post it now') + '</button><button type="button" class="btn" data-act="dvpubcancel">Cancel</button></div>'
+          : '<button type="button" class="btn" data-act="dvpubask" data-v="retry">It is not on LinkedIn: try again</button>');
+      return h + '</div>';
+    }
+    if (!i.can) {
+      var hint = /not connected|ran out|Connect again|sign-in only/.test(i.problem || '') ? (t.kind === 'client' ? ' Connect it under Clients, on the client\'s LinkedIn card, or from their client door.' : ' Connect it in My account.') : '';
+      h += '<div class="sm">' + esc(i.problem || 'This post cannot go out yet.') + esc(hint) + '</div>';
+      if (i.last_error) h += '<div class="sm mut" style="margin-top:4px">Last try: ' + esc(i.last_error) + '</div>';
+      return h + '</div>';
+    }
+    h += '<div class="sm" style="margin-bottom:8px">Goes to ' + where + what + ', public, right away. The first comment is not posted by the app: you get it ready to copy after.</div>';
+    if (i.last_error) h += '<div class="sm mut" style="margin-bottom:8px">Last try: ' + esc(i.last_error) + '</div>';
+    h += P.sure === 'go'
+      ? '<div class="row"><button type="button" class="btn pri" data-act="dvpubgo"' + (P.sending ? ' disabled' : '') + '>' + (P.sending ? 'Sending to LinkedIn' : 'Yes, post it now') + '</button><button type="button" class="btn" data-act="dvpubcancel"' + (P.sending ? ' disabled' : '') + '>Cancel</button></div>'
+      : '<button type="button" class="btn pri" data-act="dvpubask" data-v="go">Publish now</button>';
+    return h + '</div>';
+  }
+  function firstCommentBlock(f) {
+    var j = D.justPublished;
+    if (!j || j.id !== f.id || !f.first_comment) return '';
+    return '<div class="card tight"><b>Now add the first comment</b><div class="sm mut" style="margin:4px 0 8px">LinkedIn does not let the app post it. Copy it, open the live post and paste it as a comment.</div>'
+      + '<textarea id="p_fcopy" rows="3" readonly>' + esc(f.first_comment) + '</textarea><div class="row" style="margin-top:8px"><button type="button" class="btn pri" data-act="dvpfccopy">Copy first comment</button>'
+      + (f.url ? '<a class="btn" href="' + esc(f.url) + '" target="_blank" rel="noopener noreferrer">Open the live post</a>' : '') + '</div></div>';
+  }
+  U.acts.dvpubask = function (el) { if (D.pub) { D.pub.sure = el.getAttribute('data-v'); U.render(); } };
+  U.acts.dvpubcancel = function () { if (D.pub && !D.pub.sending) { D.pub.sure = null; U.render(); } };
+  U.acts.dvpubgo = function (el) {
+    if (!D.post || !D.post.id || !D.pub || D.pub.sending) return;
+    var id = D.post.id, retry = el.getAttribute('data-retry') === '1';
+    D.pub.sending = true; U.render();
+    api('POST', '/posts/' + id + '/publish', retry ? { retry_unsure: true } : {})
+      .then(function (r) { D.pub = null; D.justPublished = { id: id, url: r.url }; return refresh().then(function () { U.toast('Live on LinkedIn.'); return reopen(id); }); })
+      .catch(function (e) { D.pub = null; if (e.message !== 'auth') U.toast('<b>Not posted.</b> ' + esc(e.message)); U.render(); });
+  };
+  U.acts.dvpfccopy = function () {
+    var t = document.getElementById('p_fcopy'); if (!t) return;
+    var done = function () { U.toast('First comment copied.'); };
+    try { navigator.clipboard.writeText(t.value).then(done, function () { t.focus(); t.select(); U.toast('Press Ctrl+C to copy.'); }); } catch (e) { t.focus(); t.select(); U.toast('Press Ctrl+C to copy.'); }
+  };
 
   /* ---- approval link and comments (1.8.4) ---- */
   function untilText(iso) { try { return new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }

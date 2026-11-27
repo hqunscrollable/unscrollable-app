@@ -17,7 +17,7 @@ test('scopes: sign-in never asks for the posting permission, connect does', () =
   assert.equal(STATE_MINUTES, 10); assert.equal(TICKET_MINUTES, 5); assert.equal(WARN_DAYS, 7);
 });
 test('the not linked message says nothing about who exists', () => {
-  assert.equal(NOT_LINKED, 'This LinkedIn is not linked to an account here. Sign in with your password, then link it in Settings.');
+  assert.equal(NOT_LINKED, 'This LinkedIn is not linked to an account here. Sign in with your password, then link it in My account.');
 });
 test('isRandomValue: 64 lowercase hex only', () => {
   assert.equal(isRandomValue(H), true);
@@ -29,6 +29,8 @@ test('endpoints: LinkedIn by default, test servers only through config, never ju
   assert.equal(d.token, 'https://www.linkedin.com/oauth/v2/accessToken');
   assert.equal(d.userinfo, 'https://api.linkedin.com/v2/userinfo');
   assert.equal(d.revoke, 'https://www.linkedin.com/oauth/v2/revoke');
+  assert.equal(d.api, 'https://api.linkedin.com/rest');   // 1.9.4: posting
+  assert.equal(endpoints({ LINKEDIN_API_URL: 'http://127.0.0.1:8796/rest' }).api, 'http://127.0.0.1:8796/rest');
   const t = endpoints({ LINKEDIN_AUTH_URL: 'http://localhost:8796/authorize', LINKEDIN_TOKEN_URL: 'javascript:alert(1)' });
   assert.equal(t.auth, 'http://localhost:8796/authorize');
   assert.equal(t.token, 'https://www.linkedin.com/oauth/v2/accessToken');

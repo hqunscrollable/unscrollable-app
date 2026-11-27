@@ -63,3 +63,11 @@ export function sql(query) {
   if (r.status !== 0) throw new Error('sql failed: ' + r.stderr + r.stdout);
   return r.stdout;
 }
+// The same, returning the rows (1.9.4).
+export function sqlRows(query) {
+  if (!process.env.UNS_STATE) throw new Error('sqlRows() needs the test runner (UNS_STATE)');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const r = spawnSync(process.execPath, [root + 'node_modules/wrangler/bin/wrangler.js', 'd1', 'execute', 'uns-app', '--local', '--persist-to', process.env.UNS_STATE, '--json', '--command', query], { cwd: root, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error('sql failed: ' + r.stderr + r.stdout);
+  return JSON.parse(r.stdout)[0].results;
+}

@@ -14,6 +14,7 @@ import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
 import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
 import { pktDayStart, launchSummary } from './launchlist.js';
+import { LI_VERSION, CLAIM_MINUTES, publishTarget, publishProblem, postBody, postLink, readUpload, readPostId } from './publish.js';
 import STATUS from '../STATUS.json';
 import HQ from '../HQ.json';
 
@@ -910,6 +911,8 @@ async function postUpdate(env, user, ctx, pid, req) {
   const cur = await env.DB.prepare('SELECT * FROM posts WHERE id = ?').bind(pid).first();
   if (!cur) return bad('Not found.', 404);
   if (cur.status === 'published') return bad('A published post is locked.', 409);
+  // 1.9.4: while Publish now is sending this post, nothing may change it (text, status, a hand-pasted link).
+  if (cur.li_started_at && Date.parse(cur.li_started_at) > Date.now() - CLAIM_MINUTES * 60000) return bad('This post is going out to LinkedIn right now. Wait a minute.', 409);
   const title = fld(b, 'title', 160), body = fld(b, 'body', 3000, false), ow = fldOwner(b), sd = fldDate(b, 'scheduled_date'), url = fld(b, 'url', 300), fc = fld(b, 'first_comment', 1250, false);
   const tm = fldTime(b), tz = fldTz(b), ty = fldType(b), fo = fldFounder(b);
   const cid = await refField(env, b, 'client_id', 'clients', 'client');
@@ -2005,6 +2008,108 @@ async function liRevoke(env, tokenEnc) {
       body: new URLSearchParams({ client_id: env.LINKEDIN_CLIENT_ID || '', client_secret: env.LINKEDIN_CLIENT_SECRET || '', token: t }), signal: AbortSignal.timeout(8000) });
   } catch { /* best effort: our copy is already deleted */ }
 }
+// ---------- Publish now (1.9.4) ----------
+// One press puts an approved post on the right LinkedIn: the client's, or the founder's own (only that founder may press).
+// The rules live in src/publish.js (unit tested). A press claims the post first, so a double press or a replay sends nothing twice.
+const UNSURE = 'We could not tell if it went out. Check LinkedIn before you try again.';
+async function pubContext(env, user, pid) {
+  const post = await env.DB.prepare('SELECT * FROM posts WHERE id = ?').bind(pid).first();
+  if (!post) return { res: bad('Not found.', 404) };
+  const target = publishTarget(post);
+  let conn = null, name = '', blocked = null;
+  if (target.kind === 'client') {
+    const c = await env.DB.prepare('SELECT name FROM clients WHERE id = ?').bind(target.id).first();
+    name = c ? c.name : 'This client';
+    conn = await liRow(env, 'client', target.id);
+  } else {
+    name = target.name;
+    const us = (await env.DB.prepare("SELECT id, name FROM users WHERE role = 'founder' AND active = 1").all()).results.filter((u) => ownerOf(u) === target.name);
+    if (us.length === 1) conn = await liRow(env, 'user', us[0].id);
+    if (us.length !== 1 || us[0].id !== user.id) blocked = 'Only ' + target.name + ' can post on their own LinkedIn.';
+  }
+  const files = (await env.DB.prepare('SELECT * FROM post_files WHERE post_id = ? AND version = ? ORDER BY position, created_at').bind(pid, post.version).all()).results;
+  return { post, target, name, conn, blocked, images: files.filter((f) => f.kind === 'image'), pdfs: files.filter((f) => f.kind === 'pdf') };
+}
+async function publishInfo(env, user, pid) {
+  const c = await pubContext(env, user, pid); if (c.res) return c.res;
+  const problem = c.blocked || publishProblem({ post: c.post, conn: c.conn, images: c.images, pdfs: c.pdfs });
+  return json({ can: !problem, problem, unsure: !!c.post.li_unsure, last_error: c.post.li_error || null,
+    target: { kind: c.target.kind, name: c.name, connected: !!c.conn, linkedin_name: c.conn ? c.conn.name : null, expires_at: c.conn ? c.conn.expires_at : null },
+    images: c.images.length, pdf: c.pdfs.length, first_comment: c.post.first_comment || null });
+}
+async function liWhy(r) {
+  if (r.status === 401) return 'LinkedIn no longer accepts this connection. Connect again.';
+  let m = ''; try { const j = await r.json(); m = j && (j.message || j.error_description || j.error); } catch { /* not json */ }
+  return 'LinkedIn said no: ' + (typeof m === 'string' && m ? m.slice(0, 200) : 'error ' + r.status) + '.';
+}
+async function postPublish(env, user, ctx, pid, req) {
+  const b = await readJson(req);
+  const retry = b.retry_unsure === true;
+  const c = await pubContext(env, user, pid); if (c.res) return c.res;
+  if (c.blocked) return bad(c.blocked, 403);
+  const now = Date.now();
+  const problem = publishProblem({ post: c.post, conn: c.conn, images: c.images, pdfs: c.pdfs, now, retryUnsure: retry });
+  if (problem) return bad(problem, 409);
+  if (!liReady(env)) return bad('LinkedIn is not set up yet.', 503);
+  const t = new Date(now).toISOString(), stale = new Date(now - CLAIM_MINUTES * 60000).toISOString();
+  const claim = await env.DB.prepare("UPDATE posts SET li_started_at = ?, li_unsure = 0 WHERE id = ? AND version = ? AND approved_version = version AND status IN ('approved','scheduled') AND (li_started_at IS NULL OR li_started_at < ?) AND (li_unsure = 0 OR ? = 1)")
+    .bind(t, pid, c.post.version, stale, retry ? 1 : 0).run();
+  if (!claim.meta || claim.meta.changes < 1) return bad('This post is already going out. Wait a minute.', 409);
+
+  let token = '';
+  const fail = async (reason) => {
+    const safe = scrub(reason, [token, env.LINKEDIN_CLIENT_SECRET]);
+    await env.DB.prepare('UPDATE posts SET li_started_at = NULL, li_error = ? WHERE id = ?').bind(safe, pid).run();
+    await log(env, user.login_id, 'post_publish_failed', 'post', pid, safe);
+    return bad(safe, 502);
+  };
+  try { token = await decryptSecret(c.conn.token_enc, env.TOTP_KEY); } catch { return fail('Could not read the stored LinkedIn connection. Connect again.'); }
+  const ep = endpoints(env), author = 'urn:li:person:' + c.conn.member_id;
+  const H = { authorization: 'Bearer ' + token, 'linkedin-version': LI_VERSION, 'x-restli-protocol-version': '2.0.0', 'content-type': 'application/json' };
+
+  // Files first. If any upload fails, nothing has gone out yet.
+  const media = [];
+  for (const f of (c.pdfs.length ? c.pdfs : c.images)) {
+    const kind = f.kind === 'pdf' ? 'documents' : 'images';
+    let r;
+    try { r = await fetch(ep.api + '/' + kind + '?action=initializeUpload', { method: 'POST', headers: H, body: JSON.stringify({ initializeUploadRequest: { owner: author } }), signal: AbortSignal.timeout(15000) }); }
+    catch { return fail('Could not reach LinkedIn. Nothing went out. Try again.'); }
+    if (!r.ok) return fail(await liWhy(r));
+    let j = null; try { j = await r.json(); } catch { /* checked below */ }
+    const upl = readUpload(j, ep.api);
+    if (!upl) return fail('LinkedIn gave an upload address we do not trust. Nothing went out.');
+    const obj = await env.FILES.get(f.r2_key);
+    if (!obj) return fail('A file on this post is missing. Nothing went out.');
+    let pr;
+    try { pr = await fetch(upl.uploadUrl, { method: 'PUT', headers: { authorization: 'Bearer ' + token, 'content-type': f.mime }, body: await obj.arrayBuffer(), signal: AbortSignal.timeout(60000) }); }
+    catch { return fail('Could not upload a file to LinkedIn. Nothing went out. Try again.'); }
+    if (!pr.ok) return fail(await liWhy(pr));
+    media.push({ urn: upl.urn, alt: '', title: f.name });
+  }
+
+  const doc = c.pdfs.length ? { urn: media[0].urn, title: media[0].title } : null;
+  const body = postBody({ author, text: c.post.body, images: doc ? [] : media, doc });
+  let r;
+  try { r = await fetch(ep.api + '/posts', { method: 'POST', headers: H, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }); }
+  catch {
+    // The post may or may not be on LinkedIn now. Hold it, so nobody posts it twice without looking first.
+    await env.DB.prepare('UPDATE posts SET li_started_at = NULL, li_unsure = 1, li_error = ? WHERE id = ?').bind(UNSURE, pid).run();
+    await log(env, user.login_id, 'post_publish_unsure', 'post', pid, null);
+    return bad(UNSURE, 502);
+  }
+  if (!r.ok) return fail(await liWhy(r));
+  const urn = readPostId(r.headers), link = postLink(urn);
+  if (!link) {
+    const m = 'LinkedIn took the post but did not say where it is. Check LinkedIn, then paste the link.';
+    await env.DB.prepare('UPDATE posts SET li_started_at = NULL, li_unsure = 1, li_error = ? WHERE id = ?').bind(m, pid).run();
+    return bad(m, 502);
+  }
+  const at = nowIso();
+  await env.DB.prepare("UPDATE posts SET status = 'published', url = ?, published_at = ?, li_urn = ?, li_started_at = NULL, li_unsure = 0, li_error = NULL, updated_at = ? WHERE id = ?").bind(link, at, urn, at, pid).run();
+  await log(env, user.login_id, 'post_published_linkedin', 'post', pid, urn);
+  if (ctx) ctx.waitUntil(notify(env, 'alerts', refLabel(c.post.ref_no) + ' "' + c.post.title + '" is live on LinkedIn (' + c.name + ').'));
+  return json({ ok: true, url: link, first_comment: c.post.first_comment || null });
+}
 // Wrong password or wrong code: one count toward the same lock. Returns true when this try locked the account.
 async function countFailure(env, u, actor, via) {
   const n = u.failed_count + 1;
@@ -2362,6 +2467,10 @@ async function route(req, env, ctx) {
     if ((m = api.match(/^\/posts\/([\w]+)\/comments\/([\w]+)$/)) && method === 'PATCH') return postCommentUpdate(env, m[1], m[2], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/approve$/)) && method === 'POST') return postApprove(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/stats$/)) && method === 'PUT') return postStatsSave(env, user, m[1], req);
+    if ((m = api.match(/^\/posts\/([\w]+)\/publish$/))) {
+      if (method === 'GET') return publishInfo(env, user, m[1]);
+      if (method === 'POST') return postPublish(env, user, ctx, m[1], req);
+    }
     if ((m = api.match(/^\/clients\/([\w]+)\/door$/))) {
       if (method === 'POST') return doorCreate(env, user, m[1], url.origin);
       if (method === 'DELETE') return doorRevoke(env, user, m[1]);

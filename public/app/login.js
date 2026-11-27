@@ -18,7 +18,7 @@
   /* Sign in with LinkedIn (1.9.3). An extra door: the password and two-factor stay.
      The server sends LinkedIn's answer back here as #li=<word>. Only these fixed messages are ever shown. */
   var LI_MSG = {
-    nolink: 'This LinkedIn is not linked to an account here. Sign in with your password, then link it in Settings.',
+    nolink: 'This LinkedIn is not linked to an account here. Sign in with your password, then link it in My account.',
     expired: 'That LinkedIn sign-in ran out or was already used. Press Sign in with LinkedIn again.',
     cancel: 'LinkedIn sign-in was cancelled.',
     failed: 'LinkedIn did not answer as expected. Try again, or sign in with your password.',

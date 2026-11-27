@@ -3,7 +3,7 @@
 
 export const SCOPES = { signin: 'openid profile email', connect: 'openid profile email w_member_social' };
 export const STATE_MINUTES = 10, TICKET_MINUTES = 5, WARN_DAYS = 7, DEFAULT_TOKEN_DAYS = 60;
-export const NOT_LINKED = 'This LinkedIn is not linked to an account here. Sign in with your password, then link it in Settings.';
+export const NOT_LINKED = 'This LinkedIn is not linked to an account here. Sign in with your password, then link it in My account.';
 
 export const isRandomValue = (v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
 
@@ -11,7 +11,8 @@ const DEFAULTS = {
   auth: 'https://www.linkedin.com/oauth/v2/authorization',
   token: 'https://www.linkedin.com/oauth/v2/accessToken',
   userinfo: 'https://api.linkedin.com/v2/userinfo',
-  revoke: 'https://www.linkedin.com/oauth/v2/revoke'
+  revoke: 'https://www.linkedin.com/oauth/v2/revoke',
+  api: 'https://api.linkedin.com/rest'   // 1.9.4: posting (Posts, Images and Documents APIs)
 };
 const httpUrl = (v) => typeof v === 'string' && /^https?:\/\/[^\s]+$/.test(v);
 /** LinkedIn's addresses. The LINKEDIN_*_URL settings exist only so npm test can point at a fake LinkedIn. */
@@ -22,7 +23,8 @@ export function endpoints(env) {
     auth: pickUrl('LINKEDIN_AUTH_URL', DEFAULTS.auth),
     token: pickUrl('LINKEDIN_TOKEN_URL', DEFAULTS.token),
     userinfo: pickUrl('LINKEDIN_USERINFO_URL', DEFAULTS.userinfo),
-    revoke: pickUrl('LINKEDIN_REVOKE_URL', DEFAULTS.revoke)
+    revoke: pickUrl('LINKEDIN_REVOKE_URL', DEFAULTS.revoke),
+    api: pickUrl('LINKEDIN_API_URL', DEFAULTS.api)
   };
 }
 

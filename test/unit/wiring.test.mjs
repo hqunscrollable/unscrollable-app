@@ -83,3 +83,16 @@ test('releases.js is valid JavaScript (a stray apostrophe once broke What is new
   assert.ok(Array.isArray(ctx.window.UNS_RELEASES) && ctx.window.UNS_RELEASES.length > 10);
   assert.equal(ctx.window.UNS_RELEASES[0].v, status.built);
 });
+test('1.9.4: LinkedIn card dates are the viewer\'s own day, not the UTC day', async () => {
+  const live = rd('public/app/js/live.js');
+  const src = live.match(/function liDay\(iso\) \{.*\}/);
+  assert.ok(src, 'liDay is in live.js');
+  const { runInNewContext } = await import('node:vm');
+  const ctx = { fmt: (ymd) => ymd, process };
+  process.env.TZ = 'Asia/Karachi';
+  runInNewContext(src[0] + '; this.liDay = liDay;', ctx);
+  // 27 Nov 22:30 UTC is already 28 Nov in Karachi
+  assert.equal(ctx.liDay('2026-11-27T22:30:00.000Z'), '2026-11-28 2026');
+  assert.equal(ctx.liDay(''), '');
+  assert.equal(ctx.liDay('nonsense'), '');
+});

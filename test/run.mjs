@@ -49,7 +49,7 @@ try {
     'TOTP_KEY=' + randomBytes(32).toString('base64'),
     'LINKEDIN_CLIENT_ID=' + FAKE_CLIENT_ID, 'LINKEDIN_CLIENT_SECRET=' + FAKE_CLIENT_SECRET,
     'LINKEDIN_AUTH_URL=' + LI + '/authorize', 'LINKEDIN_TOKEN_URL=' + LI + '/token',
-    'LINKEDIN_USERINFO_URL=' + LI + '/userinfo', 'LINKEDIN_REVOKE_URL=' + LI + '/revoke'
+    'LINKEDIN_USERINFO_URL=' + LI + '/userinfo', 'LINKEDIN_REVOKE_URL=' + LI + '/revoke', 'LINKEDIN_API_URL=' + LI + '/rest'
   ].join(String.fromCharCode(10)) + String.fromCharCode(10));
   // Its own process: the integration tests below run with spawnSync, which would freeze a server living in this process.
   fake = spawn(node, [join('test', 'fake-linkedin.mjs'), LI_PORT], { cwd: root, stdio: 'ignore' });

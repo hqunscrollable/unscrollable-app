@@ -1,7 +1,9 @@
 // A small fake LinkedIn for npm test (1.9.3). npm test never talks to the real LinkedIn.
 // It plays the four LinkedIn addresses the app uses: authorize, token, userinfo, revoke.
 // Test-only extras on /authorize: sub, name and mode (deny, tokenfail, tokenjunk, notjson, userinfo500, userjunk, slow, short).
-// Test-only peeks: /_last (the last authorize request), /_revoked?sub=, /_issued?sub=.
+// Test-only peeks: /_last (the last authorize request), /_revoked?sub=, /_issued?sub=, /_posts?sub=, /_uploads?sub=.
+// 1.9.4 adds the posting API: /rest/images and /rest/documents (initializeUpload), PUT /upload/:id, POST /rest/posts.
+// Posting modes come from the member id (sub): it contains postfail, drop, uploadfail, badupload or expired.
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -10,8 +12,12 @@ export const FAKE_CLIENT_ID = 'test-client-id', FAKE_CLIENT_SECRET = 'test-clien
 
 export function startFakeLinkedIn(port) {
   const codes = new Map(), tokens = new Map(), revoked = [];
-  let last = null;
+  let last = null, seq = 7134000000;
+  const uploads = new Map(), posts = [];
   const send = (res, status, body, type = 'application/json') => { res.writeHead(status, { 'content-type': type }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
+  const bytes = (req) => new Promise((ok) => { const b = []; req.on('data', (c) => b.push(c)); req.on('end', () => ok(Buffer.concat(b))); });
+  const bearer = (req) => { const t = (req.headers.authorization || '').replace(/^Bearer /, ''); const c = tokens.get(t); return c ? { ...c, token: t } : null; };
+  const restOk = (req) => /^20\d{4}$/.test(req.headers['linkedin-version'] || '') && req.headers['x-restli-protocol-version'] === '2.0.0';
   const form = (req) => new Promise((ok) => { let s = ''; req.on('data', (c) => { s += c; }); req.on('end', () => ok(new URLSearchParams(s))); });
   const server = createServer(async (req, res) => {
     const u = new URL(req.url, 'http://localhost:' + port);
@@ -58,6 +64,41 @@ export function startFakeLinkedIn(port) {
         if (c) { revoked.push({ token: f.get('token'), sub: c.sub }); tokens.delete(f.get('token')); }
         return send(res, 200, {});
       }
+      // ---- posting (1.9.4)
+      const up = u.pathname.match(/^\/rest\/(images|documents)$/);
+      if (up && req.method === 'POST') {
+        const c = bearer(req); if (!c || c.sub.includes('expired')) return send(res, 401, { message: 'Invalid access token' });
+        if (!restOk(req) || u.searchParams.get('action') !== 'initializeUpload') return send(res, 400, { message: 'bad request' });
+        const j = JSON.parse((await bytes(req)).toString() || '{}');
+        if (!j.initializeUploadRequest || j.initializeUploadRequest.owner !== 'urn:li:person:' + c.sub) return send(res, 403, { message: 'not your member' });
+        if (c.sub.includes('uploadfail')) return send(res, 500, { message: 'upload broke for ' + c.token });
+        const kind = up[1] === 'images' ? 'image' : 'document', fid = 'F' + randomBytes(6).toString('hex');
+        uploads.set(fid, { sub: c.sub, kind, size: 0, done: false });
+        const at = c.sub.includes('badupload') ? 'https://evil.example/steal/' + fid : 'http://127.0.0.1:' + port + '/upload/' + fid;
+        return send(res, 200, { value: { uploadUrl: at, [kind]: 'urn:li:' + kind + ':' + fid, uploadUrlExpiresAt: Date.now() + 3600e3 } });
+      }
+      const put = u.pathname.match(/^\/upload\/(F[0-9a-f]{12})$/);
+      if (put && req.method === 'PUT') {
+        const c = bearer(req), f = uploads.get(put[1]);
+        if (!c || !f || f.sub !== c.sub) return send(res, 401, { message: 'no' });
+        f.size = (await bytes(req)).length; f.done = true; f.type = req.headers['content-type'] || '';
+        return send(res, 201, '');
+      }
+      if (u.pathname === '/rest/posts' && req.method === 'POST') {
+        const c = bearer(req); if (!c || c.sub.includes('expired')) return send(res, 401, { message: 'Invalid access token' });
+        if (!restOk(req)) return send(res, 400, { message: 'bad headers' });
+        const j = JSON.parse((await bytes(req)).toString() || '{}');
+        if (j.author !== 'urn:li:person:' + c.sub) return send(res, 403, { message: 'author is not you' });
+        if (c.sub.includes('drop')) { posts.push({ sub: c.sub, commentary: j.commentary, content: j.content || null, urn: 'dropped' }); req.socket.destroy(); return; }
+        if (c.sub.includes('postfail')) return send(res, 422, { message: 'Content is a duplicate (seen with ' + c.token + ')' });
+        const media = j.content ? (j.content.media ? [j.content.media.id] : j.content.multiImage ? j.content.multiImage.images.map((i) => i.id) : ['?']) : [];
+        for (const m of media) { const f = uploads.get(String(m).split(':').pop()); if (!f || !f.done || f.sub !== c.sub) return send(res, 422, { message: 'media not uploaded: ' + m }); }
+        const urn = 'urn:li:share:' + (++seq);
+        posts.push({ sub: c.sub, commentary: j.commentary, content: j.content || null, visibility: j.visibility, lifecycleState: j.lifecycleState, urn });
+        res.writeHead(201, { 'x-restli-id': urn, 'content-type': 'application/json' }); return res.end('');
+      }
+      if (u.pathname === '/_posts') return send(res, 200, { posts: posts.filter((p) => p.sub === u.searchParams.get('sub')) });
+      if (u.pathname === '/_uploads') return send(res, 200, { uploads: [...uploads.values()].filter((f) => f.sub === u.searchParams.get('sub')) });
       if (u.pathname === '/_last') return send(res, 200, last || {});
       if (u.pathname === '/_revoked') return send(res, 200, { count: revoked.filter((r) => r.sub === u.searchParams.get('sub')).length });
       if (u.pathname === '/_issued') return send(res, 200, { tokens: [...tokens.entries()].filter(([, c]) => c.sub === u.searchParams.get('sub')).map(([t]) => t).concat(revoked.filter((r) => r.sub === u.searchParams.get('sub')).map((r) => r.token)) });
