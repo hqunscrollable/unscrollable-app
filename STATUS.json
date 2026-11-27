@@ -1,14 +1,11 @@
 {
   "updated": "2026-11-28",
-  "live": "1.9.1.1",
+  "live": "1.9.3.1",
   "built": "1.9.3.1",
   "next": "1.9.2",
   "pending_on_pc": [
+    "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
     "Open the shout-outs post approval link on your phone and on desktop: the GIF should show whole in portrait. Then send it to Katarzyna",
-    "After the launch page is live: the app privacy page has the launch list line, so deploy the app too (any app deploy carries it)",
-    "Deploy 1.9.1.2 (no database change). Then open one post with a long first paragraph in Phone view, and the same post in the LinkedIn app on your phone: see more should fall on about the same line",
-    "Deploy 1.9.3 after 1.9.1.2 (patch order matters): git am uns-1.9.3.patch, then npx wrangler deploy (migration 0019 is already on the live database since 28 Nov, applied with the launch page)",
-    "1.9.3.1 rides along with the 1.9.3 deploy (same npx wrangler deploy, no database change). Then open Command center, Overview: the four Launch list tiles sit at the top",
     "For 1.9.3 LinkedIn: in the LinkedIn developer portal, Auth tab, add the redirect URL https://unscrollable.studio/app/api/linkedin/callback (and http://localhost:8795/app/api/linkedin/callback for local tests)",
     "For 1.9.3 sign-in: in the LinkedIn developer portal, Products tab, check that Sign In with LinkedIn using OpenID Connect is added to the Unscrollable App (it gives openid profile email)",
     "For 1.9.3: set the two Worker secrets on your PC: npx wrangler secret put LINKEDIN_CLIENT_ID, then npx wrangler secret put LINKEDIN_CLIENT_SECRET (paste them only into those prompts, never in chat or files). Until they are set, Connect LinkedIn and Sign in with LinkedIn say LinkedIn is not set up yet and nothing else changes",
@@ -19,7 +16,7 @@
     "Send one LinkedIn post analytics export (XLSX or CSV) so the numbers can be imported instead of typed",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.1.1 is live (28 Nov 2026). Built, not deployed: 1.9.1.2 (post preview on Phone, Desktop or Both) and 1.9.3 (Connect LinkedIn and Sign in with LinkedIn), and 1.9.3.1 (launch list count in the Command center). Deploy 1.9.1.2 first, then 1.9.3. LinkedIn needs the redirect URL, the OpenID product check and two secrets before it works. Next: 1.9.2 LinkedIn export import, then 1.9.4 Publish now. Launch page site 1.0.0 is LIVE at unscrollable.studio (28 Nov 2026, Worker uns-site, version 7138e8b9): countdown to 20 December and the launch list. Migrations 0019 and 0020 are applied on the live database.",
+  "right_now": "1.9.3.1 is live (28 Nov 2026, app version e7a27dbe): post preview on Phone, Desktop or Both (1.9.1.2), Connect LinkedIn and Sign in with LinkedIn (1.9.3, waiting on the LinkedIn keys: until then it says LinkedIn is not set up yet), and the launch list count in the Command center (1.9.3.1). The launch page site 1.0.0 is live at unscrollable.studio (Worker uns-site). Next: the LinkedIn redirect URL, OpenID check and two secrets, then 1.9.2 LinkedIn export import and 1.9.4 Publish now.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -279,7 +276,7 @@
     },
     {
       "name": "Connect LinkedIn and Sign in with LinkedIn",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.9.3",
       "note": "My account: Connect LinkedIn, who is connected and since when, when it runs out (warns 7 days before), a switch for Sign in with LinkedIn (on by default), Connect again and Disconnect. Clients and the client door: connect or disconnect the client's LinkedIn, for posting only, never for signing in. Sign-in page: Sign in with LinkedIn under the password form. No new accounts from LinkedIn; one LinkedIn per person; switched-off, locked and must-reset people refused; two-factor still asked unless the device is remembered, with a one-use 5 minute ticket, and wrong codes count toward the same lock. State is one-use, 10 minutes, tied to the browser and to sign-in or connect. Tokens stored encrypted, never shown or logged; the sign-in token is never stored; disconnect deletes at once and revokes at LinkedIn. Migration 0019. Tested against a fake LinkedIn: 14 unit tests and 156 API checks. Waiting on the redirect URL, the OpenID product and two secrets."
     },
@@ -291,7 +288,7 @@
     },
     {
       "name": "Phone first post preview",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.9.1.2",
       "note": "The post editor preview opens on Phone and remembers Phone, Desktop or Both on that device (localStorage uns_postview, only those three values are read or saved, blocked storage falls back to Phone). The phone card runs edge to edge with no side borders or rounded corners, like the LinkedIn app, on the editor, the approval link and the client door. Both (editor only) shows the phone card above the desktop card, each with its own see more, so you see both cuts at once. The old 210 character preview code is gone. Idea from the linkedinpreview.com tool. No server change, no migration."
     },
@@ -302,7 +299,7 @@
     },
     {
       "name": "Launch list count in the Command center (Overview: total, today, last 7 days, days to launch)",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.9.3.1"
     }
   ],
@@ -317,6 +314,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.1.2, 1.9.3 and 1.9.3.1 deployed together (28 Nov 2026, version e7a27dbe): database backed up first, no new migration needed (0019 and 0020 went on with the launch page). LinkedIn says not set up yet until the keys are added",
     "1.9.3.1 (28 Nov 2026): Command center Overview shows the launch list: total, joined today and in the last 7 days (Pakistan days), newest sign-up, days to launch. Counts only, the emails never reach the screen; developer login only",
     "site 1.0.0 deployed (28 Nov 2026): unscrollable.studio shows the launch countdown; database backed up first; migrations 0019 and 0020 applied on live",
     "site 1.0.0 (28 Nov 2026): launch page at the root of unscrollable.studio as its own Worker (uns-site): hook mark animation that stops a scrolling feed, countdown to 00:00 on 20 Dec Pakistan time, then Launching any moment; launch list signup (email only, same answer for everyone, hidden bot field, 5 tries per address per 10 minutes, 300 an hour overall); migration 0020; privacy page lines for the launch list and Google Fonts",
