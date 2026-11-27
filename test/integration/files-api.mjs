@@ -40,8 +40,19 @@ const big = new Uint8Array(15 * 1024 * 1024 + 1); big.set(PNG);
 r = await up(tab, pid, big, 'huge.png'); ok('a file over 15 MB is refused (413)', r.s === 413, r.s);
 r = await up(tab, pid, PNG, '<img src=x onerror=alert(1)>\r\nSet-Cookie: a=b; ../../evil.png'); const fx = r.j && r.j.id;
 ok('a hostile file name is cleaned, not refused', r.s === 200 && !/[<>\r\n"]/.test(r.j.name) && !r.j.name.includes('/'), r.j);
-r = await up(tab, pid, PNG, 'bad-size.png', { 'x-image-w': '99999', 'x-image-h': 'abc' }); ok('silly size hints are ignored', r.s === 200 && r.j.w === null && r.j.h === null, r.j); const fbad = r.j.id;
+r = await up(tab, pid, PNG, 'bad-size.png', { 'x-image-w': '99999', 'x-image-h': 'abc' }); ok('silly size hints are ignored, the real size is read from the file', r.s === 200 && r.j.w === 1080 && r.j.h === 1350, r.j); const fbad = r.j.id;
 r = await up(tab, pid, PDF, 'deck.pdf'); ok('a PDF cannot join images (409)', r.s === 409, r.s);
+
+// ---- 1.9.1.1: the size comes from the file itself, so a portrait GIF is never shown as a wide box
+{
+  const g = await mk(), le = (n) => [n & 255, n >> 8];
+  const GIF34 = new Uint8Array([...asc('GIF89a'), ...le(1080), ...le(1440), 0xf7, 0, 0, 0x3b]);
+  r = await up(tab, g, GIF34, 'shoutouts.gif'); ok('a GIF sent with no size hint still saves its real size', r.s === 200 && r.j.mime === 'image/gif' && r.j.w === 1080 && r.j.h === 1440, r.j);
+  r = await up(tab, g, GIF34, 'lie.gif', { 'x-image-w': '1920', 'x-image-h': '1080' }); ok('a wrong size hint loses to the real size', r.s === 200 && r.j.w === 1080 && r.j.h === 1440, r.j);
+  r = await up(tab, g, JPG, 'nohead.jpg', { 'x-image-w': '800', 'x-image-h': '600' }); ok('when the file has no readable size, a sane hint is still used', r.s === 200 && r.j.w === 800 && r.j.h === 600, r.j);
+  r = await up(tab, g, new Uint8Array([...asc('GIF89a'), ...le(65535), ...le(65535), 0, 0, 0]), 'giant.gif'); ok('a GIF claiming a giant size saves no size, not a 500', r.s === 200 && r.j.w === null && r.j.h === null, r.j);
+  r = await call(tab, 'GET', '/posts/' + g); ok('the post lists the real sizes', r.j.files[0].w === 1080 && r.j.files[0].h === 1440, r.j.files);
+}
 
 // ---- reading back
 r = await raw('/posts/' + pid + '/files/' + f1); ok('founders get the exact bytes back with the real type', r.s === 200 && same(r.b, PNG) && r.h.get('content-type') === 'image/png' && r.h.get('x-content-type-options') === 'nosniff', r.s);

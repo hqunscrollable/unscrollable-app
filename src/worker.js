@@ -5,7 +5,7 @@ import {
 import { notify } from './discord.js';
 import { sendMail, emailOk } from './mail.js';
 import { wordDiff } from './diff.js';
-import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, canAdd } from './files.js';
+import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, imageSize, canAdd } from './files.js';
 import { LINK_HOURS, MAX_COMMENTS, isLinkToken, linkExpiry, linkState, cleanQuote, cleanName } from './review.js';
 import { computeAnalytics, mondayOf, FOUNDERS } from './analytics.js';
 import { cleanStats, statTotals, teamToday } from './stats.js';
@@ -1397,7 +1397,9 @@ async function fileUpload(env, user, pid, req) {
   let raw = req.headers.get('x-file-name') || '';
   try { raw = decodeURIComponent(raw); } catch { /* keep it as sent */ }
   const name = cleanFileName(raw);
-  const w = kind === 'image' ? dimHint(req.headers.get('x-image-w')) : null, h = kind === 'image' ? dimHint(req.headers.get('x-image-h')) : null;
+  // the size in the file's own header wins; the browser's hint is only used when the header cannot be read (1.9.1.1)
+  const real = kind === 'image' ? imageSize(buf) : null, hw = dimHint(req.headers.get('x-image-w')), hh = dimHint(req.headers.get('x-image-h'));
+  const w = kind !== 'image' ? null : real ? real.w : hw && hh ? hw : null, h = kind !== 'image' ? null : real ? real.h : hw && hh ? hh : null;
   const fid = id('pf_'), key = 'posts/' + pid + '/' + fid, t = nowIso(), v = post.version;
   await env.FILES.put(key, buf, { httpMetadata: { contentType: mime } });
   // The checks again inside one statement, so uploads at the same moment cannot pass 20 images or mix a PDF in.

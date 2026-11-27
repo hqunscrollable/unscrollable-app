@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.1.1', date: '27 Nov 2026', title: 'Portrait images and GIFs show whole in the post preview',
+    what: 'A single tall image or GIF now shows in portrait, uncropped, down to 3:4, in the editor preview, the approval link and the client door, on phone and desktop.',
+    does: 'The app reads the real width and height from the file itself when it is added, so a GIF is never shown as a wide box again. The preview also checks the picture once it loads, so files added before this fix show the right shape too. Taller than 3:4 is trimmed to 3:4, wider than 1.91:1 is trimmed to 1.91:1.',
+    friction: 'No more sending a client a preview where the post looks cropped or sideways compared to what will go out.',
+    where: 'Posts: any draft with one image or GIF. The same card shows on the approval link and the client door.' },
   { v: '1.9.1', date: '27 Nov 2026', title: 'Creator mode: film the app without showing private data',
     what: 'One switch blurs every name, message, link, photo and number, so you can record the app for content.',
     does: 'Turn on Creator mode in the sidebar, under Appearance. Names, companies, photos, links, post text, notes, numbers and anything typed in a box are blurred. Screen titles, menus, buttons and status labels stay sharp, so people can see how the work flows. A red Creator mode badge shows while it is on, and it stays on for this device until you switch it off.',

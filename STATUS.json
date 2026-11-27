@@ -1,9 +1,10 @@
 {
   "updated": "2026-11-27",
   "live": "1.9.1",
-  "built": "1.9.1",
+  "built": "1.9.1.1",
   "next": "1.9.2",
   "pending_on_pc": [
+    "Deploy 1.9.1.1 (portrait images and GIFs in the post preview), then open the shout-outs post approval link on your phone and on desktop: the GIF should show whole in portrait. If the GIF was added before this deploy it still shows right; removing and re-adding it also saves its real size",
     "Parked: give UNS its own Cloudflare token so it never depends on which account wrangler login is on. Create an API token in the hq.unscrollable account (Edit Cloudflare Workers template plus D1 Edit and R2 Edit) and paste it after CLOUDFLARE_API_TOKEN= in D:\\Unscrollable\\unscrollable-app\\.env (the file exists, git ignores it). Until then, deploys need wrangler login as hq.unscrollable@gmail.com",
     "After deploying: in Clients, open Katarzyna, press Make the link under Client door, and open it on your phone before sending it to her",
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
@@ -12,7 +13,7 @@
     "For 1.9.3 LinkedIn posting: in the LinkedIn app's Auth tab add the redirect URL https://unscrollable.studio/app/api/linkedin/callback (and http://localhost:8795/app/api/linkedin/callback)",
     "For 1.9.3: set the Worker secrets LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET on your PC (npx wrangler secret put), and pick one LinkedIn account for a real test post"
   ],
-  "right_now": "1.9.1 is live (27 Nov 2026): creator mode blurs private data for filming, on top of 1.9.0 (client door, post results and team numbers in Analytics). Next: send Katarzyna her door link, then 1.9.2 LinkedIn export import.",
+  "right_now": "1.9.1 is live (27 Nov 2026). 1.9.1.1 is built, not deployed: a single portrait image or GIF shows whole (down to 3:4) in the post preview, the approval link and the client door. Deploy it before sending Katarzyna the shout-outs approval link. Next: 1.9.2 LinkedIn export import.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -265,6 +266,12 @@
       "note": "A switch in the sidebar (Creator mode: Off or Blur data), remembered on that device, with a red Creator mode badge in the top bar. Blurs names, companies, photos, links, written text, every number and every form value, on screens, in the side sheet, in messages and in tooltips. Screen titles, menus, buttons, column heads, labels and status pills stay readable so viewers see how the app works. Unknown text is blurred by default, and on reload the screen stays hidden until the blur is applied, so real data never flashes. A filming aid, not a security control: the data is still in the page. No server change."
     },
     {
+      "name": "Portrait media in the post preview",
+      "state": "Built",
+      "ver": "1.9.1.1",
+      "note": "One image or GIF in the LinkedIn feed card keeps its real shape: portrait down to 3:4 (was 4:5) and landscape up to 1.91:1, no landscape guess when the size is unknown. The Worker reads width and height from the file header (GIF, PNG, JPG, WebP) and only falls back to the browser hint when it cannot, so uploads made without the hint (scripts, some browsers) now save a size. The card also reads the size from the picture once it loads, which fixes files saved before this build. Same card on the editor preview (phone 375 px, desktop 555 px), the approval link and the client door. No migration. Tested: unit tests for the ratio and the header reader (including hostile JPGs), integration checks on upload, checked in a browser with the real 3:4 shout-outs GIF."
+    },
+    {
       "name": "LinkedIn posting",
       "state": "Planned",
       "ver": "1.9.3",
@@ -282,6 +289,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.1.1 (27 Nov 2026): portrait images and GIFs show whole in the post preview, real image size read from the file on upload",
     "Deploy (27 Nov 2026): 1.9.1 creator mode went live; no database change",
     "1.9.1 (27 Nov 2026): creator mode, one switch that blurs private data for screen recordings and posts",
     "Deploy (27 Nov 2026): 1.9.0 went live after a database backup; migration 0018 applied",

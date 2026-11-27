@@ -1,4 +1,4 @@
-/* LinkedIn feed card (1.8.5). One renderer for the editor preview and the client approval page, so both show the same thing.
+/* LinkedIn feed card (1.8.5, one image keeps its real shape since 1.9.1.1). One renderer for the editor preview and the client approval page, so both show the same thing.
    Builds the card with DOM calls only (no HTML from text), so nothing a person typed can run as code.
    Text is cut at 3 lines like the LinkedIn feed, with a working "...see more" and "see less".
    Images use LinkedIn's layouts for 1, 2, 3 and 4+ images. A PDF shows as a swipeable carousel of its pages (pdf.js, served from this site). */
@@ -61,10 +61,22 @@
   }
 
   function img(src, alt) { var i = el('img'); i.src = src; i.alt = alt || ''; i.loading = 'lazy'; i.decoding = 'async'; return i; }
-  function ratio(f) { if (!f.w || !f.h) return 1.2; var r = f.w / f.h; return Math.max(0.8, Math.min(1.91, r)); }
+  /* one image keeps its shape: portrait down to 3:4, landscape up to 1.91:1. An unknown size is null, never a guess. */
+  function ratio(f) {
+    var w = f && +f.w, h = f && +f.h;
+    if (!(w > 0) || !(h > 0)) return null;
+    return Math.max(0.75, Math.min(1.91, w / h));
+  }
+  function single(f, urlOf) {
+    var t = el('div', 'uf-t'), i = img(urlOf(f), f.name), r = ratio(f);
+    t.style.aspectRatio = String(r || 1);   // square while an unknown size loads
+    /* the real image always wins, so a missing or wrong saved size still shows the right shape */
+    i.addEventListener('load', function () { var real = ratio({ w: i.naturalWidth, h: i.naturalHeight }); if (real) t.style.aspectRatio = String(real); });
+    t.appendChild(i); return t;
+  }
   function images(files, urlOf) {
     var n = files.length, box = el('div', 'uf-media');
-    if (n === 1) { var t = el('div', 'uf-t'); t.style.aspectRatio = String(ratio(files[0])); t.appendChild(img(urlOf(files[0]), files[0].name)); box.appendChild(t); return box; }
+    if (n === 1) { box.appendChild(single(files[0], urlOf)); return box; }
     var g = el('div', 'uf-g'); box.appendChild(g);
     if (n === 2) { g.style.gridTemplateColumns = '1fr 1fr'; files.forEach(function (f) { var t = el('div', 'uf-t'); t.style.aspectRatio = '1'; t.appendChild(img(urlOf(f), f.name)); g.appendChild(t); }); return box; }
     if (n === 3) {
@@ -156,5 +168,5 @@
     fillText(wrap.querySelector('.uf-tx'), String(text || ''), marks); fold(wrap);
   }
   window.addEventListener('resize', function () { [].forEach.call(document.querySelectorAll('.uf-tw'), fold); });
-  window.UNSFeed = { card: card, setText: setText };
+  window.UNSFeed = { card: card, setText: setText, ratio: ratio };
 })();

@@ -48,3 +48,36 @@ test('canAdd: images up to 20, one PDF alone, never mixed', () => {
   assert.match(canAdd(['image'], 'pdf'), /images/);
   assert.match(canAdd([], 'exe'), /type/);
 });
+
+// 1.9.1.1: the real width and height are read from the file itself, so a portrait GIF never shows as a wide box
+import { imageSize } from '../../src/files.js';
+const be16 = (n) => [(n >> 8) & 255, n & 255], le16 = (n) => [n & 255, (n >> 8) & 255], be32 = (n) => [0, 0, ...be16(n)];
+test('imageSize reads GIF, PNG, JPG and WebP sizes from the bytes', () => {
+  assert.deepEqual(imageSize(bytes(str('GIF89a'), le16(1080), le16(1440), [0xf7, 0, 0])), { w: 1080, h: 1440 });
+  assert.deepEqual(imageSize(bytes(str('GIF87a'), le16(320), le16(200), [0, 0, 0])), { w: 320, h: 200 });
+  assert.deepEqual(imageSize(bytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], [0, 0, 0, 13], str('IHDR'), be32(1080), be32(1350), [8, 6, 0, 0, 0])), { w: 1080, h: 1350 });
+  // JPG: an APP0 block first, then the frame header (SOF0) with height before width
+  const app0 = [0xff, 0xe0, 0, 16, ...str('JFIF'), 0, 1, 1, 0, 0, 1, 0, 1, 0, 0];
+  assert.deepEqual(imageSize(bytes([0xff, 0xd8], app0, [0xff, 0xc0, 0, 17, 8], be16(1440), be16(1080), [3, 1, 0x22, 0])), { w: 1080, h: 1440 });
+  assert.deepEqual(imageSize(bytes([0xff, 0xd8], [0xff, 0xc2, 0, 17, 8], be16(600), be16(800), [3])), { w: 800, h: 600 }, 'progressive JPG');
+  assert.deepEqual(imageSize(bytes(str('RIFF'), [0, 0, 0, 0], str('WEBPVP8X'), [10, 0, 0, 0, 0, 0, 0, 0], [0x37, 0x04, 0], [0x9f, 0x05, 0])), { w: 1080, h: 1440 }, 'WebP VP8X');
+  assert.deepEqual(imageSize(bytes(str('RIFF'), [0, 0, 0, 0], str('WEBPVP8 '), [0, 0, 0, 0], [0, 0, 0], [0x9d, 0x01, 0x2a], le16(640), le16(480))), { w: 640, h: 480 }, 'WebP VP8');
+  // VP8L: 14 bits width-1, 14 bits height-1, little endian after the 0x2f signature
+  const wl = 1080 - 1, hl = 1440 - 1, bits = wl | (hl << 14);
+  assert.deepEqual(imageSize(bytes(str('RIFF'), [0, 0, 0, 0], str('WEBPVP8L'), [0, 0, 0, 0], [0x2f], [bits & 255, (bits >> 8) & 255, (bits >> 16) & 255, (bits >>> 24) & 255])), { w: 1080, h: 1440 }, 'WebP VP8L');
+});
+test('imageSize gives null for anything it cannot read, never throws', () => {
+  for (const b of [bytes([]), GIF, PNG, JPG, WEBP, PDF, bytes(str('GIF89a'), [0, 0, 0, 0]), bytes([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xff]), bytes([0xff, 0xd8], [0xff, 0xc0, 0, 2]),
+    bytes(str('GIF89a'), le16(30000), le16(10)), null, undefined, 'GIF89a', {}])
+    assert.equal(imageSize(b), null, String(b && b.length));
+});
+test('imageSize is quick and safe on hostile JPGs (security pass, 1.9.1.1)', () => {
+  const fill = new Uint8Array(2 + 5_000_000).fill(0xff); fill[1] = 0xd8;   // millions of fill bytes
+  const tiny = new Uint8Array(2 + 4 * 200_000); tiny[0] = 0xff; tiny[1] = 0xd8;
+  for (let i = 2; i < tiny.length; i += 4) { tiny[i] = 0xff; tiny[i + 1] = 0xe1; tiny[i + 2] = 0; tiny[i + 3] = 2; }   // 200 000 empty blocks
+  const past = bytes([0xff, 0xd8], [0xff, 0xe0, 0xff, 0xff], [0, 0]);   // a block length that points past the end
+  const zero = bytes([0xff, 0xd8], [0xff, 0xe0, 0, 0], [0, 0, 0, 0]);   // a block length of 0 would loop forever
+  const t = Date.now();
+  for (const b of [fill, tiny, past, zero]) assert.equal(imageSize(b), null);
+  assert.ok(Date.now() - t < 200, 'reads only the start of the file');
+});
