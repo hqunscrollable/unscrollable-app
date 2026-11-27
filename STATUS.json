@@ -4,6 +4,7 @@
   "built": "1.9.1",
   "next": "1.9.2",
   "pending_on_pc": [
+    "Parked: give UNS its own Cloudflare token so it never depends on which account wrangler login is on. Create an API token in the hq.unscrollable account (Edit Cloudflare Workers template plus D1 Edit and R2 Edit) and paste it after CLOUDFLARE_API_TOKEN= in D:\\Unscrollable\\unscrollable-app\\.env (the file exists, git ignores it). Until then, deploys need wrangler login as hq.unscrollable@gmail.com",
     "After deploying: in Clients, open Katarzyna, press Make the link under Client door, and open it on your phone before sending it to her",
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Send one LinkedIn post analytics export (XLSX or CSV) so the numbers can be imported instead of typed",
