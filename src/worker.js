@@ -13,6 +13,7 @@ import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
 import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
+import { pktDayStart, launchSummary } from './launchlist.js';
 import STATUS from '../STATUS.json';
 import HQ from '../HQ.json';
 
@@ -1586,7 +1587,14 @@ async function intakeRespDelete(env, user, rid) {
 async function buildInfo(env, user) {
   if (!user.is_dev) return bad('Not allowed.', 403);
   const n = await env.DB.prepare('SELECT id, text, tag, pin, created_at, updated_at FROM dev_notes ORDER BY pin DESC, updated_at DESC LIMIT 500').all();
-  return json({ status: STATUS, notes: n.results, hq: HQ });
+  // 1.9.3.1: launch list counts only (the emails stay in the database). Today and the last 7 days are Pakistan days.
+  const now = Date.now();
+  let launch = null;   // if the count cannot be read, the rest of the Command center still loads
+  try {
+    const l = await env.DB.prepare('SELECT COUNT(*) AS total, SUM(created_at >= ?) AS today, SUM(created_at >= ?) AS week, MAX(created_at) AS latest FROM launch_signups').bind(pktDayStart(now), pktDayStart(now, 6)).first();
+    launch = launchSummary(l, now);
+  } catch (e) { console.error('launch list count failed', String(e && e.message || e)); }
+  return json({ status: STATUS, notes: n.results, hq: HQ, launch });
 }
 async function noteCreate(env, user, req) {
   if (!user.is_dev) return bad('Not allowed.', 403);

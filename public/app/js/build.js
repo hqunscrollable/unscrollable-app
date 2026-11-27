@@ -71,11 +71,23 @@
     return '<div class="tabs" style="margin-bottom:12px">' + [['hq', 'Overview'], ['build', 'App build'], ['notes', 'Notes'], ['log', 'Changelog']].map(function (x) { return '<button type="button" data-act="bview" data-id="' + x[0] + '" aria-pressed="' + (st.view === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
   }
   function tile(k, n, sub) { return '<div class="card tile bt"><span class="k">' + esc(k) + '</span><b class="big">' + n + '</b><span class="sm mut">' + esc(sub) + '</span></div>'; }
+  // 1.9.3.1: people on the launch list from unscrollable.studio. Counts only, the emails stay in the database.
+  function launchTiles() {
+    var l = B.launch; if (!l) return '';
+    var n = function (v) { return esc(String(Number(v) || 0)); };
+    return '<div class="bento">'
+      + '<div class="card tile bt hot"><span class="k">Launch list</span><b class="big">' + n(l.total) + '</b><span class="sm">' + (l.latest ? 'Newest sign-up ' + esc(ago(l.latest)) : 'No sign-ups yet') + '</span></div>'
+      + tile('Joined today', '+' + n(l.today), 'Since midnight, Pakistan time')
+      + tile('Last 7 days', '+' + n(l.week), 'Including today')
+      + tile(l.launched ? 'Launch' : 'Days to launch', l.launched ? 'Live' : n(l.days_left), '20 December, unscrollable.studio')
+      + '</div>';
+  }
   function hqView(h) {
     var q = B.hq || {}, tasks = q.tasks || [], rooms = q.rooms || [];
     var open = tasks.filter(function (t) { return t.status === 'Open'; });
     function cnt(p) { return open.filter(function (t) { return t.section.indexOf(p) === 0; }).length; }
     var wait = tasks.filter(function (t) { return t.status === 'Waiting'; }).length;
+    h += launchTiles();
     h += '<div class="bento">' + tile('Open tasks', open.length, 'All rooms') + tile('Hired Abroad', cnt('Hired Abroad'), 'Open, priority') + tile('Design handover', cnt('Design system'), 'Open') + tile('Waiting on others', wait, 'Not on us') + '</div>';
     h += '<div class="grid g2" style="align-items:start">' + rooms.map(function (r) {
       return '<div class="card"><div class="row" style="justify-content:space-between"><h3 class="priv">' + esc(r.name) + '</h3>' + pill(r.tag, r.tag === 'Priority' ? 'good' : r.tag === 'On hold' ? 'warn' : '') + '</div>'
