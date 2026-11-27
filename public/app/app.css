@@ -458,3 +458,11 @@ textarea{width:100%}
 .sk.dk{background:linear-gradient(90deg,rgba(255,255,255,.06) 25%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.06) 75%);background-size:200% 100%}
 @media (prefers-reduced-motion:no-preference){.sk{animation:skm 1.3s ease-in-out infinite}}
 @keyframes skm{from{background-position:200% 0}to{background-position:-200% 0}}
+
+/* Creator mode (1.9.1): blur private data for filming. Until creator.js has marked the screen, keep it hidden instead of showing real data. */
+html.creator:not(.cm-ready) #main,html.creator:not(.cm-ready) #sheet,html.creator:not(.cm-ready) #toasts{visibility:hidden}
+html.creator .cm-b{filter:blur(6px);user-select:none;-webkit-user-select:none}
+html.creator .cm-d{filter:blur(5px);user-select:none;-webkit-user-select:none;display:inline-block}
+html.creator #main :is(input:not([type=checkbox]):not([type=radio]),textarea,select,img,canvas),html.creator #sheet :is(input:not([type=checkbox]):not([type=radio]),textarea,select,img,canvas){filter:blur(7px)}
+.cm-badge{display:none}
+html.creator .cm-badge{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;background:#e0245e;color:#fff}

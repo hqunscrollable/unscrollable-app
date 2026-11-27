@@ -41,6 +41,7 @@
   function tasksOf(id) { return D.tasks.filter(function (t) { return t.client_id === id && t.status !== 'done'; }); }
   function inputF(l, id, v, extra) { return '<label class="f">' + l + '<input id="' + id + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + '></label>'; }
   function checks(c) { try { var a = JSON.parse(c.checklist || '[]'); return CHECKS.map(function (_, i) { return a[i] ? 1 : 0; }); } catch (e) { return [0, 0, 0, 0, 0]; } }
+  function privHead(h) { return h.replace('<h1>', '<h1 class="priv">').replace('<div class="sub">', '<div class="sub priv">'); }
   function head(t, sub, actions) { return '<div class="head"><div><h1>' + esc(t) + '</h1>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div><div class="row">' + (actions || '') + '</div></div>'; }
   function touchDays(id) { var s = {}; D.events.forEach(function (e) { if (e.client_id === id && e.kind === 'touch' && e.day) s[e.day] = 1; }); return s; }
   function lastTouch(id) {
@@ -75,7 +76,7 @@
   }
   function card(c) {
     var late = c.next_checkin && c.next_checkin < today();
-    return '<div class="card stack' + (needsUs(c) ? ' cl-need' : '') + '" style="gap:10px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px"><div style="min-width:0"><h2 style="overflow-wrap:anywhere">' + esc(c.name) + '</h2><div class="mut sm">' + esc(c.company || c.package || '') + '</div></div>' + pill(lab(STAGES, c.stage), TONE[c.stage]) + '</div>'
+    return '<div class="card stack' + (needsUs(c) ? ' cl-need' : '') + '" style="gap:10px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:8px"><div style="min-width:0"><h2 class="priv" style="overflow-wrap:anywhere">' + esc(c.name) + '</h2><div class="mut sm">' + esc(c.company || c.package || '') + '</div></div>' + pill(lab(STAGES, c.stage), TONE[c.stage]) + '</div>'
       + '<div class="cl-say">' + esc(say(c)) + '</div>'
       + '<div class="sm"><span class="mut">Next:</span> ' + esc(c.next_step || 'Nothing set') + (c.next_checkin ? ' <span class="' + (late ? 'bad' : 'mut') + '">(' + (late ? 'late, ' : '') + fmt(c.next_checkin) + ')</span>' : '') + '</div>'
       + '<div class="row"><button type="button" class="btn pri sm" data-act="cltouch" data-id="' + esc(c.id) + '">Log a touch</button><button type="button" class="btn sm" data-act="clopen" data-id="' + esc(c.id) + '">Details</button></div></div>';
@@ -98,7 +99,7 @@
     var days = touchDays(c.id), wk = '';
     for (var i = 6; i >= 0; i--) { var d = new Date(Date.parse(today() + 'T12:00:00Z') - i * 864e5).toISOString().slice(0, 10); wk += '<i class="' + (days[d] ? 'on' : '') + '" title="' + d + '"></i>'; }
     var h = '<div class="row"><button type="button" class="btn sm" data-act="clopen" data-id="">All clients</button></div>'
-      + head(c.name, esc(c.company || ''), '<button type="button" class="btn pri sm" data-act="cltouch" data-id="' + esc(c.id) + '">Log a touch</button>');
+      + privHead(head(c.name, esc(c.company || ''), '<button type="button" class="btn pri sm" data-act="cltouch" data-id="' + esc(c.id) + '">Log a touch</button>'));
     h += '<div class="card stack" style="gap:12px"><div class="cl-say">' + esc(say(c)) + '</div>'
       + '<div class="row"><span class="mut sm">Ball is with</span><button type="button" class="btn sm' + (c.ball === 'us' ? ' pri' : '') + '" data-act="clball" data-id="' + esc(c.id) + '" data-v="us">Us</button><button type="button" class="btn sm' + (c.ball === 'them' ? ' pri' : '') + '" data-act="clball" data-id="' + esc(c.id) + '" data-v="them">Them</button></div>'
       + '<div class="cl-rail">' + STAGES.map(function (s, i) { return '<span class="' + (i === si ? 'on' : i < si ? 'done' : '') + '">' + s[1] + '</span>'; }).join('') + '</div>'

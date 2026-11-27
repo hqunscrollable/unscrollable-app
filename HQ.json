@@ -473,7 +473,7 @@
         },
         {
           "label": "Live version",
-          "value": "1.9.0, deployed 27 Nov 2026 (adds the client door with a private link, post results and team numbers in Analytics). Latest commit on main is pushed"
+          "value": "1.9.1, deployed 27 Nov 2026 (adds creator mode on top of 1.9.0 client door and Analytics results). Latest commit on main is pushed"
         },
         {
           "label": "Posts workspace (Phase 3b)",
@@ -481,7 +481,7 @@
         },
         {
           "label": "Next build",
-          "value": "creator mode (blur private data for screen recordings), then 1.9.1 LinkedIn export import, then Phase 4"
+          "value": "1.9.2 LinkedIn export import (needs one export file), then Phase 4"
         },
         {
           "label": "Database",
@@ -489,7 +489,7 @@
         },
         {
           "label": "Tests",
-          "value": "npm test runs 89 unit tests and 898 API checks on its own temporary database. Playwright screen tests are written but not run here"
+          "value": "npm test runs 101 unit tests and 898 API checks on its own temporary database. Playwright screen tests are written but not run here"
         },
         {
           "label": "Blocked on Tabish",

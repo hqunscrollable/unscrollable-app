@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.1', date: '27 Nov 2026', title: 'Creator mode: film the app without showing private data',
+    what: 'One switch blurs every name, message, link, photo and number, so you can record the app for content.',
+    does: 'Turn on Creator mode in the sidebar, under Appearance. Names, companies, photos, links, post text, notes, numbers and anything typed in a box are blurred. Screen titles, menus, buttons and status labels stay sharp, so people can see how the work flows. A red Creator mode badge shows while it is on, and it stays on for this device until you switch it off.',
+    friction: 'No more cropping or covering screenshots by hand before posting about how we work.',
+    where: 'Sidebar, under Appearance: Creator mode, Off or Blur data.' },
   { v: '1.9.0', date: '27 Nov 2026', title: 'Clients get their own door, and post numbers live in Analytics',
     what: 'Each client can have a private page of their own. Post results and the team numbers now sit in Analytics.',
     does: 'In Clients, press Make the link under Client door and send it to the client. On that page they see the posts waiting for their yes and can approve or ask for changes right there, what is coming up, what went live and how it did. No sign-in, and they only ever see their own work. In Analytics, every live post has a row where you add its LinkedIn numbers, with totals and engagement. Team today shows everyone\'s Watchlist comments, so the Leads screen is just for working leads.',

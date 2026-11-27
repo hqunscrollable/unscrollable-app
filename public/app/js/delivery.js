@@ -87,7 +87,7 @@
     xs.forEach(function (p) { var k = ownerVal(p); if (!seen[k]) { seen[k] = { k: k, name: ownerName(p), own: !p.client_id, items: [] }; groups.push(seen[k]); } seen[k].items.push(p); });
     groups.sort(function (a, b) { return (a.own - b.own) || a.name.localeCompare(b.name); });
     h += groups.map(function (g) {
-      return '<section class="card" style="padding:0"><div class="row" style="justify-content:space-between;padding:12px 16px"><h3>' + esc(g.name) + (g.own ? ' <span class="sm mut">own posts</span>' : '') + '</h3><span class="pill mut tn">' + g.items.length + '</span></div>'
+      return '<section class="card" style="padding:0"><div class="row" style="justify-content:space-between;padding:12px 16px"><h3 class="priv">' + esc(g.name) + (g.own ? ' <span class="sm mut">own posts</span>' : '') + '</h3><span class="pill mut tn">' + g.items.length + '</span></div>'
         + g.items.map(function (p) {
           var late = p.status !== 'published' && p.scheduled_date && p.scheduled_date < t;
           return '<button type="button" class="dv-in" style="width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;cursor:pointer;padding:12px 16px;align-items:center" data-act="dvpopen" data-id="' + esc(p.id) + '"><div class="mn"><div class="t" style="font-weight:600">' + esc(p.title) + '</div>'
@@ -112,7 +112,7 @@
   }
   function postCard() {
     var f = D.post, locked = f.status === 'published', isNew = !f.id, name = isNew ? ownerNameFromSel(f) : ownerName(f);
-    var h = '<div class="card stack" style="gap:12px"><div class="row" style="justify-content:space-between;gap:8px"><div><div class="row" style="gap:8px">' + (f.id ? pill(refOf(f), 'mut') + pill('Draft ' + f.version, '') : '') + '<h2>' + esc(f.id ? (f.title || 'Post') : 'New post') + '</h2></div>'
+    var h = '<div class="card stack" style="gap:12px"><div class="row" style="justify-content:space-between;gap:8px"><div><div class="row" style="gap:8px">' + (f.id ? pill(refOf(f), 'mut') + pill('Draft ' + f.version, '') : '') + '<h2 class="priv">' + esc(f.id ? (f.title || 'Post') : 'New post') + '</h2></div>'
       + (f.id ? '<div class="sm mut" style="margin-top:4px">' + esc(name) + ' · ' + pill(lab(ST, f.status), tone(f.status)) + '</div>' : '') + '</div><button type="button" class="btn sm" data-act="dvpclose">Close</button></div>';
     if (locked) h += '<div class="banner">Published, so it is locked.' + (f.url ? ' <a href="' + esc(f.url) + '" target="_blank" rel="noopener noreferrer">Open the live post</a>' : '') + '</div>';
     else if (f.approved_version) h += '<div class="banner">Approved for draft ' + esc(String(f.approved_version)) + (f.approved_by ? (/\(approval link\)$/.test(f.approved_by) ? ' · approved on the link by ' + esc(f.approved_by.replace(/ \(approval link\)$/, '')) : ' · logged by ' + esc(f.approved_by) + (f.approved_note ? ' · ' + esc(f.approved_note) : '')) : '') + '.</div>';
@@ -353,7 +353,7 @@
     var xs = D.data.templates;
     if (!xs.length) return h + '<div class="card empty">No templates yet. Add the wording you use, then Tabish approves it. Nothing here is sample text.</div></div>';
     h += '<div class="dv-grid">' + xs.map(function (t) {
-      return '<div class="card"><div class="row" style="justify-content:space-between;gap:8px"><h3 style="overflow-wrap:anywhere">' + esc(t.title) + '</h3>' + pill(t.status === 'approved' ? 'Approved' : 'Draft', t.status === 'approved' ? 'good' : 'warn') + '</div>'
+      return '<div class="card"><div class="row" style="justify-content:space-between;gap:8px"><h3 class="priv" style="overflow-wrap:anywhere">' + esc(t.title) + '</h3>' + pill(t.status === 'approved' ? 'Approved' : 'Draft', t.status === 'approved' ? 'good' : 'warn') + '</div>'
         + '<div class="sm mut" style="margin:2px 0 8px">' + esc(t.kind + ' · ' + t.owner + (t.approved_by ? ' · approved by ' + t.approved_by : '')) + '</div><div class="msgbox">' + esc(t.body) + '</div>'
         + '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="dvtcopy" data-id="' + esc(t.id) + '">Copy</button><button type="button" class="btn sm" data-act="dvtedit" data-id="' + esc(t.id) + '">Edit</button>'
         + (t.status !== 'approved' && ME.name === 'Tabish' ? '<button type="button" class="btn sm pri" data-act="dvtappr" data-id="' + esc(t.id) + '">Approve</button>' : '') + '<button type="button" class="btn sm" data-act="dvtdel" data-id="' + esc(t.id) + '">' + (D.tconfirm === t.id ? 'Yes, delete' : 'Delete') + '</button></div></div>';

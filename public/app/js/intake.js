@@ -121,7 +121,7 @@
   }
   function formView(f) {
     var rs = resp(f.id), m = mine(f.id), fo = isFounder(f);
-    var h = '<div class="head"><div><h1>' + esc(f.title) + '</h1><div class="sub">' + esc(f.about || '') + '</div></div><div class="row"><button type="button" class="btn sm" data-act="inopen" data-id="">All forms</button></div></div>';
+    var h = '<div class="head"><div><h1 class="priv">' + esc(f.title) + '</h1><div class="sub">' + esc(f.about || '') + '</div></div><div class="row"><button type="button" class="btn sm" data-act="inopen" data-id="">All forms</button></div></div>';
     h += '<div class="row" style="gap:6px">' + pill(lab(AUD, f.audience), 'mut') + (f.status === 'open' ? '' : pill('Closed', 'mut')) + '<span class="sm mut">' + f.fields.length + ' questions' + ((f.config && f.config.time) ? ', ' + esc(f.config.time.toLowerCase()) : '') + '. Questions lock after the first response.</span></div>';
     if (fo) {
       h += '<div class="card stack"><div>' + (f.config && f.config.intro ? '<p class="sm mut" style="margin:0 0 10px">' + esc(f.config.intro) + '</p>' : '') + '</div><div class="row">'
@@ -247,7 +247,7 @@
   function resultsView(f) {
     var rev = revealed(f), traits = (f.config && f.config.view) === 'traits', tab = S.ui.inTab || 'mine';
     var waiting = PEOPLE.filter(function (p) { return !ansOf(f, p); });
-    var h = '<div class="head"><div><h1>' + esc(f.title) + '</h1><div class="sub">' + (traits ? (tab === 'team' ? 'The team. Differences are good, they show who covers what.' : 'Your profile. Scores run 0 to 100 and none is better than another.') : (rev ? 'Side by side. Read the gaps out loud, then log what you settle.' : 'Your answers. The others appear when all three have answered.')) + '</div></div><div class="row"><button type="button" class="btn sm" data-act="inopen" data-id="' + esc(f.id) + '">Back to form</button>' + (f.status === 'open' ? '<button type="button" class="btn sm" data-act="intake" data-id="' + esc(f.id) + '">Edit my answers</button>' : '') + '</div></div>';
+    var h = '<div class="head"><div><h1 class="priv">' + esc(f.title) + '</h1><div class="sub">' + (traits ? (tab === 'team' ? 'The team. Differences are good, they show who covers what.' : 'Your profile. Scores run 0 to 100 and none is better than another.') : (rev ? 'Side by side. Read the gaps out loud, then log what you settle.' : 'Your answers. The others appear when all three have answered.')) + '</div></div><div class="row"><button type="button" class="btn sm" data-act="inopen" data-id="' + esc(f.id) + '">Back to form</button>' + (f.status === 'open' ? '<button type="button" class="btn sm" data-act="intake" data-id="' + esc(f.id) + '">Edit my answers</button>' : '') + '</div></div>';
     if (!rev) h += '<div class="banner">Waiting on ' + esc(waiting.join(' and ')) + '. You see only your own answers until all three are in, so nobody reads the others first.</div>';
     if (traits && ansOf(f, ME.name)) h += '<div class="row"><button type="button" class="btn sm' + (tab === 'mine' ? ' pri' : '') + '" data-act="intab" data-id="mine">My profile</button><button type="button" class="btn sm' + (tab === 'team' ? ' pri' : '') + '" data-act="intab" data-id="team"' + (rev ? '' : ' disabled') + '>Team' + (rev ? '' : ' (locked)') + '</button></div>';
     var body = !ansOf(f, ME.name) && !rev ? '<div class="empty">You have not answered yet.</div>' : traits ? (tab === 'team' && rev ? tteam(f) : tprofile(f, ME.name)) : (rev ? compareBody(f) : ownBody(f));

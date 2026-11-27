@@ -126,7 +126,7 @@ function readLead(l){
 U.sheets.lead=function(s){
   var l=findL(s.id);if(!l)return '<p>Lead not found.</p>';
   var d=U.draft(l);
-  var h='<div class="row" style="justify-content:space-between"><div><h2>'+esc(l.name||'Lead')+'</h2><div class="mut sm">'+esc(l.company)+' · '+esc(lab(STAGES,l.stage))+'</div></div><button class="btn sm" type="button" data-act="closesheet">Close</button></div>';
+  var h='<div class="row" style="justify-content:space-between"><div><h2 class="priv">'+esc(l.name||'Lead')+'</h2><div class="mut sm">'+esc(l.company)+' · '+esc(lab(STAGES,l.stage))+'</div></div><button class="btn sm" type="button" data-act="closesheet">Close</button></div>';
   h+='<div class="card tight"><div class="eyebrow">Next message</div><div class="sm mut" style="margin:4px 0 8px">'+esc(d.label)+(d.status!=='approved'?' · template is a draft':'')+'</div>'
    +(d.done?'<div class="empty">Cadence finished. Move the stage or park the lead.</div>':'<div class="msgbox">'+esc(d.text)+'</div><div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="copydraft" data-id="'+l.id+'">Copy message</button><button type="button" class="btn sm pri" data-act="marksent" data-id="'+l.id+'">I sent it</button></div><div class="sm mut" style="margin-top:6px">The app never sends. You send it in LinkedIn, then press "I sent it" to log it and set the next date.</div>')
    +'</div>';

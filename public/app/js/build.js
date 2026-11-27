@@ -78,7 +78,7 @@
     var wait = tasks.filter(function (t) { return t.status === 'Waiting'; }).length;
     h += '<div class="bento">' + tile('Open tasks', open.length, 'All rooms') + tile('Hired Abroad', cnt('Hired Abroad'), 'Open, priority') + tile('Design handover', cnt('Design system'), 'Open') + tile('Waiting on others', wait, 'Not on us') + '</div>';
     h += '<div class="grid g2" style="align-items:start">' + rooms.map(function (r) {
-      return '<div class="card"><div class="row" style="justify-content:space-between"><h3>' + esc(r.name) + '</h3>' + pill(r.tag, r.tag === 'Priority' ? 'good' : r.tag === 'On hold' ? 'warn' : '') + '</div>'
+      return '<div class="card"><div class="row" style="justify-content:space-between"><h3 class="priv">' + esc(r.name) + '</h3>' + pill(r.tag, r.tag === 'Priority' ? 'good' : r.tag === 'On hold' ? 'warn' : '') + '</div>'
         + (r.items || []).map(function (i) { return '<div class="ck"><span><b class="mut" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">' + esc(i.label) + '</b><br>' + esc(i.value) + '</span></div>'; }).join('') + '</div>';
     }).join('') + '</div>';
     var areas = ['All'], seen = {};

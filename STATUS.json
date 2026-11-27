@@ -1,8 +1,8 @@
 {
   "updated": "2026-11-27",
-  "live": "1.9.0",
-  "built": "1.9.0",
-  "next": "1.9.1",
+  "live": "1.9.1",
+  "built": "1.9.1",
+  "next": "1.9.2",
   "pending_on_pc": [
     "After deploying: in Clients, open Katarzyna, press Make the link under Client door, and open it on your phone before sending it to her",
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
@@ -10,7 +10,7 @@
     "Send one LinkedIn post analytics export (XLSX or CSV) so the numbers can be imported instead of typed",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.0 is live (27 Nov 2026): the client door (one private link per client; Katarzyna approves posts, sees her calendar, live posts and numbers), post results and team numbers in Analytics. Next: creator mode (blur private data for screen recordings).",
+  "right_now": "1.9.1 is live (27 Nov 2026): creator mode blurs private data for filming, on top of 1.9.0 (client door, post results and team numbers in Analytics). Next: send Katarzyna her door link, then 1.9.2 LinkedIn export import.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -21,7 +21,7 @@
   ],
   "next_three": [
     "Send Katarzyna her client door link (Clients, Client door, Make the link)",
-    "1.9.1: import post numbers from a LinkedIn analytics export (needs one export file)",
+    "1.9.2: import post numbers from a LinkedIn analytics export (needs one export file)",
     "Phase 4: Agreements and Business (needs who sees money screens)"
   ],
   "phases": [
@@ -255,6 +255,12 @@
       "state": "Deployed",
       "ver": "1.9.0",
       "note": "The old demo Stats screen is gone from the menu. Analytics now has Post results: every live post with impressions, reactions, comments, reposts, profile views and DMs, typed in from LinkedIn (Add numbers on each row), totals and engagement rate, filtered by founder. Team today (Watchlist comments per founder, today and 7 days) moved here from the Leads screen, and the Numbers strip no longer floats on top of Leads."
+    },
+    {
+      "name": "Creator mode",
+      "state": "Deployed",
+      "ver": "1.9.1",
+      "note": "A switch in the sidebar (Creator mode: Off or Blur data), remembered on that device, with a red Creator mode badge in the top bar. Blurs names, companies, photos, links, written text, every number and every form value, on screens, in the side sheet, in messages and in tooltips. Screen titles, menus, buttons, column heads, labels and status pills stay readable so viewers see how the app works. Unknown text is blurred by default, and on reload the screen stays hidden until the blur is applied, so real data never flashes. A filming aid, not a security control: the data is still in the page. No server change."
     }
   ],
   "risks": [
@@ -268,6 +274,8 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "Deploy (27 Nov 2026): 1.9.1 creator mode went live; no database change",
+    "1.9.1 (27 Nov 2026): creator mode, one switch that blurs private data for screen recordings and posts",
     "Deploy (27 Nov 2026): 1.9.0 went live after a database backup; migration 0018 applied",
     "1.9.0 (27 Nov 2026): client door with a private link (migration 0018), post results and team numbers in Analytics, Stats screen and the team strip removed from Leads. Security pass: drafts with us are hidden on the door, comments on drafts and live posts refused, link tokens hidden in error logs",
     "Deploy (27 Nov 2026): 1.8.5 went live after a database backup; migration 0017 applied; R2 bucket uns-files bound as FILES",

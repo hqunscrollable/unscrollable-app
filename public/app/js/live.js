@@ -413,7 +413,7 @@
     relSeen();
     var h = '<div class="head"><div><div class="eyebrow">Updates</div><h1>What\'s new</h1><div class="sub">Every change to this app, in plain words, newest first.</div></div></div><div class="stack">';
     REL.forEach(function (r, i) {
-      h += '<div class="card"><div class="row" style="justify-content:space-between;gap:8px;align-items:baseline"><h3 style="margin:0">' + esc(r.title) + '</h3><span class="sm">v' + esc(r.v) + ' &middot; ' + esc(r.date) + '</span></div><div class="stack" style="gap:8px;margin-top:10px">'
+      h += '<div class="card"><div class="row" style="justify-content:space-between;gap:8px;align-items:baseline"><h3 class="priv" style="margin:0">' + esc(r.title) + '</h3><span class="sm">v' + esc(r.v) + ' &middot; ' + esc(r.date) + '</span></div><div class="stack" style="gap:8px;margin-top:10px">'
         + '<div><b>What it is.</b> ' + esc(r.what) + '</div><div><b>What it does.</b> ' + esc(r.does) + '</div><div><b>How it cuts friction.</b> ' + esc(r.friction) + '</div><div class="sm">Where: ' + esc(r.where) + '</div></div></div>';
     });
     return h + '</div>';
