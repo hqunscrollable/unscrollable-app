@@ -53,3 +53,28 @@ Decisions made: links last 24 hours (can be re-sent, can be revoked); post owner
 | D | 1.8.6 | Manual analytics per post. Type the numbers, add readings later (day 1, 7, 30). Engagement rate worked out, bangers and flops against the median of the last 20, all-posts table, CSV export. Replaces the demo Stats screen | Numbers match a hand count |
 
 Needs from Tabish: before step C is deployed, create the bucket with `npx wrangler r2 bucket create uns-files`.
+
+## Phase 5b: LinkedIn posting (planned 27 Nov 2026, after 1.9.2, as 1.9.3)
+
+Why: today a founder copies an approved post into LinkedIn by hand. With the existing LinkedIn app ("Unscrollable App", Share on LinkedIn approved, scope w_member_social) the app can publish an approved post to the person's own profile. Analytics through the API waits for the Community Management API, which needs the Wyoming LLC (see the HQ LinkedIn and LLC note), so post numbers stay typed in or imported (1.9.2).
+
+What it does
+1. Connect LinkedIn. On a client (Clients, or their client door) and on each founder (Settings), a Connect LinkedIn button. Standard OAuth sign-in on linkedin.com, scopes openid profile email w_member_social. We store the LinkedIn member id, name, and the access token encrypted with the app's existing secret encryption. Never the password.
+2. Status. Shows who is connected, since when, and when the connection runs out. LinkedIn member tokens last about 60 days; the app warns 7 days before and asks the person to connect again.
+3. Publish. On a post that is Approved or Scheduled, owned by a connected person: Publish now. The server checks the approval again (the approved draft must be the current draft), sends text, then images (LinkedIn image upload) or the PDF (LinkedIn document upload), stores the LinkedIn post link, and marks the post Published. One press, one post: a second press or a replay is refused. If LinkedIn says no, the post stays Approved and the reason is shown.
+4. First comment is not posted automatically (that needs a different permission); the app shows it ready to copy.
+5. Disconnect and delete. Anyone (founder, or the client on their door) can disconnect. That deletes the stored token at once and revokes it at LinkedIn where possible. This matches the privacy page.
+6. Scheduled publishing at the planned time comes after this works by hand (a cron that publishes due, approved posts), as its own step.
+
+Needs from Tabish before the build
+- In the LinkedIn developer portal, Auth tab: add the redirect URL https://unscrollable.studio/app/api/linkedin/callback (and http://localhost:8795/app/api/linkedin/callback for local tests).
+- On his PC: set two Worker secrets, LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET (npx wrangler secret put ...). Never in chat, the repo or STATUS.json.
+- One LinkedIn account to test real publishing with (a partner's), and his OK for one real test post.
+
+Tests and security (as always: failing test first)
+- Unit: OAuth state value, token expiry and warning dates, building the LinkedIn post body from a post (text, images, PDF), the approval check before publishing.
+- API: against a fake LinkedIn server inside the test run (no real LinkedIn calls in npm test). Connect, callback with a wrong or replayed state, publish twice at once (only one goes out), publish a draft or an unapproved draft (refused), another client's post or token (refused), disconnect, contractor and Claude tokens (refused), missing x-uns, bad origin.
+- Tokens never appear in any answer, log or error message; the redirect only goes back to our own site.
+- One real publish to the test account, by hand, after Tabish says yes.
+
+Not in this phase: company Page posting, analytics from the API, follower growth (all need the Community Management API after the LLC).

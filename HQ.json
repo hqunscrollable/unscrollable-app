@@ -481,7 +481,7 @@
         },
         {
           "label": "Next build",
-          "value": "1.9.2 LinkedIn export import (needs one export file), then Phase 4"
+          "value": "1.9.2 LinkedIn export import (needs one export file), then 1.9.3 LinkedIn posting (plan written: Connect LinkedIn, Publish now, disconnect and delete; needs the redirect URL and two Worker secrets), then Phase 4"
         },
         {
           "label": "Database",

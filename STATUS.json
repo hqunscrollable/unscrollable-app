@@ -6,9 +6,10 @@
   "pending_on_pc": [
     "After deploying: in Clients, open Katarzyna, press Make the link under Client door, and open it on your phone before sending it to her",
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
-    "Apply for the LinkedIn Community Management API under the Unscrollable page, using https://unscrollable.studio/privacy",
     "Send one LinkedIn post analytics export (XLSX or CSV) so the numbers can be imported instead of typed",
-    "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
+    "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
+    "For 1.9.3 LinkedIn posting: in the LinkedIn app's Auth tab add the redirect URL https://unscrollable.studio/app/api/linkedin/callback (and http://localhost:8795/app/api/linkedin/callback)",
+    "For 1.9.3: set the Worker secrets LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET on your PC (npx wrangler secret put), and pick one LinkedIn account for a real test post"
   ],
   "right_now": "1.9.1 is live (27 Nov 2026): creator mode blurs private data for filming, on top of 1.9.0 (client door, post results and team numbers in Analytics). Next: send Katarzyna her door link, then 1.9.2 LinkedIn export import.",
   "blocked_on_tabish": [
@@ -20,8 +21,8 @@
     "Set next action dates on the 34 new leads; confirm which founders got a request"
   ],
   "next_three": [
-    "Send Katarzyna her client door link (Clients, Client door, Make the link)",
     "1.9.2: import post numbers from a LinkedIn analytics export (needs one export file)",
+    "1.9.3: LinkedIn posting: Connect LinkedIn, Publish now on approved posts, disconnect and delete (plan written, needs the redirect URL and two secrets)",
     "Phase 4: Agreements and Business (needs who sees money screens)"
   ],
   "phases": [
@@ -261,6 +262,12 @@
       "state": "Deployed",
       "ver": "1.9.1",
       "note": "A switch in the sidebar (Creator mode: Off or Blur data), remembered on that device, with a red Creator mode badge in the top bar. Blurs names, companies, photos, links, written text, every number and every form value, on screens, in the side sheet, in messages and in tooltips. Screen titles, menus, buttons, column heads, labels and status pills stay readable so viewers see how the app works. Unknown text is blurred by default, and on reload the screen stays hidden until the blur is applied, so real data never flashes. A filming aid, not a security control: the data is still in the page. No server change."
+    },
+    {
+      "name": "LinkedIn posting",
+      "state": "Planned",
+      "ver": "1.9.3",
+      "note": "Connect LinkedIn (OAuth, w_member_social), Publish now on approved posts with images or PDF, connection status and 60 day expiry warning, disconnect and delete. Plan in PLAN_FULL_FUNCTIONAL.md, Phase 5b. API analytics and Page posting wait for the Community Management API after the Wyoming LLC."
     }
   ],
   "risks": [
