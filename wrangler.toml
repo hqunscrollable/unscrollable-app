@@ -1,4 +1,6 @@
 name = "unscrollable-app"
+# Pinned to the hq.unscrollable@gmail.com Cloudflare account, so a deploy can never land on another account.
+account_id = "ec2f152af8a9c76d57b6cb4dc413fc64"
 main = "src/worker.js"
 compatibility_date = "2026-10-01"
 

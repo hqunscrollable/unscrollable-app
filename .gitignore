@@ -5,3 +5,4 @@ node_modules/
 !migrations/*.sql
 user.sql
 .dev.vars
+.env
