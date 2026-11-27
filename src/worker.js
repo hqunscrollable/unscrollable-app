@@ -12,6 +12,7 @@ import { cleanStats, statTotals, teamToday } from './stats.js';
 import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
+import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
 import STATUS from '../STATUS.json';
 import HQ from '../HQ.json';
 
@@ -193,12 +194,7 @@ async function login(env, req) {
     else codeOk = await verifyTotp(await decryptSecret(u.totp_secret_enc, env.TOTP_KEY), b.code);
   }
   if (!ok || !codeOk) {
-    const n = u.failed_count + 1;
-    const lock = n >= LOCK_AFTER ? new Date(Date.now() + LOCK_MINUTES * 60000).toISOString() : null;
-    await env.DB.prepare('UPDATE credentials SET failed_count = ?, locked_until = ? WHERE user_id = ?')
-      .bind(lock ? 0 : n, lock, u.id).run();
-    await log(env, loginId, 'login_failed', 'user', u.id, lock ? 'locked' : null);
-    if (lock) await notify(env, 'alerts', `Sign-in locked for ${u.name} after ${LOCK_AFTER} failed tries.`);
+    await countFailure(env, u, loginId, null);   // shared with the LinkedIn code step (1.9.3)
     return generic();
   }
   await env.DB.prepare('UPDATE credentials SET failed_count = 0, locked_until = NULL WHERE user_id = ?').bind(u.id).run();
@@ -1242,7 +1238,8 @@ async function doorView_(env, req) {
     env.DB.prepare('SELECT id, client_id, visible_to_client, date, start_time, title, kind FROM events WHERE client_id = ? AND visible_to_client = 1 AND date >= ? ORDER BY date LIMIT 200').bind(cid, today).all()
   ]);
   await env.DB.prepare('UPDATE client_doors SET opened = opened + 1, last_opened_at = ? WHERE id = ?').bind(nowIso(), x.door.id).run();
-  return noIndex(json(doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today })));
+  const li = connectionStatus(await liRow(env, 'client', cid));
+  return noIndex(json({ ...doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today }), linkedin: li }));
 }
 async function doorPost(env, x, pid) {
   if (typeof pid !== 'string' || pid.length > 40) return null;
@@ -1964,6 +1961,227 @@ async function avatarFetch(env, user, kind, rid) {
 }
 
 
+// ---------- LinkedIn: connect, status, disconnect, and Sign in with LinkedIn (1.9.3) ----------
+// Plan: PLAN_FULL_FUNCTIONAL.md, Phase 5b. The decisions live in src/linkedin.js (unit tested); this part does the database and network work.
+// Sign-in is an extra door: password and two-factor stay. LinkedIn never creates an account. Client connections are for posting only.
+const LIS_COOKIE = 'uns_lis', LIT_COOKIE = 'uns_li2', LI_PATH = '/app/api/linkedin', LI_MAX_STATES = 300, LI_PER_IP_MINUTE = 20;
+const liCookie = (name, val, age) => `${name}=${val}; Path=${LI_PATH}; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
+const liReady = (env) => !!(env.LINKEDIN_CLIENT_ID && env.LINKEDIN_CLIENT_SECRET && env.TOTP_KEY);
+const liCallbackUrl = (url) => url.origin + LI_PATH + '/callback';
+// Every redirect goes to a fixed path on our own site. Nothing from the request decides where.
+function goTo(url, path, cookies = []) {
+  const h = new Headers({ location: url.origin + path });
+  for (const c of cookies) h.append('set-cookie', c);
+  return withSec(new Response(null, { status: 302, headers: h }));
+}
+const liRow = (env, kind, oid) => env.DB.prepare('SELECT * FROM linkedin_connections WHERE owner_kind = ? AND owner_id = ?').bind(kind, oid).first();
+async function liStart(env, req, url, purpose, { userId = null, ownerKind = null, ownerId = null, doorId = null } = {}) {
+  if (!liReady(env)) return bad('LinkedIn is not set up yet.', 503);
+  const now = Date.now(), since = new Date(now - 60e3).toISOString(), ip = await ipKey(req);
+  await env.DB.prepare('DELETE FROM linkedin_states WHERE expires_at < ?').bind(new Date(now - 864e5).toISOString()).run();
+  // Limits, so nobody can fill the table: per address per minute, and for everyone together.
+  const [mine, all] = await Promise.all([
+    env.DB.prepare('SELECT COUNT(*) AS n FROM linkedin_states WHERE ip_hash = ? AND created_at > ?').bind(ip, since).first(),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM linkedin_states WHERE created_at > ?').bind(new Date(now - STATE_MINUTES * 60e3).toISOString()).first()]);
+  if ((mine && mine.n >= LI_PER_IP_MINUTE) || (all && all.n >= LI_MAX_STATES)) return bad('Too many tries. Wait a minute and try again.', 429);
+  const state = randomHex(32), browser = randomHex(32);
+  await env.DB.prepare('INSERT INTO linkedin_states(state_hash,purpose,browser_hash,user_id,owner_kind,owner_id,door_id,ip_hash,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .bind(await sha256hex(state), purpose, await sha256hex(browser), userId, ownerKind, ownerId, doorId, ip, new Date(now).toISOString(), new Date(now + STATE_MINUTES * 60e3).toISOString()).run();
+  const to = authorizeUrl(endpoints(env), { clientId: env.LINKEDIN_CLIENT_ID, redirectUri: liCallbackUrl(url), state, purpose });
+  return json({ url: to }, 200, { 'set-cookie': liCookie(LIS_COOKIE, browser, STATE_MINUTES * 60) });
+}
+async function liRevoke(env, tokenEnc) {
+  try {
+    const t = await decryptSecret(tokenEnc, env.TOTP_KEY);
+    await fetch(endpoints(env).revoke, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: env.LINKEDIN_CLIENT_ID || '', client_secret: env.LINKEDIN_CLIENT_SECRET || '', token: t }), signal: AbortSignal.timeout(8000) });
+  } catch { /* best effort: our copy is already deleted */ }
+}
+// Wrong password or wrong code: one count toward the same lock. Returns true when this try locked the account.
+async function countFailure(env, u, actor, via) {
+  const n = u.failed_count + 1;
+  const lock = n >= LOCK_AFTER ? new Date(Date.now() + LOCK_MINUTES * 60000).toISOString() : null;
+  await env.DB.prepare('UPDATE credentials SET failed_count = ?, locked_until = ? WHERE user_id = ?').bind(lock ? 0 : n, lock, u.id).run();
+  await log(env, actor, 'login_failed', 'user', u.id, [via, lock ? 'locked' : null].filter(Boolean).join(', ') || null);
+  if (lock) await notify(env, 'alerts', `Sign-in locked for ${u.name} after ${LOCK_AFTER} failed tries.`);
+  return !!lock;
+}
+const liUserQ = (env, uid) => env.DB.prepare('SELECT u.id, u.login_id, u.name, u.active, c.* FROM users u JOIN credentials c ON c.user_id = u.id WHERE u.id = ?').bind(uid).first();
+// The end of a LinkedIn sign-in: a session, a log line, and an alert when the device is new.
+async function liSignedIn(env, req, u, detail, knownDevice) {
+  await env.DB.prepare('UPDATE credentials SET failed_count = 0, locked_until = NULL WHERE user_id = ?').bind(u.id).run();
+  const ck = await startSession(env, req, u.id);
+  await log(env, u.login_id, 'login', 'user', u.id, detail);
+  if (!knownDevice) await notify(env, 'alerts', `${u.name} signed in with LinkedIn on a new device.`);
+  return ck;
+}
+
+async function liCallback(env, req, url) {
+  const q = url.searchParams, clear = liCookie(LIS_COOKIE, '', 0);
+  const expired = () => goTo(url, '/app/login.html#li=expired', [clear]);
+  const state = q.get('state') || '';
+  if (!isRandomValue(state)) return expired();
+  const row = await env.DB.prepare('SELECT * FROM linkedin_states WHERE state_hash = ?').bind(await sha256hex(state)).first();
+  const bc = cookieOf(req, LIS_COOKIE);
+  const purpose = row && row.purpose === 'signin' ? 'signin' : 'connect';
+  if (stateProblem(row, { purpose, browserHash: isRandomValue(bc) ? await sha256hex(bc) : '', now: Date.now() })) return expired();
+  // Connect must end where it started: the same signed-in person, or the same client door, still switched on.
+  let who = null;
+  if (purpose === 'connect') {
+    if (row.door_id) {
+      const d = await env.DB.prepare('SELECT client_id FROM client_doors WHERE id = ? AND revoked = 0').bind(row.door_id).first();
+      if (!d || d.client_id !== row.owner_id || row.owner_kind !== 'client') return expired();
+    } else {
+      who = await sessionUser(env, req);
+      if (!who || who.id !== row.user_id) return expired();
+      if (row.owner_kind === 'client' && who.role !== 'founder') return expired();
+      if (row.owner_kind === 'user' && row.owner_id !== who.id) return expired();
+    }
+  }
+  const used = await env.DB.prepare('UPDATE linkedin_states SET used_at = ? WHERE state_hash = ? AND used_at IS NULL').bind(nowIso(), row.state_hash).run();
+  if (!(used.meta && used.meta.changes > 0)) return expired();
+  const back = (code) => goTo(url, purpose === 'signin' ? '/app/login.html#li=' + code : row.door_id ? '/app/c/#li=' + code : '/app/?li=' + code + (row.owner_kind === 'client' ? '#clients' : '#account'), [clear]);
+  const code = q.get('code') || '';
+  if (q.get('error') || !code) return back('cancel');
+  if (code.length > 2000) return back('failed');
+  const actor = who ? who.login_id : row.door_id ? 'client door' : 'linkedin';
+  let tok = null, info = null;
+  try {
+    const ep = endpoints(env);
+    const tr = await fetch(ep.token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, signal: AbortSignal.timeout(8000),
+      body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: liCallbackUrl(url), client_id: env.LINKEDIN_CLIENT_ID || '', client_secret: env.LINKEDIN_CLIENT_SECRET || '' }) });
+    tok = tr.ok ? readTokenAnswer(await tr.json().catch(() => null)) : null;
+    if (!tok) throw new Error('LinkedIn token answer ' + tr.status);
+    const ur = await fetch(ep.userinfo, { headers: { authorization: 'Bearer ' + tok.token, accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+    info = ur.ok ? readUserinfo(await ur.json().catch(() => null)) : null;
+    if (!info) throw new Error('LinkedIn userinfo answer ' + ur.status);
+  } catch (e) {
+    await log(env, actor, 'linkedin_failed', purpose, null, scrub(e && e.message, [code, tok && tok.token, env.LINKEDIN_CLIENT_SECRET]));
+    return back('failed');
+  }
+
+  if (purpose === 'signin') {
+    // The sign-in token is dropped here. It is never stored.
+    const links = await env.DB.prepare("SELECT owner_kind, owner_id, member_id, signin FROM linkedin_connections WHERE owner_kind = 'user' AND member_id = ?").bind(info.sub).all();
+    const link = findSigninLink(links.results, info.sub);
+    const u = link ? await liUserQ(env, link.owner_id) : null;
+    const why = link ? signinRefusal(u) : 'inactive';
+    if (why === 'inactive') { await log(env, 'linkedin', 'login_failed', 'user', u ? u.id : null, 'linkedin not linked'); return back('nolink'); }
+    if (why === 'locked') { await log(env, u.login_id, 'login_failed', 'user', u.id, 'linkedin, locked'); return back('locked'); }
+    if (why === 'must_reset') return back('reset');
+    const known = await trustedValid(env, u.id, cookieOf(req, TRUST_COOKIE));
+    if (u.totp_enabled && !known) {
+      const t = randomHex(32), now = Date.now();
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM linkedin_tickets WHERE expires_at < ?').bind(new Date(now - 864e5).toISOString()),
+        env.DB.prepare('INSERT INTO linkedin_tickets(ticket_hash,user_id,created_at,expires_at) VALUES (?,?,?,?)').bind(await sha256hex(t), u.id, new Date(now).toISOString(), new Date(now + TICKET_MINUTES * 60e3).toISOString())
+      ]);
+      return goTo(url, '/app/login.html#li=code', [clear, liCookie(LIT_COOKIE, t, TICKET_MINUTES * 60)]);
+    }
+    const ck = await liSignedIn(env, req, u, known ? 'linkedin, remembered device' : 'linkedin', known);
+    return goTo(url, '/app/', [clear, ck]);
+  }
+
+  // connect
+  if (row.owner_kind === 'client') {
+    if (!(await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(row.owner_id).first())) return back('failed');
+  } else {
+    const clash = await env.DB.prepare("SELECT owner_id FROM linkedin_connections WHERE owner_kind = 'user' AND member_id = ? AND owner_id != ?").bind(info.sub, row.owner_id).first();
+    if (clash) { await log(env, actor, 'linkedin_taken', 'user', row.owner_id); return back('taken'); }
+  }
+  const old = await liRow(env, row.owner_kind, row.owner_id);
+  try {
+    await env.DB.prepare(`INSERT INTO linkedin_connections(id,owner_kind,owner_id,member_id,name,token_enc,scope,expires_at,signin,connected_at,connected_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(owner_kind, owner_id) DO UPDATE SET member_id = excluded.member_id, name = excluded.name, token_enc = excluded.token_enc, scope = excluded.scope,
+        expires_at = excluded.expires_at, connected_at = excluded.connected_at, connected_by = excluded.connected_by`)
+      .bind(id('li_'), row.owner_kind, row.owner_id, info.sub, info.name, await encryptSecret(tok.token, env.TOTP_KEY), tok.scope, expiryOf(tok.expiresIn),
+        row.owner_kind === 'user' ? 1 : 0, nowIso(), actor).run();
+  } catch (e) {
+    if (String(e).includes('UNIQUE')) return back('taken');
+    throw e;
+  }
+  if (old) await liRevoke(env, old.token_enc);
+  await log(env, actor, 'linkedin_connected', row.owner_kind, row.owner_id);
+  return back('connected');
+}
+
+// The code step after a LinkedIn sign-in, for people with two-factor. The ticket is an HttpOnly cookie: one use, 5 minutes.
+async function liTwoFactor(env, req) {
+  const b = await readJson(req);
+  const again = () => bad('Start again: press Sign in with LinkedIn.', 401);
+  const tk = cookieOf(req, LIT_COOKIE);
+  if (!isRandomValue(tk)) return again();
+  const th = await sha256hex(tk);
+  const t = await env.DB.prepare('SELECT * FROM linkedin_tickets WHERE ticket_hash = ?').bind(th).first();
+  if (ticketProblem(t)) return again();
+  const u = await liUserQ(env, t.user_id);
+  const why = signinRefusal(u);
+  if (why === 'locked') return json({ error: 'Too many tries. Wait and try again.' }, 429);
+  if (why || !u.totp_enabled) return again();
+  if (typeof b.code !== 'string' || !b.code.trim() || b.code.length > 20) return bad('Type the 6 digit code or a recovery code.');
+  const n = normCode(b.code);
+  let codeOk = false, usedRecovery = false;
+  if (isRecovery(n)) { codeOk = await useRecoveryCode(env, u.id, n); usedRecovery = codeOk; }
+  else codeOk = await verifyTotp(await decryptSecret(u.totp_secret_enc, env.TOTP_KEY), b.code);
+  if (!codeOk) {
+    if (await countFailure(env, u, u.login_id, 'linkedin code')) await env.DB.prepare('UPDATE linkedin_tickets SET used_at = ? WHERE ticket_hash = ?').bind(nowIso(), th).run();
+    return bad('Wrong code.', 401);
+  }
+  const used = await env.DB.prepare('UPDATE linkedin_tickets SET used_at = ? WHERE ticket_hash = ? AND used_at IS NULL').bind(nowIso(), th).run();
+  if (!(used.meta && used.meta.changes > 0)) return again();
+  const cookies = [await liSignedIn(env, req, u, usedRecovery ? 'linkedin, recovery code' : 'linkedin', false), liCookie(LIT_COOKIE, '', 0)];
+  if (b.remember === true) cookies.push(await trustDevice(env, req, u.id));
+  let left;
+  if (usedRecovery) {
+    left = await recoveryLeft(env, u.id);
+    await log(env, u.login_id, 'recovery_code_used', 'user', u.id, left + ' left');
+    await notify(env, 'alerts', `${u.name} signed in with a recovery code. ${left} left.`);
+  }
+  return json({ ok: true, recovery_left: left }, 200, { 'set-cookie': cookies });
+}
+
+async function liMe(env, user) {
+  if (user.claude) return bad('Not allowed.', 403);
+  return json(connectionStatus(await liRow(env, 'user', user.id)));
+}
+async function liSigninSwitch(env, user, req) {
+  if (user.claude) return bad('Not allowed.', 403);
+  const b = await readJson(req);
+  if (typeof b.on !== 'boolean') return bad('on must be true or false.');
+  const row = await liRow(env, 'user', user.id);
+  if (!row) return bad('Connect LinkedIn first.');
+  await env.DB.prepare('UPDATE linkedin_connections SET signin = ? WHERE id = ?').bind(b.on ? 1 : 0, row.id).run();
+  await log(env, user.login_id, b.on ? 'linkedin_signin_on' : 'linkedin_signin_off', 'user', user.id);
+  return json(connectionStatus({ ...row, signin: b.on ? 1 : 0 }));
+}
+// Deletes our copy at once, then asks LinkedIn to revoke the token. Also switches off sign-in with it.
+async function liDisconnect(env, ctx, kind, oid, actor) {
+  const row = await liRow(env, kind, oid);
+  if (row) {
+    const del = await env.DB.prepare('DELETE FROM linkedin_connections WHERE id = ?').bind(row.id).run();
+    if (del.meta && del.meta.changes > 0) {
+      ctx.waitUntil(liRevoke(env, row.token_enc));
+      await log(env, actor, 'linkedin_disconnected', kind, oid);
+    }
+  }
+  return json({ ok: true, connected: false });
+}
+async function liClients(env) {
+  const r = await env.DB.prepare("SELECT * FROM linkedin_connections WHERE owner_kind = 'client'").all();
+  const out = {};
+  for (const x of r.results) out[x.owner_id] = connectionStatus(x);
+  return json({ clients: out });
+}
+async function liClientStart(env, user, req, url, cid) {
+  if (!(await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(cid).first())) return bad('Not found.', 404);
+  return liStart(env, req, url, 'connect', { userId: user.id, ownerKind: 'client', ownerId: cid });
+}
+async function doorLinkedIn(env, req, ctx, url, what) {
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  if (what === 'connect') return noIndex(await liStart(env, req, url, 'connect', { ownerKind: 'client', ownerId: x.client.id, doorId: x.door.id }));
+  return noIndex(await liDisconnect(env, ctx, 'client', x.client.id, 'client door'));
+}
+
 // ---------- discord status command (1.7.1) ----------
 // The one place the app reads from Discord: a slash command. Discord signs every request; we check it.
 // Only founders listed in DISCORD_FOUNDER_IDS get an answer, and the answer is shown only to them.
@@ -2045,6 +2263,7 @@ async function route(req, env, ctx) {
       if ((m0 = api.match(/^\/door\/files\/([^/]+)$/)) && method === 'GET') return doorFile(env, req, m0[1]);
       if ((m0 = api.match(/^\/door\/posts\/([^/]+)$/)) && method === 'GET') return doorPostView(env, req, m0[1]);
       if ((m0 = api.match(/^\/door\/posts\/([^/]+)\/(approve|changes|comments)$/)) && method === 'POST') return doorAnswer(env, ctx, req, m0[1], m0[2]);
+      if ((m0 = api.match(/^\/door\/linkedin\/(connect|disconnect)$/)) && method === 'POST') return doorLinkedIn(env, req, ctx, url, m0[1]);
       return noIndex(bad('Not found.', 404));
     }
     // The client approval page. No sign-in: the long random link token is the credential.
@@ -2058,6 +2277,12 @@ async function route(req, env, ctx) {
       if (m0[2] === 'changes' && method === 'POST') return reviewChanges(env, ctx, req, m0[1]);
       if (m0[2] === 'comments' && method === 'POST') return reviewComment(env, ctx, req, m0[1]);
       return noIndex(bad('Not found.', 404));
+    }
+    // Sign in with LinkedIn (1.9.3): public, like the password door. A Claude token can never use it.
+    if (api === '/linkedin/callback') return method === 'GET' ? liCallback(env, req, url) : bad('Not found.', 404);
+    if ((api === '/linkedin/signin' || api === '/linkedin/2fa') && method === 'POST') {
+      if (req.headers.get('authorization')) return bad('Not allowed.', 403);
+      return api === '/linkedin/signin' ? liStart(env, req, url, 'signin') : liTwoFactor(env, req);
     }
     if (api === '/login' && method === 'POST') return login(env, req);
     if (api === '/reset' && method === 'POST') return resetWithToken(env, req);
@@ -2086,6 +2311,12 @@ async function route(req, env, ctx) {
     if (api === '/2fa/forget-devices' && method === 'POST') return forgetDevices(env, user);
     if (api === '/me/email' && method === 'POST') return setMyEmail(env, user, req);
     if (api === '/me/seen' && method === 'POST') return setSeenRelease(env, user, req);
+    // Your own LinkedIn (1.9.3): founders and contractors. Claude never reaches these (not in its paths above).
+    if (api.startsWith('/linkedin/') && user.role !== 'founder' && user.role !== 'contractor') return bad('Not allowed.', 403);
+    if (api === '/linkedin/me' && method === 'GET') return liMe(env, user);
+    if (api === '/linkedin/me' && method === 'DELETE') return user.claude ? bad('Not allowed.', 403) : liDisconnect(env, ctx, 'user', user.id, user.login_id);
+    if (api === '/linkedin/me/connect' && method === 'POST') return user.claude ? bad('Not allowed.', 403) : liStart(env, req, url, 'connect', { userId: user.id, ownerKind: 'user', ownerId: user.id });
+    if (api === '/linkedin/me/signin' && method === 'POST') return liSigninSwitch(env, user, req);
     // Contractor and client accounts can sign in and manage their own login, but see no founder data until their own screens exist.
     if (user.role !== 'founder') return bad('This account has no access to the founders app yet.', 403);
     if (api === '/data' && method === 'GET') return allData(env, user);
@@ -2100,6 +2331,9 @@ async function route(req, env, ctx) {
     if (api === '/clients' && method === 'POST') return clientCreate(env, user, req);
     if ((m = api.match(/^\/clients\/([\w]+)$/)) && method === 'PATCH') return clientUpdate(env, user, m[1], req);
     if ((m = api.match(/^\/clients\/([\w]+)\/touch$/)) && method === 'POST') return clientTouch(env, user, m[1], req);
+    if (api === '/linkedin/clients' && method === 'GET') return liClients(env);
+    if ((m = api.match(/^\/linkedin\/clients\/([\w]+)\/connect$/)) && method === 'POST') return liClientStart(env, user, req, url, m[1]);
+    if ((m = api.match(/^\/linkedin\/clients\/([\w]+)$/)) && method === 'DELETE') return liDisconnect(env, ctx, 'client', m[1], user.login_id);
     if (api === '/delivery' && method === 'GET') return deliveryAll(env);
     if (api === '/posts' && method === 'POST') return postCreate(env, user, req);
     if ((m = api.match(/^\/posts\/([\w]+)\/files$/)) && method === 'POST') return fileUpload(env, user, m[1], req);
@@ -2253,6 +2487,8 @@ export default {
       if (event.cron === '0 4 * * 1') await notify(env, 'alerts', 'Monday check: the app is healthy.');
       await env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(nowIso()).run();
       await env.DB.prepare('DELETE FROM trusted_devices WHERE expires_at < ?').bind(nowIso()).run();
+      await env.DB.prepare('DELETE FROM linkedin_states WHERE expires_at < ?').bind(nowIso()).run();
+      await env.DB.prepare('DELETE FROM linkedin_tickets WHERE expires_at < ?').bind(nowIso()).run();
       await env.DB.prepare('DELETE FROM claude_tokens WHERE expires_at < ?').bind(new Date(Date.now() - 864e5).toISOString()).run();
     } catch (e) {
       await notify(env, 'errors', `Health check error: ${String(e && e.message || e).slice(0, 200)}`);

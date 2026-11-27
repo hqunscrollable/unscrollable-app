@@ -3,6 +3,15 @@
    Everything from the server is added with textContent, never as HTML. Images and PDFs are fetched with the header and shown as data. */
 (function () {
   var token = String(location.hash || '').slice(1);
+  /* LinkedIn (1.9.3): LinkedIn sends the client back to /app/c/#li=<word>, without the door code.
+     So before leaving we keep the code in this tab only (sessionStorage), and put it back here. */
+  var liBack = '';
+  var lm = /^li=(\w+)$/.exec(token);
+  if (lm) {
+    liBack = lm[1]; token = '';
+    try { token = sessionStorage.getItem('uns_door') || ''; sessionStorage.removeItem('uns_door'); } catch (e) { /* private mode */ }
+    if (/^cd_[0-9a-f]{64}$/.test(token)) { try { history.replaceState(null, '', location.pathname + '#' + token); } catch (e) { /* old browser */ } } else token = '';
+  }
   var app = document.getElementById('app');
   var D = null, P = null, busy = false, quote = '', open = '', size = window.innerWidth < 600 ? 'phone' : 'desktop', fileData = {};
 
@@ -68,6 +77,7 @@
     if (D.live.length) app.appendChild(el('section', { 'class': 'card' }, [el('h2', { text: 'Live on LinkedIn' }), el('div', { 'class': 'dlist' }, D.live.map(function (x) { return row({ label: x.label, ref: x.ref, sub: (x.published_at ? when(x.published_at) : '') + (x.numbers && x.numbers.impressions != null ? '  ·  ' + num(x.numbers.impressions) + ' impressions' : '') }, 'Open', function () { openPost(x.id); }); }))]));
     if (D.with_us.length) app.appendChild(el('section', { 'class': 'card' }, [el('h2', { text: 'With us' }), el('p', { 'class': 'mute', text: 'We are writing or changing these. You will see them above when they are ready for you.' }),
       el('div', { 'class': 'dlist' }, D.with_us.map(function (x) { return el('div', { 'class': 'drow static' }, [el('span', { 'class': 'dmain' }, [el('b', { text: x.label }), el('small', { text: x.ref + '  ·  ' + (x.status === 'feedback' ? 'Making your changes' : 'Being written') })])]); }))]));
+    app.appendChild(liCard());
     app.appendChild(el('p', { 'class': 'foot mute', text: 'This is your private link. Please do not forward it. If you think someone else has it, tell us and we will switch it off.' }));
   }
 
@@ -175,12 +185,40 @@
     var t = s.toString().trim(); if (t && t.length <= 300) { quote = t; var b = document.getElementById('cmBtn'); if (b) b.textContent = 'Comment on the selected words'; }
   });
 
+  var LI_BACK = { connected: 'LinkedIn connected. Thank you.', cancel: 'LinkedIn connect was cancelled.', failed: 'LinkedIn did not answer as expected. Try again.' };
+  function liDay(iso) { try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
+  function liCard() {
+    var s = D.linkedin || { connected: false }, kids = [el('h2', { text: 'Your LinkedIn' })];
+    if (liBack && LI_BACK[liBack]) kids.push(el('p', { 'class': 'lead', text: LI_BACK[liBack] }));
+    if (!s.connected) {
+      kids.push(el('p', { 'class': 'mute', text: 'Connect your LinkedIn so we can publish the posts you approve on your profile. We keep your LinkedIn member id, your name there and an encrypted key, never your password. You can disconnect here at any time.' }));
+      kids.push(el('button', { type: 'button', 'class': 'pri', on: { click: liConnect } }, ['Connect LinkedIn']));
+    } else {
+      kids.push(el('p', { text: 'Connected as ' + s.name + ' since ' + liDay(s.since) + '.' }));
+      kids.push(el('p', { 'class': 'mute', text: s.state === 'expired' ? 'The connection ran out on ' + liDay(s.expires_at) + '. Connect again.' : s.state === 'soon' ? 'The connection runs out on ' + liDay(s.expires_at) + '. Please connect again before then.' : 'LinkedIn asks for a new yes about every 60 days. It runs out on ' + liDay(s.expires_at) + '.' }));
+      kids.push(el('div', { 'class': 'row' }, [el('button', { type: 'button', on: { click: liConnect } }, ['Connect again']), ' ', el('button', { type: 'button', on: { click: liOff } }, ['Disconnect'])]));
+    }
+    return el('section', { 'class': 'card' }, kids);
+  }
+  function liConnect() {
+    api('POST', '/linkedin/connect', {}).then(function (j) {
+      if (!j.url || !/^https:\/\/www\.linkedin\.com\/|^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(j.url)) throw { message: 'Could not start LinkedIn.' };
+      try { sessionStorage.setItem('uns_door', token); } catch (e) { /* private mode: they open the link again after */ }
+      location.href = j.url;
+    }).catch(function (e) { alert(e.message || 'Could not start LinkedIn.'); });
+  }
+  function liOff() {
+    if (!confirm('Disconnect your LinkedIn? We delete the stored key at once and ask LinkedIn to cancel it.')) return;
+    liBack = '';
+    api('POST', '/linkedin/disconnect', {}).then(load).catch(fail);
+  }
   function fail(e) {
     if (e.status === 429) message('Too many tries', e.message);
     else if (e.status === 404) message('This link is not valid', 'Check that you copied the whole link, or ask us to send it again.');
     else message('We could not load this', e.message || 'Try again in a moment.');
   }
   function load() { return api('GET', '').then(function (d) { D = d; home(); }).catch(fail); }
-  if (!token) message('This link is not complete', 'Open the full link we sent you. It ends with a long code after the # sign.');
+  if (!token && liBack) message('Open your link again', 'LinkedIn sent you back here. Open the private link we sent you once more to see your page.');
+  else if (!token) message('This link is not complete', 'Open the full link we sent you. It ends with a long code after the # sign.');
   else load();
 })();

@@ -4,6 +4,7 @@ let r = await fetch(B + '/privacy', { redirect: 'manual' }); const html = await 
 ok('the page opens with no sign-in and no redirect', r.status === 200, r.status);
 ok('it is an HTML page', /text\/html/.test(r.headers.get('content-type') || ''), r.headers.get('content-type'));
 ok('it is the privacy policy', /<h1[^>]*>Privacy policy<\/h1>/i.test(html) && /Cloudflare/.test(html) && /Resend/.test(html) && /Your rights/.test(html));
+ok('LinkedIn sign-in line (1.9.3): only the member id is kept', /link LinkedIn to sign in:<\/strong> we keep your LinkedIn member id, nothing else\./.test(html));
 ok('no scripts on the page', !/<script/i.test(html));
 ok('nothing loads from another site (no tracking, no web fonts)', !/(src|href)=["']https?:\/\/(?!unscrollable\.studio)/i.test(html.replace(/href="mailto:[^"]*"/g, '')));
 ok('security headers are set', r.headers.get('x-content-type-options') === 'nosniff' && /frame-ancestors 'none'/.test(r.headers.get('content-security-policy') || '') && r.headers.get('referrer-policy') === 'no-referrer');

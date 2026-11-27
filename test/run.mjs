@@ -5,11 +5,17 @@ import { mkdtempSync, rmSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { randomBytes } from 'node:crypto';
+import { FAKE_CLIENT_ID, FAKE_CLIENT_SECRET } from './fake-linkedin.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const node = process.execPath, wr = join(root, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 const PORT = process.env.UNS_TEST_PORT || '8791', BASE = 'http://localhost:' + PORT, PW = 'test-pass-123456';
 let failed = false;
+// node test/run.mjs linkedin: run only the integration files whose name has that word (npm test runs them all).
+const ONLY = process.argv[2] || '';
+// 1.9.3: a fake LinkedIn on its own port, so npm test never calls the real LinkedIn.
+const LI_PORT = process.env.UNS_TEST_LI_PORT || '8796', LI = 'http://127.0.0.1:' + LI_PORT;
 
 // 1. unit tests (pure logic, no server)
 const unitFiles = readdirSync(join(root, 'test', 'unit')).filter(f => f.endsWith('.mjs')).map(f => join('test', 'unit', f));
@@ -19,7 +25,7 @@ if (spawnSync(node, ['--test', ...unitFiles], { cwd: root, stdio: 'inherit' }).s
 // 2. integration tests against a fresh local database
 const state = mkdtempSync(join(tmpdir(), 'uns-test-'));
 const run = (args, opts = {}) => spawnSync(node, [wr, ...args], { cwd: root, encoding: 'utf8', ...opts });
-let server;
+let server, fake;
 try {
   let r = run(['d1', 'migrations', 'apply', 'uns-app', '--local', '--persist-to', state]);
   if (r.status !== 0) throw new Error('migrations failed\n' + r.stdout + r.stderr);
@@ -35,21 +41,35 @@ try {
   r = run(['d1', 'execute', 'uns-app', '--local', '--persist-to', state, '--file', f]);
   if (r.status !== 0) throw new Error('seeding failed\n' + r.stdout + r.stderr);
 
-  server = spawn(node, [wr, 'dev', '--local', '--persist-to', state, '--port', PORT], { cwd: root, stdio: 'ignore' });
+  // Settings for the throw-away server only: a fresh random encryption key and the fake LinkedIn. Nothing real, nothing kept.
+  const envFile = join(state, 'test.env');
+  writeFileSync(envFile, [
+    'TOTP_KEY=' + randomBytes(32).toString('base64'),
+    'LINKEDIN_CLIENT_ID=' + FAKE_CLIENT_ID, 'LINKEDIN_CLIENT_SECRET=' + FAKE_CLIENT_SECRET,
+    'LINKEDIN_AUTH_URL=' + LI + '/authorize', 'LINKEDIN_TOKEN_URL=' + LI + '/token',
+    'LINKEDIN_USERINFO_URL=' + LI + '/userinfo', 'LINKEDIN_REVOKE_URL=' + LI + '/revoke'
+  ].join(String.fromCharCode(10)) + String.fromCharCode(10));
+  // Its own process: the integration tests below run with spawnSync, which would freeze a server living in this process.
+  fake = spawn(node, [join('test', 'fake-linkedin.mjs'), LI_PORT], { cwd: root, stdio: 'ignore' });
+  let liUp = false;
+  for (let i = 0; i < 30 && !liUp; i++) { try { liUp = (await fetch(LI + '/_last')).status === 200; } catch { await new Promise(r => setTimeout(r, 300)); } }
+  if (!liUp) throw new Error('fake LinkedIn did not start');
+  server = spawn(node, [wr, 'dev', '--local', '--persist-to', state, '--port', PORT, '--env-file', envFile, '--infer-origin-from-routes=false'], { cwd: root, stdio: 'ignore' });
   let up = false;
   for (let i = 0; i < 90 && !up; i++) { try { up = (await fetch(BASE + '/app/login.html')).status > 0; } catch { await new Promise(r => setTimeout(r, 1000)); } }
   if (!up) throw new Error('local server did not start');
 
-  const files = readdirSync(join(root, 'test', 'integration')).filter(f => f.endsWith('.mjs')).sort();
+  const files = readdirSync(join(root, 'test', 'integration')).filter(f => f.endsWith('.mjs')).filter(f => !ONLY || f.includes(ONLY)).sort();
   for (const file of files) {
     console.log('\n== integration: ' + file + ' ==');
-    const p = spawnSync(node, [join('test', 'integration', file)], { cwd: root, stdio: 'inherit', env: { ...process.env, UNS_BASE: BASE, UNS_STATE: state } });
+    const p = spawnSync(node, [join('test', 'integration', file)], { cwd: root, stdio: 'inherit', env: { ...process.env, UNS_BASE: BASE, UNS_STATE: state, UNS_FAKE_LI: LI } });
     if (p.status !== 0) failed = true;
   }
 } catch (e) {
   console.error(String(e.message || e)); failed = true;
 } finally {
   if (server) { spawnSync('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); try { server.kill(); } catch { /* gone */ } }
+  if (fake) { spawnSync('taskkill', ['/pid', String(fake.pid), '/T', '/F'], { stdio: 'ignore' }); try { fake.kill(); } catch { /* gone */ } }
   await new Promise(r => setTimeout(r, 1500));
   try { rmSync(state, { recursive: true, force: true }); } catch { /* temp folder, fine */ }
 }

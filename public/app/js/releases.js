@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.3', date: '28 Nov 2026', title: 'Connect LinkedIn, and sign in with LinkedIn',
+    what: 'You can link your LinkedIn in My account and then sign in with one tap. Clients can connect their LinkedIn too, ready for publishing in the next update.',
+    does: 'In My account, press Connect LinkedIn and say yes on LinkedIn. The card shows who is connected, since when and when the connection runs out, and warns you 7 days before. On the sign-in page, Sign in with LinkedIn gets you in without typing a password. Your password still works, and if two-factor is on you still type the code unless the device is remembered. You can switch LinkedIn sign-in off, connect again or disconnect at any time. Disconnect deletes the stored key at once. In Clients, and on the client door, a client\'s LinkedIn can be connected for posting only, never for signing in. LinkedIn never creates an account here.',
+    friction: 'No more typing a long password on your phone just to check one thing.',
+    where: 'My account: the LinkedIn card. The sign-in page: Sign in with LinkedIn. Clients: open a client, the LinkedIn card. It works once Tabish sets up the LinkedIn keys.' },
   { v: '1.9.1.2', date: '28 Nov 2026', title: 'The post preview starts on Phone and can show both sizes',
     what: 'The preview in the post editor now opens on Phone, remembers the size you picked, and has a new Both option that shows the phone and desktop cards together.',
     does: 'Pick Phone, Desktop or Both above the preview and the app keeps that choice on this device. The phone card now runs edge to edge with no rounded box, the way posts look in the LinkedIn app, also on the approval link and the client door. Both puts the phone card above the desktop card, each with its own see more, so you can see where each one cuts the text.',

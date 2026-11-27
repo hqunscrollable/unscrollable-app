@@ -483,6 +483,46 @@
   };
   U.screens.followups = U.screens.home;
 
+  /* ---------- LinkedIn (1.9.3): connect, status, sign-in switch, disconnect ---------- */
+  function liDay(iso) { return iso ? fmt(String(iso).slice(0, 10)) + ' ' + String(iso).slice(0, 4) : ''; }
+  // Status lines for a connection, shared with Clients. s comes from the API and never holds the token.
+  U.liStatus = function (s) {
+    if (!s || !s.connected) return '';
+    var h = '<div class="sm">Connected as <b>' + esc(s.name) + '</b> since ' + esc(liDay(s.since)) + '.</div>';
+    if (s.state === 'expired') h += '<div class="banner warn">The LinkedIn connection ran out on ' + esc(liDay(s.expires_at)) + '. Connect again.</div>';
+    else if (s.state === 'soon') h += '<div class="banner warn">The LinkedIn connection runs out on ' + esc(liDay(s.expires_at)) + ' (' + esc(String(s.days_left)) + ' day' + (s.days_left === 1 ? '' : 's') + ' left). Connect again before then.</div>';
+    else h += '<div class="sm mut">Runs out on ' + esc(liDay(s.expires_at)) + '. LinkedIn asks for a new yes about every 60 days; the app warns you 7 days before.</div>';
+    return h;
+  };
+  var LI_BACK = { connected: 'LinkedIn connected.', taken: 'That LinkedIn is already linked to someone else here.', cancel: 'LinkedIn connect was cancelled.', failed: 'LinkedIn did not answer as expected. Try again.' };
+  (function () {
+    var m = /[?&]li=(\w+)/.exec(location.search || '');
+    if (!m) return;
+    try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) { /* old browser */ }
+    if (LI_BACK[m[1]]) setTimeout(function () { U.toast(LI_BACK[m[1]]); }, 700);
+  })();
+  function liGo(path) {
+    return api('POST', path, {}).then(function (r) {
+      if (r.url && /^https:\/\/www\.linkedin\.com\/|^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(r.url)) location.href = r.url;
+      else throw new Error('Could not start LinkedIn.');
+    });
+  }
+  U.liGo = liGo;
+  function liCard() {
+    var s = S.ui.li;
+    if (s === undefined) { S.ui.li = null; api('GET', '/linkedin/me').then(function (j) { S.ui.li = j; U.render(); }).catch(function () { S.ui.li = { error: true }; U.render(); }); }
+    var h = '<div class="card"><h3 style="margin-bottom:8px">LinkedIn</h3><div class="stack" style="gap:10px">';
+    if (!s) h += '<div class="sm mut">Loading...</div>';
+    else if (s.error) h += '<div class="sm">Could not load your LinkedIn connection. Open this screen again.</div>';
+    else if (!s.connected) h += '<div class="sm">Link your LinkedIn so you can sign in with one tap, for example on your phone. Your password and two-factor stay and still apply. We keep your LinkedIn member id, your name there and an encrypted key. Never your LinkedIn password.</div><div><button type="button" class="btn pri" data-act="liconnect">Connect LinkedIn</button></div>';
+    else {
+      h += U.liStatus(s);
+      h += '<div class="sm">Sign in with LinkedIn: <b>' + (s.signin ? 'On' : 'Off') + '</b>. ' + (s.signin ? 'On the sign-in page, press Sign in with LinkedIn. If two-factor is on you still type the code, unless this device is remembered.' : 'LinkedIn cannot be used to sign in to your account.') + '</div>';
+      h += '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="lisignin" data-v="' + (s.signin ? '0' : '1') + '">' + (s.signin ? 'Switch sign-in off' : 'Switch sign-in on') + '</button><button type="button" class="btn sm" data-act="liconnect">Connect again</button><button type="button" class="btn sm" data-act="lioff">Disconnect</button></div>';
+    }
+    return h + '</div></div>';
+  }
+
   /* ---------- MY ACCOUNT ---------- */
   U.screens.account = function () {
     var h = head('My account', 'Signed in as ' + esc(ME.name) + ' (' + esc(ME.login_id) + ').');
@@ -491,7 +531,7 @@
     if (U.installCard) h += U.installCard();
     h += '<div class="grid g2" style="align-items:start"><div class="card"><h3 style="margin-bottom:8px">Change password</h3><div class="stack" style="gap:10px"><label class="f">Current password<input id="pw_cur" type="password" autocomplete="current-password"></label><label class="f">New password (12 characters or more)<input id="pw_new" type="password" autocomplete="new-password"></label><div><button type="button" class="btn pri" data-act="pwsave">Change password</button></div></div></div>'
       + '<div class="card"><h3 style="margin-bottom:8px">Two-factor sign-in</h3>' + (ME.totp_enabled ? '<div class="banner">Two-factor is on for your account. On the sign-in page you can type a recovery code in place of the authenticator code, and tick Remember this device to skip the code on this computer for 30 days.</div>' : '<div class="stack" style="gap:10px"><div class="sm">Founders use an authenticator app. Set it up now: press the button, add the key to your app, then type the 6-digit code to confirm.</div>' + (S.ui.twofa ? '<div class="card tight"><div class="sm mut">Key (type it into your authenticator app)</div><code style="overflow-wrap:anywhere;font-size:15px">' + esc(S.ui.twofa.secret) + '</code></div><label class="f">6-digit code<input id="tf_code" inputmode="numeric" maxlength="7" autocomplete="one-time-code"></label><div><button type="button" class="btn pri" data-act="tfon">Turn on</button></div>' : '<div><button type="button" class="btn pri" data-act="tfsetup">Start setup</button></div>') + '</div>') + '</div></div>';
-    h += '<div class="grid g2" style="align-items:start"><div class="card"><h3 style="margin-bottom:8px">Email for password reset</h3><div class="stack" style="gap:10px"><div class="sm">' + (ME.email ? 'On file: ' + esc(ME.email) + '.' : 'No email on file yet.') + ' Forgot password sends a reset link here. Leave empty to remove it.</div><label class="f">Email<input id="em_new" type="email" autocomplete="email"></label><label class="f">Current password<input id="em_pw" type="password" autocomplete="current-password"></label><div><button type="button" class="btn" data-act="emailsave">Save email</button></div></div></div></div>';
+    h += '<div class="grid g2" style="align-items:start"><div class="card"><h3 style="margin-bottom:8px">Email for password reset</h3><div class="stack" style="gap:10px"><div class="sm">' + (ME.email ? 'On file: ' + esc(ME.email) + '.' : 'No email on file yet.') + ' Forgot password sends a reset link here. Leave empty to remove it.</div><label class="f">Email<input id="em_new" type="email" autocomplete="email"></label><label class="f">Current password<input id="em_pw" type="password" autocomplete="current-password"></label><div><button type="button" class="btn" data-act="emailsave">Save email</button></div></div></div>' + liCard() + '</div>';
     if (ME.totp_enabled || S.ui.codes) {
       h += '<div class="grid g2" style="align-items:start"><div class="card"><h3 style="margin-bottom:8px">Recovery codes</h3><div class="stack" style="gap:10px">';
       if (S.ui.codes) {
@@ -783,6 +823,14 @@
   A.devemail = function () { api('POST', '/admin/user-email', { login_id: val('de_id'), email: val('de_em') }).then(function () { DEV = null; U.toast('Email saved.'); U.render(); }).catch(function (e) { U.toast(esc(e.message)); }); };
   A.mailtest = function () { U.toast('Sending test email.'); api('POST', '/admin/mail-test', {}).then(function () { U.toast('Test email sent. Check your inbox and spam.'); }).catch(function (e) { U.toast(esc(e.message)); }); };
   A.relseen = function () { relSeen(); U.render(); };
+  A.liconnect = function () { liGo('/linkedin/me/connect').catch(function (e) { U.toast(esc(e.message)); }); };
+  A.lisignin = function (el) {
+    api('POST', '/linkedin/me/signin', { on: el.getAttribute('data-v') === '1' }).then(function (j) { S.ui.li = j; U.render(); U.toast(j.signin ? 'Sign in with LinkedIn is on.' : 'Sign in with LinkedIn is off.'); }).catch(function (e) { U.toast(esc(e.message)); });
+  };
+  A.lioff = function () {
+    if (!confirm('Disconnect LinkedIn? We delete the stored key at once and ask LinkedIn to cancel it. Sign in with LinkedIn stops working.')) return;
+    api('DELETE', '/linkedin/me').then(function (j) { S.ui.li = j; U.render(); U.toast('LinkedIn disconnected.'); }).catch(function (e) { U.toast(esc(e.message)); });
+  };
   A.devforget = function () { api('POST', '/2fa/forget-devices', {}).then(function () { U.toast('All remembered devices forgotten.'); }).catch(function (e) { U.toast(esc(e.message)); }); };
   A.flag = function (el) { api('POST', '/flags/' + el.getAttribute('data-id'), { on: el.getAttribute('data-on') === '1' }).then(function () { DEV = null; return reload(); }).catch(function (e) { U.toast(esc(e.message)); }); };
   A.ucreate = function () {

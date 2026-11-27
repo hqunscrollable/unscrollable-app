@@ -105,7 +105,7 @@
       + '<div class="cl-rail">' + STAGES.map(function (s, i) { return '<span class="' + (i === si ? 'on' : i < si ? 'done' : '') + '">' + s[1] + '</span>'; }).join('') + '</div>'
       + (next ? '<div class="row"><button type="button" class="btn sm" data-act="clstage" data-id="' + esc(c.id) + '" data-v="' + next[0] + '">Move to ' + next[1] + '</button></div>' : '')
       + '<div><div class="mut sm" style="margin-bottom:6px">Last 7 days of contact</div><div class="cl-week">' + wk + '</div></div></div>';
-    h += doorCard(c);
+    h += doorCard(c) + liCard(c);
     h += '<div class="card"><h3 style="margin-bottom:6px">Checklist</h3>' + CHECKS.map(function (t, i) { return '<label class="cl-chk"><input type="checkbox" data-act="clchk" data-id="' + esc(c.id) + '" data-i="' + i + '"' + (ck[i] ? ' checked' : '') + '> ' + esc(t) + '</label>'; }).join('') + '</div>';
     h += '<div class="card"><h3 style="margin-bottom:8px">Plan and terms</h3><div class="cl-form">'
       + '<label class="f">Terms<select id="cd_terms_status">' + opts(TERMS, c.terms_status) + '</select></label>'
@@ -145,6 +145,21 @@
     return h;
   }
 
+  /* LinkedIn (1.9.3): the client's own LinkedIn, for posting only (Publish now comes in 1.9.4). Never for signing in. */
+  var LI = null, liBusy = false;
+  function liLoad() { liBusy = true; return api('GET', '/linkedin/clients').then(function (j) { LI = j.clients || {}; liBusy = false; U.render(); }).catch(function () { LI = {}; liBusy = false; }); }
+  function liCard(c) {
+    if (!LI && !liBusy) liLoad();
+    var s = LI && LI[c.id];
+    var h = '<div class="card stack" style="gap:10px"><div class="row" style="justify-content:space-between"><h3>LinkedIn</h3>' + pill(!LI ? '...' : !s ? 'Not connected' : s.state === 'expired' ? 'Ran out' : s.state === 'soon' ? 'Runs out soon' : 'Connected', s && s.state === 'ok' ? 'good' : 'mut') + '</div>'
+      + '<div class="sm mut">Their own LinkedIn, used only to post approved posts for them (coming next). Never to sign in. They can also connect or disconnect it on their client door.</div>';
+    if (s && U.liStatus) h += U.liStatus(s);
+    h += '<div class="row" style="gap:8px"><button type="button" class="btn sm' + (s ? '' : ' pri') + '" data-act="clliconnect" data-id="' + esc(c.id) + '">' + (s ? 'Connect again' : 'Connect LinkedIn') + '</button>'
+      + (s ? '<button type="button" class="btn sm" data-act="cllioff" data-id="' + esc(c.id) + '">Disconnect</button>' : '') + '</div>'
+      + (s ? '' : '<div class="sm mut">Connect only with them present: the LinkedIn sign-in that opens must be theirs.</div>') + '</div>';
+    return h;
+  }
+
   U.screens.clients = function () {
     if (!D && !busy && !ERR) load();
     var c = S.ui.clId && D && get(S.ui.clId);
@@ -173,6 +188,13 @@
     var id = el.getAttribute('data-id');
     if (!confirm('Switch the client door off? The link stops working at once.')) return;
     api('DELETE', '/clients/' + id + '/door').then(function () { delete DOORURL[id]; return load(); }).then(function () { U.toast('Door switched off.'); }).catch(fail);
+  };
+  A.clliconnect = function (el) {
+    U.liGo('/linkedin/clients/' + el.getAttribute('data-id') + '/connect').catch(fail);
+  };
+  A.cllioff = function (el) {
+    if (!confirm('Disconnect their LinkedIn? We delete the stored key at once and ask LinkedIn to cancel it.')) return;
+    api('DELETE', '/linkedin/clients/' + el.getAttribute('data-id')).then(liLoad).then(function () { U.toast('LinkedIn disconnected.'); }).catch(fail);
   };
   A.cldoorcopy = function () {
     var i = document.getElementById('door_url'); if (!i) return;
