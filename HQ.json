@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-26",
+  "updated": "2026-11-27",
   "tasks": [
     {
       "priority": "P1",
@@ -473,7 +473,7 @@
         },
         {
           "label": "Live version",
-          "value": "1.8.4, deployed 27 Nov 2026 (Command center, Calendar, Analytics, Posts, Inbox, Templates, Audits, client-first Posts, approval link, privacy page at unscrollable.studio/privacy)"
+          "value": "1.8.5, deployed 27 Nov 2026 (Command center, Calendar, Analytics, Posts with images and PDF carousels, Inbox, Templates, Audits, client approval link with LinkedIn feed preview, privacy page at unscrollable.studio/privacy). Latest commit on main is pushed"
         },
         {
           "label": "Posts workspace (Phase 3b)",
@@ -481,15 +481,15 @@
         },
         {
           "label": "Next build",
-          "value": "1.8.5 images and PDFs in Cloudflare R2 (15 MB limit, needs the bucket uns-files), then 1.8.6 manual analytics per post, then Phase 4 Agreements and Business"
+          "value": "client door for Katarzyna (Phase 5: email code sign-in, she sees only her own calendar, approvals and numbers, later her own domain), then 1.8.6 post analytics with LinkedIn export import, then Phase 4"
         },
         {
           "label": "Database",
-          "value": "migrations up to 0016 are on the live database. Backups: node scripts/backup-db.mjs D:\\Unscrollable\\db-backups"
+          "value": "migrations up to 0017 are on the live database. Files in the private R2 bucket uns-files. Backups: node scripts/backup-db.mjs D:\\Unscrollable\\db-backups"
         },
         {
           "label": "Tests",
-          "value": "npm test runs 63 unit tests and about 710 API checks on its own temporary database. Playwright screen tests (calendar, analytics, delivery) are written but not run"
+          "value": "npm test runs 72 unit tests and the API checks on its own temporary database. Playwright screen tests are written but not run here"
         },
         {
           "label": "Blocked on Tabish",
