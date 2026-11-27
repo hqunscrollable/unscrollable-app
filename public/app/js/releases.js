@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.1.2', date: '28 Nov 2026', title: 'The post preview starts on Phone and can show both sizes',
+    what: 'The preview in the post editor now opens on Phone, remembers the size you picked, and has a new Both option that shows the phone and desktop cards together.',
+    does: 'Pick Phone, Desktop or Both above the preview and the app keeps that choice on this device. The phone card now runs edge to edge with no rounded box, the way posts look in the LinkedIn app, also on the approval link and the client door. Both puts the phone card above the desktop card, each with its own see more, so you can see where each one cuts the text.',
+    friction: 'No more clicking back and forth to check the phone cut, which is the one most readers see.',
+    where: 'Posts: open any draft, the Phone, Desktop and Both buttons above the preview.' },
   { v: '1.9.1.1', date: '27 Nov 2026', title: 'Portrait images and GIFs show whole in the post preview',
     what: 'A single tall image or GIF now shows in portrait, uncropped, down to 3:4, in the editor preview, the approval link and the client door, on phone and desktop.',
     does: 'The app reads the real width and height from the file itself when it is added, so a GIF is never shown as a wide box again. The preview also checks the picture once it loads, so files added before this fix show the right shape too. Taller than 3:4 is trimmed to 3:4, wider than 1.91:1 is trimmed to 1.91:1.',

@@ -58,3 +58,54 @@ test('a broken image keeps a box and does not throw', () => {
   assert.ok(t.style.aspectRatio, 'still has a shape');
 });
 test('the card still builds with DOM calls only', () => assert.ok(!rd('public/app/js/feed.js').includes('innerHTML')));
+
+// 1.9.1.2: a truer phone card, a remembered choice, and Both (phone and desktop together) in the editor.
+const css = doc.head.children.map((s) => s.textContent).join('');
+const rule = (sel) => { const i = css.indexOf(sel + '{'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i)); };
+test('phone card runs edge to edge like the LinkedIn app: no side borders, no rounded corners', () => {
+  const r = rule('.uf-card.phone');
+  assert.match(r, /border-radius:0/);
+  assert.match(r, /border-left:0/);
+  assert.match(r, /border-right:0/);
+  assert.doesNotMatch(rule('.uf-card.desktop'), /border-radius:0/, 'desktop keeps its rounded box');
+});
+test('pickSize: only phone, desktop and both are allowed, anything else falls back', () => {
+  assert.equal(F.pickSize('phone', 'desktop'), 'phone');
+  assert.equal(F.pickSize('desktop', 'phone'), 'desktop');
+  assert.equal(F.pickSize('both', 'phone'), 'both');
+  for (const bad of [null, undefined, '', 'tablet', 'PHONE', ' phone', '<img src=x onerror=alert(1)>', 'both;phone', {}, ['phone'], 1]) assert.equal(F.pickSize(bad, 'phone'), 'phone', String(bad));
+  assert.equal(F.pickSize('both', 'phone', ['phone', 'desktop']), 'phone', 'both is refused where it is not offered');
+});
+test('loadSize and saveSize remember the choice, and blocked storage never breaks the page', () => {
+  const box = {}; const st = { getItem: (k) => (k in box ? box[k] : null), setItem: (k, v) => { box[k] = String(v); } };
+  assert.equal(F.loadSize(st, 'uns_k', 'phone'), 'phone', 'nothing saved yet');
+  F.saveSize(st, 'uns_k', 'desktop');
+  assert.equal(F.loadSize(st, 'uns_k', 'phone'), 'desktop');
+  F.saveSize(st, 'uns_k', 'evil'); assert.equal(box.uns_k, 'desktop', 'a bad value is never saved');
+  box.uns_k = 'javascript:alert(1)'; assert.equal(F.loadSize(st, 'uns_k', 'phone'), 'phone', 'a tampered value is ignored');
+  const blocked = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
+  assert.equal(F.loadSize(blocked, 'uns_k', 'phone'), 'phone');
+  assert.doesNotThrow(() => F.saveSize(blocked, 'uns_k', 'desktop'));
+  assert.equal(F.loadSize(null, 'uns_k', 'desktop'), 'desktop', 'no storage at all');
+});
+test('pair: Both draws a phone card and a desktop card from one post, each with its own see more', () => {
+  const p = F.pair({ name: 'Katarzyna', body: 'Line one\nLine two\nLine three\nLine four', files: [], urlOf: () => '' });
+  const cards = find(p, 'uf-card');
+  assert.equal(cards.length, 2);
+  assert.deepEqual(cards.map((c) => c.className), ['uf-card phone', 'uf-card desktop']);
+  const mores = find(p, 'uf-more'), wraps = find(p, 'uf-tw');
+  assert.equal(mores.length, 2);
+  mores[0].on.click.forEach((f) => f());
+  assert.equal(wraps[0].attrs['data-open'], '1');
+  assert.notEqual(wraps[1].attrs['data-open'], '1', 'opening the phone card leaves the desktop card closed');
+});
+test('pair: HTML typed in a name or the post stays plain text', () => {
+  const evil = '<img src=x onerror=alert(1)>';
+  const p = F.pair({ name: evil, body: evil, files: [], urlOf: () => '' });
+  const nm = find(p, 'uf-nm'); assert.equal(nm.length, 2); nm.forEach((n) => assert.equal(n.textContent, evil));
+  find(p, 'uf-tx').forEach((t) => assert.ok(t.children.every((c) => c.text === evil || c.textContent === evil)));
+});
+test('the editor no longer carries the old 210 character preview', () => {
+  const d = rd('public/app/js/delivery.js');
+  assert.ok(!/FOLD\s*=\s*210/.test(d)); assert.ok(!/function preview\(/.test(d));
+});

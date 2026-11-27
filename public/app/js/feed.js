@@ -1,4 +1,4 @@
-/* LinkedIn feed card (1.8.5, one image keeps its real shape since 1.9.1.1). One renderer for the editor preview and the client approval page, so both show the same thing.
+/* LinkedIn feed card (1.8.5, one image keeps its real shape since 1.9.1.1, phone card edge to edge and Both since 1.9.1.2). One renderer for the editor preview and the client approval page, so both show the same thing.
    Builds the card with DOM calls only (no HTML from text), so nothing a person typed can run as code.
    Text is cut at 3 lines like the LinkedIn feed, with a working "...see more" and "see less".
    Images use LinkedIn's layouts for 1, 2, 3 and 4+ images. A PDF shows as a swipeable carousel of its pages (pdf.js, served from this site). */
@@ -7,7 +7,8 @@
   var css = document.createElement('style');
   css.textContent = ''
     + '.uf-card{background:#fff;color:#191919;border:1px solid #e0dfdc;border-radius:10px;overflow:hidden;font:14px/20px -apple-system,system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;text-align:left;margin:0 auto;width:100%}'
-    + '.uf-card.desktop{max-width:555px}.uf-card.phone{max-width:375px}'
+    + '.uf-card.desktop{max-width:555px}.uf-card.phone{max-width:375px;border-left:0;border-right:0;border-radius:0}'
+    + '.uf-pair{display:grid;gap:14px}.uf-lab{font-size:12px;font-weight:600;color:var(--muted,#666);margin:0 0 6px}'
     + '.uf-card button.uf-arr{min-height:0;padding:0}.uf-hd{display:flex;gap:8px;padding:12px 16px 8px;align-items:center}.uf-av{width:48px;height:48px;border-radius:50%;background:#dce6f1;color:#0a66c2;display:grid;place-items:center;font-weight:700;font-size:18px;flex:0 0 48px}'
     + '.uf-nm{font-weight:600;font-size:14px;line-height:18px}.uf-sub{color:#666;font-size:12px;line-height:16px}'
     + '.uf-tw{position:relative;padding:0 16px 8px}.uf-tx{white-space:pre-wrap;overflow-wrap:anywhere}'
@@ -167,6 +168,20 @@
     var wrap = cardEl && cardEl.querySelector('.uf-tw'); if (!wrap) return;
     fillText(wrap.querySelector('.uf-tx'), String(text || ''), marks); fold(wrap);
   }
+  /* Both (editor only): the phone card and the desktop card of one post, one above the other, each with its own see more */
+  function pair(opts) {
+    var box = el('div', 'uf-pair');
+    [['phone', 'Phone'], ['desktop', 'Desktop']].forEach(function (s) {
+      var one = el('div'); one.appendChild(el('div', 'uf-lab', s[1]));
+      one.appendChild(card(Object.assign({}, opts, { size: s[0], textId: null }))); box.appendChild(one);
+    });
+    return box;
+  }
+  /* the preview size a person picked, remembered per device. Only known sizes are used or saved, and blocked storage never breaks the page. */
+  var SIZES = ['phone', 'desktop', 'both'];
+  function pickSize(v, fallback, allowed) { return typeof v === 'string' && (allowed || SIZES).indexOf(v) >= 0 ? v : fallback; }
+  function loadSize(st, key, fallback, allowed) { try { return pickSize(st ? st.getItem(key) : null, fallback, allowed); } catch (e) { return fallback; } }
+  function saveSize(st, key, v, allowed) { if (pickSize(v, null, allowed) !== v || !st) return; try { st.setItem(key, v); } catch (e) { /* private mode: this visit only */ } }
   window.addEventListener('resize', function () { [].forEach.call(document.querySelectorAll('.uf-tw'), fold); });
-  window.UNSFeed = { card: card, setText: setText, ratio: ratio };
+  window.UNSFeed = { card: card, pair: pair, setText: setText, ratio: ratio, pickSize: pickSize, loadSize: loadSize, saveSize: saveSize };
 })();

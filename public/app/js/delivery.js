@@ -56,8 +56,10 @@
   var ZONES = [['', 'App time (Karachi)'], ['Europe/Copenhagen', 'Copenhagen'], ['Europe/London', 'London'], ['America/New_York', 'New York'], ['America/Los_Angeles', 'Los Angeles'], ['Asia/Dubai', 'Dubai'], ['Asia/Karachi', 'Karachi'], ['Asia/Kolkata', 'India'], ['Australia/Sydney', 'Sydney'], ['UTC', 'UTC']];
   var PTYPES = [['text', 'Text only'], ['image', 'Image'], ['pdf', 'PDF'], ['carousel', 'Carousel (PDF)'], ['link', 'Link']];
   var FILTERS = [['all', 'All'], ['us', 'Needs us'], ['client', 'Waiting on client'], ['ready', 'Approved'], ['live', 'Published']];
-  var FOLD = 210;   /* LinkedIn shows about this many characters before "see more" */
-  D.filter = 'all'; D.view = 'desktop'; D.approving = false; D.cmp = null;
+  /* preview size: phone first (most people read LinkedIn on a phone), remembered on this device (1.9.1.2) */
+  var VIEWKEY = 'uns_postview';
+  function store() { try { return window.localStorage; } catch (e) { return null; } }
+  D.filter = 'all'; D.view = window.UNSFeed ? window.UNSFeed.loadSize(store(), VIEWKEY, 'phone') : 'phone'; D.approving = false; D.cmp = null;
   function refOf(p) { return p.ref || 'PO-????'; }
   function ownerName(p) { return p.client_id ? (clientName(p.client_id) || 'Client') : (p.for_founder || ''); }
   function ownerVal(p) { return p.client_id ? 'c:' + p.client_id : p.for_founder ? 'f:' + p.for_founder : ''; }
@@ -98,15 +100,6 @@
     return h + '</div>';
   };
 
-  /* the LinkedIn-style preview. The first 210 characters are what shows before "see more". */
-  function preview(f, name) {
-    var txt = String(f.body || ''), a = txt.slice(0, FOLD), b = txt.slice(FOLD), narrow = D.view === 'phone';
-    return '<div style="border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface);' + (narrow ? 'max-width:340px;margin:0 auto' : '') + '"><div class="row" style="margin-bottom:8px"><div style="width:38px;height:38px;border-radius:50%;background:var(--tint);display:grid;place-items:center;font-weight:700">' + esc((name || '?').charAt(0).toUpperCase()) + '</div><div><div style="font-weight:600;font-size:14px">' + esc(name || 'Choose whose post it is') + '</div><div class="sm mut">Now</div></div></div>'
-      + '<div style="font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere">' + (txt ? esc(a) + (b ? '<span style="color:var(--muted)">' + esc(b) + '</span>' : '') : '<span class="mut">The post will look like this.</span>') + '</div>'
-      + (b ? '<div class="sm mut" style="margin-top:6px">Grey text is hidden behind "see more" on LinkedIn.</div>' : '')
-      + (f.post_type && f.post_type !== 'text' ? '<div class="sm mut" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">' + esc(lab(PTYPES, f.post_type)) + ' goes here. Files can be attached from version 1.8.5.</div>' : '')
-      + (f.first_comment ? '<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><div class="sm mut">First comment</div><div style="font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere">' + esc(f.first_comment) + '</div></div>' : '') + '</div>';
-  }
   function diffHtml(ops) {
     return '<div class="msgbox">' + ops.map(function (o) { return o.t === 'same' ? esc(o.s) : '<span style="background:' + (o.t === 'add' ? 'var(--ok-bg,#d7f2df)' : 'var(--bad-bg,#fbd9d9)') + ';' + (o.t === 'del' ? 'text-decoration:line-through' : '') + '">' + esc(o.s) + '</span>'; }).join('') + '</div><div class="sm mut" style="margin-top:4px">Green was added. Struck through red was removed.</div>';
   }
@@ -130,7 +123,7 @@
       + (f.id && f.status === 'draft' ? (f.confirmDel ? '<button type="button" class="btn" data-act="dvpdel" style="margin-left:auto">Yes, delete it</button>' : '<button type="button" class="btn" data-act="dvpdelask" style="margin-left:auto">Delete</button>') : '') + '</div>';
     if (f.id && !locked) h += moves(f) + linkBlock(f);
     if (f.id) h += commentsBlock(f);
-    h += '</div><div class="stack" style="gap:10px"><div class="row" style="justify-content:space-between"><b>Preview</b><div class="seg" role="group" aria-label="Preview size"><button type="button" data-act="dvpview" data-v="desktop" aria-pressed="' + (D.view === 'desktop') + '">Desktop</button><button type="button" data-act="dvpview" data-v="phone" aria-pressed="' + (D.view === 'phone') + '">Phone</button></div></div><div id="p_prev"></div>'
+    h += '</div><div class="stack" style="gap:10px"><div class="row" style="justify-content:space-between"><b>Preview</b><div class="seg" role="group" aria-label="Preview size"><button type="button" data-act="dvpview" data-v="phone" aria-pressed="' + (D.view === 'phone') + '">Phone</button><button type="button" data-act="dvpview" data-v="desktop" aria-pressed="' + (D.view === 'desktop') + '">Desktop</button><button type="button" data-act="dvpview" data-v="both" aria-pressed="' + (D.view === 'both') + '">Both</button></div></div><div id="p_prev"></div>'
       + (f.id ? versionsBlock(f) : '') + '</div></div></div>';
     return h;
   }
@@ -208,7 +201,8 @@
     var nm = f.id ? ownerName(f) : ownerNameFromSel(f);
     D.prevKey = nm + '|' + (f.first_comment || '') + '|' + D.view;
     box.textContent = '';
-    box.appendChild(window.UNSFeed.card({ name: nm, sub: 'Now', body: f.body || '', marks: openQuotes(f), files: f.id ? (f.files || []) : [], urlOf: fileUrl, firstComment: f.first_comment || '', size: D.view }));
+    var o = { name: nm, sub: 'Now', body: f.body || '', marks: openQuotes(f), files: f.id ? (f.files || []) : [], urlOf: fileUrl, firstComment: f.first_comment || '', size: D.view };
+    box.appendChild(D.view === 'both' ? window.UNSFeed.pair(o) : window.UNSFeed.card(o));
   }
   function filesBlock(f) {
     if (!f.id) return '<div class="sm mut">Save the post first, then add images or a PDF.</div>';
@@ -256,7 +250,7 @@
   U.acts.dvfdel = function (el) { if (!D.post) return; var id = D.post.id; api('DELETE', '/posts/' + id + '/files/' + el.getAttribute('data-id')).then(function () { return loadVersions(id); }).then(function () { U.toast('Removed.'); }).catch(fail); };
   U.acts.dvfmove = function (el) { if (!D.post) return; var id = D.post.id; api('PATCH', '/posts/' + id + '/files/' + el.getAttribute('data-id'), { position: +el.getAttribute('data-to') }).then(function () { return loadVersions(id); }).catch(fail); };
   U.acts.dvpfilter = function (el) { D.filter = el.getAttribute('data-v'); U.render(); };
-  U.acts.dvpview = function (el) { D.view = el.getAttribute('data-v'); U.render(); };
+  U.acts.dvpview = function (el) { if (!window.UNSFeed) return; D.view = window.UNSFeed.pickSize(el.getAttribute('data-v'), D.view); window.UNSFeed.saveSize(store(), VIEWKEY, D.view); U.render(); };
   U.acts.dvpnew = function () { D.post = { id: null, title: '', body: '', sel: '', owner: ME.name || 'Tabish', scheduled_date: '', post_time: '', tz: '', first_comment: '', post_type: 'text', status: 'draft', version: 1, src: 'client' }; D.cmp = null; D.approving = false; U.render(); window.scrollTo(0, 0); };
   function openPost(p) { D.post = Object.assign({}, p, { versions: null }); D.cmp = null; D.approving = false; }
   function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; D.post.files = r.files || []; U.render(); } }).catch(function () {}); }
@@ -273,7 +267,7 @@
     var c = document.getElementById('p_count'); if (c) c.textContent = f.body.length + ' of 3,000 characters';
     var s = val('p_owner'); var nm = f.id ? ownerName(f) : (s.indexOf('c:') === 0 ? clientName(s.slice(2)) : s.indexOf('f:') === 0 ? s.slice(2) : '');
     var key = nm + '|' + (f.first_comment || '') + '|' + D.view;
-    if (key !== D.prevKey) mountPreview(); else if (window.UNSFeed) window.UNSFeed.setText(document.querySelector('#p_prev .uf-card'), f.body, openQuotes(f));
+    if (key !== D.prevKey) mountPreview(); else if (window.UNSFeed) [].forEach.call(document.querySelectorAll('#p_prev .uf-card'), function (c) { window.UNSFeed.setText(c, f.body, openQuotes(f)); });
   });
   function pform() {
     var sel = val('p_owner'), b = { title: val('p_title').trim(), body: val('p_body'), post_type: val('p_type'), owner: val('p_writer'), scheduled_date: val('p_date') || null, post_time: val('p_time') || null, tz: val('p_tz') || null, first_comment: val('p_fc') || null };

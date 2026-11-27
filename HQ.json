@@ -141,6 +141,12 @@
     },
     {
       "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "27 Nov: shout-out GIF (Justyna, Tabish, Ali, Mehak, Jonathan) approved by Tabish. Files D:\\Projects\\brand\\hired-abroad\\shoutouts\\out\\all (GIF, MP4, post-copy.txt), Drive https://drive.google.com/drive/folders/1hv-Q7Q0yKxhnjqJEYwBeyjW6UC59NLAp. Waits on Tabish: deploy UNS 1.9.1.1 (portrait preview fix, patch uns-1.9.1.1.patch, tests pass) before sending the approval link. Waits on Katarzyna: approve copy, confirm \"500+ people from 30+ countries\"",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
       "section": "Katarzyna's plan",
       "task": "Fix: move the yellow Comment button so it stops covering filters and cards (p27, in the top bar)",
       "status": "Done"
