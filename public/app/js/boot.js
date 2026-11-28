@@ -1,7 +1,7 @@
 // Loads the session and data first, then the app scripts in order, then starts.
 (function () {
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.UNS_INSTALL = e; });
-  var SCRIPTS = ['creator.js', 'core.js', 'screens_a.js', 'screens_b.js', 'screens_c.js', 'screens_d.js', 'releases.js', 'live.js', 'build.js', 'intake.js', 'clients.js', 'calendar.js', 'feed.js', 'fmt.js', 'clip.js', 'delivery.js', 'analytics.js', 'mobile.js', 'phone.js'];
+  var SCRIPTS = ['creator.js', 'core.js', 'screens_a.js', 'screens_b.js', 'screens_c.js', 'screens_d.js', 'releases.js', 'live.js', 'build.js', 'intake.js', 'clients.js', 'calendar.js', 'feed.js', 'fmt.js', 'clip.js', 'editorview.js', 'delivery.js', 'analytics.js', 'mobile.js', 'phone.js'];
   function fail() { location.replace('/app/login.html'); }
   function get(path) {
     var early = window.UNS_EARLY && window.UNS_EARLY[path]; if (early) delete window.UNS_EARLY[path];

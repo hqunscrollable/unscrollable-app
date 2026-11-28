@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.11', date: '28 Nov 2026', title: 'A clearer post editor',
+    what: 'The post editor is now in clear sections with real contrast, and the most useful part comes first.',
+    does: 'A draft opens on its Next step, a live post on its Results (numbers and takeaway). Then The post, Visual and Details, each in its own panel. The status sits at the top, a live post shows a green Live on LinkedIn strip, and its locked details shrink to one line. The formatting buttons are one small bar, the Save button stays at the bottom of the screen, and the preview stays in view while you scroll.',
+    friction: 'No more hunting through one long white form for the part you need.',
+    where: 'Posts: open any post.' },
   { v: '1.9.10', date: '28 Nov 2026', title: 'Save to UNS: one click saves a LinkedIn post into the app',
     what: 'A Save to UNS button on every LinkedIn post in Chrome. One click saves the post link, its exact date and time, its text and its images here as a live post.',
     does: 'Install it once from My account, Save to UNS button, and paste your key into it. Then on LinkedIn press Save to UNS on any post. If the name on the post is not one of us or a client, it asks whose post it is. If it cannot read the text or an image, the link is still saved and it tells you what to paste. Saving the same post twice never makes two.',

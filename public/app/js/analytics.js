@@ -85,7 +85,8 @@
   }
   function wrap(name, kind) {
     var f = U.screens[name]; if (!f) return;
-    U.screens[name] = function () { var h = f.apply(this, arguments); var s = strip(kind || name, who(kind || name)); return s ? '<div class="stack">' + s + h + '</div>' : h; };
+    U.screens[name] = function () { var h = f.apply(this, arguments); if (name === 'posts' && U.postOpen && U.postOpen()) return h;   /* 1.9.11: the open post comes first */
+      var s = strip(kind || name, who(kind || name)); return s ? '<div class="stack">' + s + h + '</div>' : h; };
   }
   wrap('home', 'home'); wrap('followups', 'followups'); wrap('tasks', 'tasks'); wrap('calendar', 'calendar'); wrap('posts', 'posts'); wrap('inbox', 'inbox'); wrap('templates', 'templates'); wrap('audits', 'audits'); wrap('clients', 'clients');
 

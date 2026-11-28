@@ -1,9 +1,10 @@
 {
   "updated": "2026-11-28",
   "live": "1.9.10",
-  "built": "1.9.10",
-  "next": "1.9.11",
+  "built": "1.9.11",
+  "next": "2.0.0",
   "pending_on_pc": [
+    "Deploy 1.9.11 (Claude can do it when you say): no database change, just npx wrangler deploy",
     "Install the Save to UNS button: My account, Save to UNS button, follow the 3 steps. Then press it on one of your LinkedIn posts and tell Claude what it missed, if anything",
     "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
     "Live check of 1.9.9: open a draft, select a few words and press B, then check the preview and the count on your phone",
@@ -18,7 +19,7 @@
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.10 is live (28 Nov 2026, version f473b572), with 1.9.9.1: paste copied images into a post, and Save to UNS, a Chrome button that saves a LinkedIn post with its exact time, text and images. Next: 1.9.11 design pass on the post editor.",
+  "right_now": "1.9.10 is live. Built, not deployed: 1.9.11, the post editor redesign (clear sections, status first, results first on live posts, a sticky Save bar, the preview stays in view).",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -28,7 +29,7 @@
     "Set next action dates on the 34 new leads; confirm which founders got a request"
   ],
   "next_three": [
-    "1.9.11: design pass on the post editor screen: clear contrast and hierarchy so every part earns its place (Tabish asked, 28 Nov)",
+    "Try Save to UNS on your real LinkedIn and tell Claude what it missed",
     "One real Publish now test post on your own LinkedIn, with your OK",
     "Phase 4: Agreements and Business (needs who sees money screens)"
   ],
@@ -351,6 +352,12 @@
       "state": "Deployed",
       "ver": "1.9.10",
       "note": "Install: My account, Save to UNS button: download, load it in chrome://extensions (Developer mode, Load unpacked), make a key and paste it into the button. The button reads the post you see, the exact moment comes from the post id, whose post it is is guessed from the name (connected LinkedIn, founder or client full name) or picked from a list. The link is always saved first; anything it cannot read (text, an image) it says to paste. Images only from LinkedIn image server; a post saved twice is found, not doubled. Button keys: founders only, shown once, only a hash kept, open only the save routes, switch off any time. Migration 0025. Computer only (Chrome), not the phone. After changing extension/, run node scripts/pack-extension.mjs. Tested against the local server and a stand-in feed page; not yet on the real LinkedIn page. Live since 28 Nov 2026 (version f473b572)."
+    },
+    {
+      "name": "Post editor redesign: clear sections with contrast, the most useful part first, a sticky Save bar",
+      "state": "Built",
+      "ver": "1.9.11",
+      "note": "From a design critique of the editor (Tabish: no visual contrast). Sections on a tinted panel with white fields: Next step (drafts) or Results (live posts) first and marked, then The post, Visual, Details, Planned comments, Feedback and notes. The status pill leads the header; live posts get a green Live on LinkedIn strip instead of a long banner, and their locked details become one summary line. The formatting buttons are one compact bar. The Save bar sticks to the bottom; the preview stays in view while you scroll on a computer. The team numbers strip and the long subtitle hide while a post is open. Light and dark checked, phone and computer. No database change."
     }
   ],
   "risks": [
@@ -364,6 +371,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.11 built (28 Nov 2026): post editor redesign. Not deployed",
     "1.9.9.1 and 1.9.10 live (28 Nov 2026): migration 0025 applied, version f473b572",
     "1.9.10 built (28 Nov 2026): Save to UNS Chrome button, button keys in My account. Migration 0025. Not deployed",
     "1.9.9.1 built (28 Nov 2026): paste copied images into a post. Not deployed",

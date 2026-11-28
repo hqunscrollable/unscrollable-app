@@ -155,3 +155,6 @@ Needs from Tabish: nothing new. No LinkedIn change, no secrets.
 - 1.9.9.1: paste a copied image (WebP or PNG from LinkedIn) into a post: Ctrl+V or Paste image.
 - 1.9.10: Save to UNS, a Chrome extension (extension/, packed to public/app/save-to-uns.zip by scripts/pack-extension.mjs). Button keys (migration 0025) open only /app/api/save/*. The exact post time comes from the LinkedIn post id.
 - Next, 1.9.11: design pass on the post editor screen (contrast, hierarchy), asked by Tabish.
+
+## Phase 5h: Post editor redesign (28 Nov 2026, build 1.9.11)
+- From a design critique: sections with contrast (public/app/js/editorview.js decides which and in what order), status first, results first on live posts, sticky Save bar, sticky preview, team strip hidden while editing.
