@@ -358,10 +358,10 @@
   function filesBlock(f) {
     if (!f.id) return '<div class="sm mut">Save the post first, then add images or a PDF.</div>';
     var fs = f.files || [], can = f.status === 'draft' || f.status === 'feedback' || f.status === 'published';
-    var h = '<div><div class="row" style="justify-content:space-between"><div class="eyebrow">Images or PDF</div>' + (can ? '<button type="button" class="btn sm" data-act="dvfpick"' + (D.uploading ? ' disabled' : '') + '>Add images or PDF</button>' : '') + '</div>'
+    var h = '<div><div class="row" style="justify-content:space-between;gap:6px;flex-wrap:wrap"><div class="eyebrow">Images or PDF</div>' + (can ? '<div class="row" style="gap:6px"><button type="button" class="btn sm" data-act="dvfpaste"' + (D.uploading ? ' disabled' : '') + '>Paste image</button><button type="button" class="btn sm" data-act="dvfpick"' + (D.uploading ? ' disabled' : '') + '>Add images or PDF</button></div>' : '') + '</div>'
       + '<input type="file" id="p_files" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" multiple style="display:none">';
     if (D.uploading) h += '<div class="sm mut" style="margin:6px 0">' + esc(D.uploading) + '</div>';
-    if (!fs.length) h += '<div class="sm mut" style="margin-top:6px">' + (can ? (f.status === 'published' ? 'Add the visual that went out: images, a GIF, a carousel PDF, or a cover screenshot for a video.' : 'Up to 20 images, or one PDF for a carousel. 15 MB each.') : 'No images or PDF on this draft.') + '</div>';
+    if (!fs.length) h += '<div class="sm mut" style="margin-top:6px">' + (can ? (f.status === 'published' ? 'Add the visual that went out: images, a GIF, a carousel PDF, or a cover screenshot for a video. Copied an image on LinkedIn? Press Paste image, or Ctrl+V.' : 'Up to 20 images, or one PDF for a carousel. 15 MB each.') : 'No images or PDF on this draft.') + '</div>';
     else h += '<div class="dv-files">' + fs.map(function (x, i) {
       var thumb = x.kind === 'image' ? '<img src="' + esc(fileUrl(x)) + '" alt="" loading="lazy">' : '<span class="dv-pdf">PDF</span>';
       return '<div class="dv-file">' + thumb + '<div class="mn"><div class="t" style="overflow-wrap:anywhere">' + esc(x.name) + '</div><div class="sm mut">' + esc(Math.max(1, Math.round(x.size / 1024)) + ' KB') + '</div></div>'
@@ -387,15 +387,43 @@
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error((file.name || 'File') + ': ' + (j.error || 'not saved')); return j; }); });
     });
   }
-  document.addEventListener('change', function (e) {
-    if (!e.target || e.target.id !== 'p_files' || !D.post || !D.post.id) return;
-    var list = [].slice.call(e.target.files || []), id = D.post.id, i = 0, errs = [];
+  function canFiles() { var f = D.post; return !!(f && f.id && (f.status === 'draft' || f.status === 'feedback' || f.status === 'published')); }
+  /* 1.9.9.1: paste a copied image (LinkedIn gives WebP or PNG) anywhere in the open post, or press Paste image */
+  function addPasted(picked) {
+    if (!picked.length) return false;
+    uploadList(picked.map(function (x) { try { return new File([x.blob], x.name, { type: x.type }); } catch (e) { x.blob.name = x.name; return x.blob; } }));
+    return true;
+  }
+  document.addEventListener('paste', function (e) {
+    if (!canFiles() || !window.UNSClip || !e.clipboardData) return;
+    var picked = window.UNSClip.images(e.clipboardData.files, Date.now());
+    if (!picked.length) return;   /* plain text pastes as usual */
+    e.preventDefault(); addPasted(picked);
+  });
+  U.acts.dvfpaste = function () {
+    if (!canFiles() || !window.UNSClip) return;
+    var how = 'Copy the image first. Then press Ctrl+V here, or long-press in the post text and choose Paste.';
+    if (!navigator.clipboard || !navigator.clipboard.read) { U.toast(how); return; }
+    navigator.clipboard.read().then(function (items) {
+      var blobs = [];
+      return Promise.all(items.map(function (it) {
+        var t = (it.types || []).filter(function (x) { return /^image\/(png|jpeg|gif|webp)$/.test(x); })[0];
+        return t ? it.getType(t).then(function (b) { blobs.push(b); }) : null;
+      })).then(function () { if (!addPasted(window.UNSClip.images(blobs, Date.now()))) U.toast('No image on the clipboard. ' + how); });
+    }).catch(function () { U.toast('The browser did not let the app read the clipboard. ' + how); });
+  };
+  function uploadList(list) {
+    var id = D.post.id, i = 0, errs = [];
     if (!list.length) return;
     (function next() {
       if (i >= list.length) { D.uploading = ''; if (errs.length) U.toast('<b>Some files were not added.</b> ' + esc(errs.join(' '))); else U.toast(list.length === 1 ? 'File added.' : list.length + ' files added.'); return loadVersions(id).then(refresh); }
       D.uploading = 'Uploading ' + (i + 1) + ' of ' + list.length + '...'; U.render();
       upload(id, list[i]).catch(function (er) { errs.push(er.message); }).then(function () { i++; next(); });
     })();
+  }
+  document.addEventListener('change', function (e) {
+    if (!e.target || e.target.id !== 'p_files' || !D.post || !D.post.id) return;
+    uploadList([].slice.call(e.target.files || []));
   });
   U.acts.dvfpick = function () { var i = document.getElementById('p_files'); if (i) i.click(); };
   U.acts.dvfdel = function (el) { if (!D.post) return; var id = D.post.id; api('DELETE', '/posts/' + id + '/files/' + el.getAttribute('data-id')).then(function () { return loadVersions(id); }).then(function () { U.toast('Removed.'); }).catch(fail); };

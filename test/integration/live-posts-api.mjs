@@ -20,6 +20,8 @@ let r = await call(tab, 'PATCH', '/posts/' + p, { post_type: 'video', body: 'The
 ok('a live post takes a type, text and title', r.s === 200 && row(p).post_type === 'video' && row(p).body === 'The words that went out' && row(p).title === 'Video on hooks', [r.j, row(p)]);
 ok('it stays live and keeps one draft', row(p).status === 'published' && row(p).version === 1, row(p));
 ok('the text is the same in its draft history', sqlRows("SELECT body FROM post_versions WHERE post_id = '" + p + "' AND n = 1")[0].body === 'The words that went out');
+const WEBP = new Uint8Array([...asc('RIFF'), 30, 0, 0, 0, ...asc('WEBP'), ...asc('VP8 '), 10, 0, 0, 0, 0, 0, 0, 0x9d, 0x01, 0x2a, 100, 0, 80, 0, 0, 0]);   // 1.9.9.1: LinkedIn images copy as WebP
+const upW = await up(tab, p, WEBP); ok('a WebP image (as copied from LinkedIn) can be added to a live post', upW === 200, upW);
 const upS = await up(tab, p, PNG); ok('a cover screenshot can be added to a live post', upS === 200, upS);
 for (const [b, why] of [[{ url: li() }, 'its link'], [{ scheduled_date: '2026-11-11' }, 'its day'], [{ post_time: '11:00' }, 'its time'], [{ status: 'draft' }, 'its status'], [{ for_founder: 'Ali' }, 'its owner'], [{ client_id: cid }, 'a client'], [{ post_type: 'video', url: li() }, 'a type with a sneaky link']]) {
   r = await call(tab, 'PATCH', '/posts/' + p, b); ok('a live post keeps ' + why, r.s === 409, [r.s, r.j]);

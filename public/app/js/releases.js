@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.9.1', date: '28 Nov 2026', title: 'Paste a copied image straight into a post',
+    what: 'Copy an image on LinkedIn or anywhere else and paste it into a post. WebP images from LinkedIn work too.',
+    does: 'Open a post, then press Ctrl+V, or press Paste image next to Add images or PDF. The image is added like any upload. Text still pastes as text.',
+    friction: 'No more saving an image to your computer just to upload it again.',
+    where: 'Posts: open a post, Images or PDF, Paste image.' },
   { v: '1.9.9', date: '28 Nov 2026', title: 'Bold, italic and lists in the post editor, and a truer preview',
     what: 'The post text now has a formatting bar: Bold, Italic, Underline, Strikethrough, bullet lists and numbered lists. The preview card shows the Like, Comment, Repost and Send icons, and the reactions and comments once a post has numbers.',
     does: 'Select some words and press B, I, U or S; press it again to take it off. Put the cursor in some lines and press List or 1. List. The count under the text shows characters and words. LinkedIn has no real bold, so the app uses look-alike letters: they count as two characters, and screen readers read them poorly, so keep them to a few words.',
