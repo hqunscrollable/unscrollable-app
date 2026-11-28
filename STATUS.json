@@ -1,12 +1,12 @@
 {
   "updated": "2026-11-28",
-  "live": "1.9.4",
+  "live": "1.9.5",
   "built": "1.9.5",
   "next": "1.9.2",
   "pending_on_pc": [
     "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
     "After 1.9.4 is live: one real test post. Pick a post on your own LinkedIn, approve it, press Publish now, check it on LinkedIn, then delete it there if it was only a test. Only with your OK",
-    "Deploy 1.9.5 (Claude can do it when you say): back up, npx wrangler d1 migrations apply uns-app --remote (migration 0022, adds the comment plan table and copies old first comments), then npx wrangler deploy (adds the 5-minute cron)",
+    "Live check of 1.9.5: on a draft add two comments (one pinned) and press Save, then after the post is live check the Inbox reminder shows when each is due",
     "Open the shout-outs post approval link on your phone and on desktop: the GIF should show whole in portrait. Then send it to Katarzyna",
     "After deploying 1.9.3: in My account press Connect LinkedIn, then sign out and press Sign in with LinkedIn on your phone. With two-factor on it still asks for the code unless that phone is remembered",
     "Parked: give UNS its own Cloudflare token so it never depends on which account wrangler login is on. Create an API token in the hq.unscrollable account (Edit Cloudflare Workers template plus D1 Edit and R2 Edit) and paste it after CLOUDFLARE_API_TOKEN= in D:\\Unscrollable\\unscrollable-app\\.env (the file exists, git ignores it). Until then, deploys need wrangler login as hq.unscrollable@gmail.com",
@@ -15,7 +15,7 @@
     "Send one LinkedIn post analytics export (XLSX or CSV) so the numbers can be imported instead of typed",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.4 is live (28 Nov 2026, version 0ad36074): Publish now sends approved posts to LinkedIn with one press. LinkedIn sign-in and connect are switched on. Launch page site 1.0.0 is live at unscrollable.studio. Built, not deployed: 1.9.5 Comments with set times. Next: one real test post with your OK, then 1.9.2 LinkedIn export import.",
+  "right_now": "1.9.5 is live (28 Nov 2026, version 7cae804f): Comments with set times. Plan up to 5 comments per post, get reminded when each is due, tick Done and Pinned. Publish now (1.9.4) is live and waits for its first real post. LinkedIn sign-in and connect are on. Launch page site 1.0.0 is live at unscrollable.studio. Next: one real test post with your OK, then 1.9.2 LinkedIn export import.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -309,9 +309,9 @@
     },
     {
       "name": "Comments with set times: plan up to 5 comments per post, each minutes after live, one to pin; reminders in the Inbox and Discord, and on the client door for client posts; Done and Pinned ticks",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.9.5",
-      "note": "Post editor: Comments block (edit while Draft or Changes asked; Save or Save comments). Approval link and client door show the planned comments, so the client approves them with the post. A 5-minute cron reminds each comment once when due and nudges once 30 minutes later if still open. Client door home: Comments to post now, with Copy, Done and Done and pinned. Old first comments become comment 1; posts already live are marked done so nobody gets old reminders. Migration 0022, new cron */5. LinkedIn does not let the app post or pin comments yet."
+      "note": "Post editor: Comments block (edit while Draft or Changes asked; Save or Save comments). Approval link and client door show the planned comments, so the client approves them with the post. A 5-minute cron reminds each comment once when due and nudges once 30 minutes later if still open. Client door home: Comments to post now, with Copy, Done and Done and pinned. Old first comments become comment 1; posts already live are marked done so nobody gets old reminders. Migration 0022, new cron */5. LinkedIn does not let the app post or pin comments yet. Live since 28 Nov 2026 (version 7cae804f), migration 0022 applied."
     }
   ],
   "risks": [
@@ -325,6 +325,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.5 live (28 Nov 2026): migration 0022 applied, 5-minute comment cron running, version 7cae804f",
     "1.9.5 (28 Nov 2026): Comments with set times. Up to 5 planned comments per post with minutes after live and one pin; shown on the approval link and the client door; 5-minute reminders to the Inbox, Discord and the client door; Done and Pinned ticks; one nudge after 30 minutes. Migration 0022",
     "Plan (28 Nov 2026): Phase 5c Comments with set times (1.9.5). Client posts remind the client on her door; founders get Inbox and Discord; times are minutes after live",
     "1.9.4 deployed (28 Nov 2026, version 0ad36074): database backed up, migration 0021 applied, app deployed. Checked: app 1.9.4, sign-in message says My account, publish refuses signed out",
