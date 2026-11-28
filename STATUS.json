@@ -1,9 +1,10 @@
 {
   "updated": "2026-11-28",
   "live": "1.9.12",
-  "built": "1.9.12",
+  "built": "1.9.12.1",
   "next": "2.0.0",
   "pending_on_pc": [
+    "Deploy 1.9.12.1 (Claude can do it when you say): no database change, just npx wrangler deploy. The button itself does not change",
     "Reload the Save to UNS button: in chrome://extensions press Remove on Save to UNS, then Load unpacked and pick D:\\Unscrollable\\unscrollable-app\\extension (after that, updates only need the reload arrow). Paste the key again. Then on LinkedIn press Inspiration or Save to UNS under a post and tell Claude what it says",
     "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
     "Live check of 1.9.9: open a draft, select a few words and press B, then check the preview and the count on your phone",
@@ -18,7 +19,7 @@
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.12 is live (28 Nov 2026, version 5c419f20), with 1.9.11.1: Inspiration (posts we like from anyone, saved with the Chrome button) and the button fixed for LinkedIn's new feed.",
+  "right_now": "1.9.12 is live. Built, not deployed: 1.9.12.1, Save to UNS never makes a copy of a post published with Publish now (LinkedIn gives one post two ids), the LinkedIn export file is accepted for such posts, and live posts can be removed from UNS. The copy PO-0010 was deleted from the live app on 28 Nov with Tabish's yes.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -369,6 +370,12 @@
       "state": "Deployed",
       "ver": "1.9.12",
       "note": "The Chrome button has two parts: Inspiration (any post we like) and Save to UNS (ours or a client's). A post by someone who is not us or a client goes to Inspiration on its own, with an It is ours option. The Inspiration screen (Delivery menu) lists each idea with its image, author, date, text, a tag (Hook, Format, Topic, Visual) and why we liked it (both save on their own); filters by tag and by who saved it; Use this starts an empty draft for one of us or a client, linked to the idea, and the idea shows how often it was used. Kept apart: never on a client door, never in our numbers. Founders only. Migration 0026. Button version 1.1.0: reload it in chrome://extensions. Live since 28 Nov 2026 (version 5c419f20)."
+    },
+    {
+      "name": "One post, two LinkedIn ids: no copies, and Remove from UNS for live posts",
+      "state": "Built",
+      "ver": "1.9.12.1",
+      "note": "Found when Save to UNS made PO-0010, a copy of PO-0006 \"Satire\" (published with Publish now). LinkedIn gives one post a share id (what Publish now gets back) and an activity id (what the feed shows), seconds apart. The app now treats two ids made within 2 minutes as the same post, for the same person or client when known: Save to UNS fills in what is missing and says Already in UNS; Log a past post refuses the copy; the LinkedIn export file is accepted. Live posts can be removed from UNS (founders, a confirm step; numbers, drafts, plan and comments go with it; LinkedIn keeps the post). PO-0010 deleted from the live database on 28 Nov 2026 after a backup, with Tabish's yes. No database change. Tested: unit and the two ids and delete API checks."
     }
   ],
   "risks": [
@@ -382,6 +389,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.12.1 built (28 Nov 2026): no copies from LinkedIn's two ids; Remove from UNS for live posts. PO-0010 deleted from live. Not deployed",
     "1.9.11.1 and 1.9.12 live (28 Nov 2026): migration 0026 applied, version 5c419f20",
     "1.9.12 built (28 Nov 2026): Inspiration. Migration 0026",
     "1.9.11.1 built (28 Nov 2026): Save to UNS fixed for LinkedIn's new feed. Not deployed",

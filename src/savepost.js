@@ -38,3 +38,18 @@ export function guessWhose(author, { founders = [], clients = [], linked = [] } 
   for (const c of clients) if (norm(c.name) === a) return { client_id: c.id };
   return null;
 }
+
+// 1.9.12.1: LinkedIn gives one post two ids: the share id Publish now gets back, and the activity id the feed shows.
+// They are created seconds apart, so two links whose post ids are within TWIN_MS of each other name the same post.
+export const TWIN_MS = 120000;
+/** The moments in the post ids of these links, each once. */
+export function idTimes(urls) {
+  const out = [];
+  for (const u of Array.isArray(urls) ? urls : []) for (const id of postIdsOf(u)) { const t = timeFromId(id); if (t) { const ms = Date.parse(t); if (!out.includes(ms)) out.push(ms); } }
+  return out;
+}
+/** Do these two sets of links name the same post (same id, or ids created within two minutes)? */
+export function isTwin(a, b, max = TWIN_MS) {
+  const ta = idTimes(a), tb = idTimes(b);
+  return ta.some((x) => tb.some((y) => Math.abs(x - y) <= max));
+}

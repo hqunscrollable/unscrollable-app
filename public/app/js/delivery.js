@@ -30,7 +30,7 @@
     + '.dv-tbrow{margin-bottom:8px}.dv-tb{display:inline-flex;flex-wrap:nowrap;max-width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius-control);overflow:hidden;background:var(--surface)}.dv-tb button{border:0;border-right:1px solid var(--line);background:none;min-width:40px;height:36px;padding:0 10px;font-size:14px;color:var(--fg)}.dv-tb button:last-child{border-right:0}.dv-tb button:hover{background:var(--tint)}.dv-tb button:disabled{opacity:.5}.dv-tb .sep{flex:0 0 6px;background:var(--surface-2);border-right:1px solid var(--line)}.dv-tb button{flex:0 0 auto;white-space:nowrap}@media(max-width:420px){.dv-tb button{min-width:36px;padding:0 8px;font-size:13px}}'
     + '.dv-savebar{position:sticky;bottom:0;z-index:3;background:var(--surface);border-top:1px solid var(--line);margin:0 -20px -20px;padding:12px 20px;border-radius:0 0 var(--radius-card) var(--radius-card);box-shadow:0 -6px 12px -10px rgba(15,17,21,.35);display:flex;gap:8px;align-items:center}@media(max-width:820px){.dv-savebar{bottom:72px}}'
     + '.dv-prev{position:sticky;top:12px;align-self:start}@media(max-width:820px){.dv-prev{position:static}}'
-    + '.dv-sum{font-weight:600;font-size:14px;margin-bottom:12px}.dv-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;align-items:start}'
+    + '.dv-del{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.dv-sum{font-weight:600;font-size:14px;margin-bottom:12px}.dv-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;align-items:start}'
     + '.dv-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dv-form .w{grid-column:1/-1}@media(max-width:620px){.dv-form{grid-template-columns:minmax(0,1fr)}}'
     + '.dv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}.dv-ver{font-size:12px;color:var(--muted);padding:3px 0}'
     + '.dv-in{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}.dv-in:first-child{border-top:0}.dv-in .mn{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}.dv-dot{width:9px;height:9px;border-radius:50%;background:var(--brand);margin-top:6px;flex:0 0 9px}.dv-dot.r{background:transparent}'
@@ -157,7 +157,10 @@
           + (isNew ? '<div class="sm mut" style="margin-top:10px">Add the post first, then its images, comments and next step.</div>' : ''));
       },
       summary: function () {
-        return sec('summary', 'Details', '<div class="dv-sum">' + esc(E ? E.summary(f, name) : name) + '</div><div class="dv-form"><label class="f">Post type<select id="p_type">' + opts(PTYPES, f.post_type || 'text') + '</select></label><label class="f">Who writes it<select id="p_writer">' + opts(PEOPLE, f.owner || ME.name) + '</select></label></div>');
+        return sec('summary', 'Details', '<div class="dv-sum">' + esc(E ? E.summary(f, name) : name) + '</div><div class="dv-form"><label class="f">Post type<select id="p_type">' + opts(PTYPES, f.post_type || 'text') + '</select></label><label class="f">Who writes it<select id="p_writer">' + opts(PEOPLE, f.owner || ME.name) + '</select></label></div>'
+          /* 1.9.12.1: remove a live post from UNS (a copy, a test). LinkedIn keeps it. */
+          + '<div class="dv-del">' + (f.confirmLiveDel ? '<span class="sm">Remove this post from UNS, with its numbers and notes? It stays on LinkedIn.</span><button type="button" class="btn sm" data-act="dvplivedel"' + (D.saving ? ' disabled' : '') + '>Yes, remove it from UNS</button><button type="button" class="btn sm" data-act="dvplivekeep">Keep it</button>'
+            : '<button type="button" class="btn sm" data-act="dvplivedelask">Remove from UNS</button><span class="sm mut">For a copy or a test. It stays on LinkedIn.</span>') + '</div>');
       },
       comments: function () { return sec('comments', 'Planned comments', planBlock(f) + (locked && !f.logged ? firstCommentBlock(f) : '')); },
       history: function () { var c = commentsBlock(f); return c ? sec('history', 'Feedback and notes', c) : ''; }
@@ -620,6 +623,12 @@
     var id = D.post && D.post.id; if (!id) return; var from = el.getAttribute('data-from'), to = el.getAttribute('data-to');
     D.cmp = { id: id, from: from, to: to, ops: null }; U.render();
     api('GET', '/posts/' + id + '/compare?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to)).then(function (r) { if (D.cmp && D.cmp.id === id) { D.cmp.ops = r.ops; U.render(); } }).catch(function (e) { D.cmp = null; fail(e); });
+  };
+  U.acts.dvplivedelask = function () { if (D.post) { D.post.confirmLiveDel = true; U.render(); } };
+  U.acts.dvplivekeep = function () { if (D.post) { D.post.confirmLiveDel = false; U.render(); } };
+  U.acts.dvplivedel = function () {
+    if (D.saving || !D.post || !D.post.id) return; D.saving = true;
+    api('DELETE', '/posts/' + D.post.id + '?confirm=live').then(function () { D.saving = false; D.post = null; return refresh(); }).then(function () { U.toast('Removed from UNS. It is still on LinkedIn.'); }).catch(fail);
   };
   U.acts.dvpdelask = function () { if (D.post) { D.post.confirmDel = true; U.render(); } };
   U.acts.dvpdel = function () { if (D.saving || !D.post || !D.post.id) return; D.saving = true; api('DELETE', '/posts/' + D.post.id).then(function () { D.saving = false; D.post = null; return refresh(); }).then(function () { U.toast('Deleted.'); }).catch(fail); };

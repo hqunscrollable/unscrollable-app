@@ -12,7 +12,7 @@ import { cleanStats, statTotals, teamToday, STAT_KEYS } from './stats.js';
 import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.js';
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem } from './delivery.js';
-import { cleanSave, guessWhose, isSaveKey } from './savepost.js';
+import { cleanSave, guessWhose, isSaveKey, idTimes, isTwin } from './savepost.js';
 import { cleanInspEdit } from './inspiration.js';
 import { cleanTakeaway, typeResults } from './stats.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
@@ -817,10 +817,25 @@ async function fileFrom(b) {
 }
 const LI_MATCH = "instr(COALESCE(url,'') || ' ' || COALESCE(li_urn,''), ?) > 0";
 /** The post this LinkedIn link names, if we have it already. */
-async function postByLinkedIn(env, u, notId) {
+async function postByLinkedIn(env, u, notId, opt = {}) {
   const ids = postIdsOf(u); if (!ids.length) return null;
   const rows = (await env.DB.prepare('SELECT id, url, li_urn FROM posts WHERE ' + ids.map(() => LI_MATCH).join(' OR ') + ' LIMIT 20').bind(...ids).all()).results;
-  return rows.find((r) => r.id !== notId && sameLinkedInPost([r.url, r.li_urn], u)) || null;
+  const exact = rows.find((r) => r.id !== notId && sameLinkedInPost([r.url, r.li_urn], u));
+  if (exact || opt.exactOnly) return exact || null;
+  return postTwin(env, u, notId, opt.owner);
+}
+/** 1.9.12.1: LinkedIn gives one post two ids (the share id from Publish now, the activity id in the feed), seconds apart.
+    A live post whose id was made within two minutes of this one is the same post. With an owner, only that person's or client's posts count. */
+async function postTwin(env, u, notId, owner) {
+  const ts = idTimes([u]); if (!ts.length) return null;
+  const from = new Date(Math.min(...ts) - 10 * 60000).toISOString(), to = new Date(Math.max(...ts) + 10 * 60000).toISOString();
+  const rows = (await env.DB.prepare("SELECT id, url, li_urn, client_id, for_founder FROM posts WHERE status = 'published' AND published_at BETWEEN ? AND ? LIMIT 50").bind(from, to).all()).results;
+  const fits = rows.filter((r) => r.id !== notId && isTwin([r.url, r.li_urn], [u])
+    && (!owner || (owner.client_id ? r.client_id === owner.client_id : r.for_founder === owner.for_founder && !r.client_id)));
+  if (!fits.length) return null;
+  const gap = (r) => Math.min(...idTimes([r.url, r.li_urn]).map((x) => Math.min(...ts.map((y) => Math.abs(x - y)))));
+  fits.sort((a, b) => gap(a) - gap(b));
+  return fits[0];
 }
 function statsFileStmt(env, pid, x, who, t) {
   const n = x.numbers, cols = EXPORT_KEYS;
@@ -861,7 +876,7 @@ async function postLog(env, user, req) {
   const zone = tz.has && tz.v ? tz.v : DEFAULT_TZ, at = zonedToUtc(b.date, time, zone);
   if (!at) return bad('Bad date or time.');
   if (Date.parse(at) > Date.now() + 3600000) return bad('That time is still to come. Use Schedule a post for that.');
-  const old = await postByLinkedIn(env, url); if (old) return json({ error: ALREADY, post_id: old.id }, 409);
+  const old = await postByLinkedIn(env, url, null, { owner: w }); if (old) return json({ error: ALREADY, post_id: old.id }, 409);
   const name = title.has && title.v ? title.v : 'LinkedIn post ' + b.date;
   const pid = await insertLogged(env, user, w, { url, date: b.date, time, tz: zone, title: name, body: body.has ? body.v : '', publishedAt: at });
   if (!pid) { const o = await postByLinkedIn(env, url); return json({ error: ALREADY, post_id: o && o.id }, 409); }
@@ -873,7 +888,7 @@ async function postLogFile(env, user, req) {
   const w = await whoseFields(env, b); if (w.err) return bad(w.err, w.status || 400);
   const title = fld(b, 'title', 160); if (title.err) return bad(title.err);
   const r = await fileFrom(b); if (r.err) return bad(r.err);
-  const x = r.v, old = await postByLinkedIn(env, x.url);
+  const x = r.v, old = await postByLinkedIn(env, x.url, null, { owner: w });
   if (old) return json({ error: ALREADY + ' Open it and add the file there.', post_id: old.id }, 409);
   const at = (x.date && zonedToUtc(x.date, x.time, DEFAULT_TZ)) || nowIso();
   const day = x.date || at.slice(0, 10);
@@ -892,7 +907,7 @@ async function postStatsFile(env, user, pid, req) {
   if (post.status !== 'published') return bad('Numbers go on a post once it is live.', 409);
   const r = await fileFrom(b); if (r.err) return bad(r.err);
   const x = r.v, ours = [post.url, post.li_urn];
-  if (ours.some((u) => postIdsOf(u).length)) { if (!sameLinkedInPost(ours, x.url)) return bad(OTHER_POST, 409); }
+  if (ours.some((u) => postIdsOf(u).length)) { if (!sameLinkedInPost(ours, x.url) && !isTwin(ours, [x.url])) return bad(OTHER_POST, 409); }
   else if (await postByLinkedIn(env, x.url, pid)) return bad(OTHER_POST, 409);
   await statsFileStmt(env, pid, x, ownerOf(user), nowIso()).run();
   await log(env, user.login_id, 'post_stats_file', 'post', pid);
@@ -984,7 +999,10 @@ async function saveLinkedIn(env, user, req) {
   const b = await readJson(req);
   const c = cleanSave(b); if (c.err) return bad(c.err);
   const x = c.v;
-  const old = await postByLinkedIn(env, x.url);
+  let w0 = null;   // whose it is, when the button says or the name tells us
+  if (('for_founder' in b && b.for_founder) || ('client_id' in b && b.client_id)) { w0 = await whoseFields(env, b); if (w0.err) return bad(w0.err, w0.status || 400); }
+  else { const g = guessWhose(x.author, await whoseSources(env)); if (g) w0 = { client_id: g.client_id || null, for_founder: g.for_founder || null }; }
+  const old = await postByLinkedIn(env, x.url, null, { owner: w0 });
   if (old) {
     const cur = await env.DB.prepare('SELECT id, body, version, client_id, for_founder FROM posts WHERE id = ?').bind(old.id).first();
     if (x.text && !(cur.body || '').trim()) await env.DB.batch([
@@ -994,13 +1012,8 @@ async function saveLinkedIn(env, user, req) {
     const files = await env.DB.prepare('SELECT COUNT(*) AS n FROM post_files WHERE post_id = ?').bind(cur.id).first();
     return json({ id: cur.id, created: false, whose: cur.client_id ? { client_id: cur.client_id } : { for_founder: cur.for_founder }, has_files: !!(files && files.n) });
   }
-  let w;
-  if (('for_founder' in b && b.for_founder) || ('client_id' in b && b.client_id)) { w = await whoseFields(env, b); if (w.err) return bad(w.err, w.status || 400); }
-  else {
-    const g = guessWhose(x.author, await whoseSources(env));
-    if (!g) return json({ error: 'Whose post is this? Pick a person or a client.', needs_whose: true }, 400);
-    w = { client_id: g.client_id || null, for_founder: g.for_founder || null };
-  }
+  const w = w0;
+  if (!w) return json({ error: 'Whose post is this? Pick a person or a client.', needs_whose: true }, 400);
   const at = x.at || nowIso(), zone = DEFAULT_TZ;
   const local = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(at));
   const pt = Object.fromEntries(local.map((p) => [p.type, p.value]));
@@ -1338,14 +1351,18 @@ async function postApprove(env, user, pid, req) {
   await log(env, user.login_id, 'post_approved', 'post', pid, 'draft ' + cur.version);
   return json({ ok: true });
 }
-async function postDelete(env, user, pid) {
-  const cur = await env.DB.prepare('SELECT title, status FROM posts WHERE id = ?').bind(pid).first();
+async function postDelete(env, user, pid, url) {
+  const cur = await env.DB.prepare('SELECT title, status, li_started_at FROM posts WHERE id = ?').bind(pid).first();
   if (!cur) return bad('Not found.', 404);
-  if (cur.status !== 'draft') return bad('Only a draft can be deleted.', 409);
-  const r = await env.DB.prepare("DELETE FROM posts WHERE id = ? AND status = 'draft'").bind(pid).run();
+  const live = cur.status === 'published';   // 1.9.12.1: a live post can be removed from UNS too, never from LinkedIn
+  if (!live && cur.status !== 'draft') return bad('Only a draft or a live post can be deleted. Move it back to draft first.', 409);
+  if (live && (!url || url.searchParams.get('confirm') !== 'live')) return bad('Confirm first: this removes the post from UNS. It stays on LinkedIn.', 409);
+  if (cur.li_started_at && Date.parse(cur.li_started_at) > Date.now() - CLAIM_MINUTES * 60000) return bad('This post is going out to LinkedIn right now. Wait a minute.', 409);
+  const r = await env.DB.prepare('DELETE FROM posts WHERE id = ? AND status = ?').bind(pid, cur.status).run();
   if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
   const keys = (await env.DB.prepare('SELECT DISTINCT r2_key FROM post_files WHERE post_id = ?').bind(pid).all()).results.map((x) => x.r2_key);
-  await env.DB.batch([env.DB.prepare('DELETE FROM post_versions WHERE post_id = ?').bind(pid), env.DB.prepare('DELETE FROM post_files WHERE post_id = ?').bind(pid), env.DB.prepare('UPDATE inbox_items SET post_id = NULL WHERE post_id = ?').bind(pid)]);
+  await env.DB.batch([env.DB.prepare('DELETE FROM post_versions WHERE post_id = ?').bind(pid), env.DB.prepare('DELETE FROM post_files WHERE post_id = ?').bind(pid), env.DB.prepare('UPDATE inbox_items SET post_id = NULL WHERE post_id = ?').bind(pid),
+    env.DB.prepare('DELETE FROM post_stats WHERE post_id = ?').bind(pid), env.DB.prepare('DELETE FROM post_comment_plan WHERE post_id = ?').bind(pid), env.DB.prepare('DELETE FROM post_links WHERE post_id = ?').bind(pid), env.DB.prepare('DELETE FROM post_comments WHERE post_id = ?').bind(pid)]);
   if (keys.length) await env.FILES.delete(keys);
   await log(env, user.login_id, 'post_deleted', 'post', pid, cur.title);
   return json({ ok: true });
@@ -2914,7 +2931,7 @@ async function route(req, env, ctx) {
     if ((m = api.match(/^\/posts\/([\w]+)$/))) {
       if (method === 'GET') return postGet(env, m[1]);
       if (method === 'PATCH') return postUpdate(env, user, ctx, m[1], req);
-      if (method === 'DELETE') return postDelete(env, user, m[1]);
+      if (method === 'DELETE') return postDelete(env, user, m[1], url);
     }
     if ((m = api.match(/^\/posts\/([\w]+)\/compare$/)) && method === 'GET') return postCompare(env, m[1], url);
     if ((m = api.match(/^\/posts\/([\w]+)\/link$/)) && method === 'POST') return postLinkCreate(env, user, m[1], url.origin);

@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.12.1', date: '28 Nov 2026', title: 'No more copies of the same post, and Remove from UNS',
+    what: 'Saving a post with the Chrome button no longer makes a copy of one you already published from the app. And a live post can now be removed from UNS.',
+    does: 'LinkedIn gives one post two numbers, a few seconds apart: one when the app publishes it, another in the feed. The app now knows they are the same post, so Save to UNS only fills in what is missing, and the LinkedIn export file is accepted for posts published from the app. To remove a live post, open it, Details, Remove from UNS, then Yes. It stays on LinkedIn.',
+    friction: 'No more doubled posts in the calendar and numbers.',
+    where: 'Save to UNS on LinkedIn. Posts: open a live post, Details, Remove from UNS.' },
   { v: '1.9.12', date: '28 Nov 2026', title: 'Inspiration: keep the posts we like, and start drafts from them',
     what: 'A new Inspiration screen for LinkedIn posts we like from anyone, saved with one click from the Chrome button.',
     does: 'Under every LinkedIn post the button now has Inspiration next to Save to UNS. A post by someone who is not us or a client goes to Inspiration on its own. In the app, tag each idea Hook, Format, Topic or Visual, say why you liked it, and press Use this to start a draft for one of us or a client. Clients never see Inspiration, and it never counts in our numbers.',

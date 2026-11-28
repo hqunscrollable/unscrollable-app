@@ -34,3 +34,7 @@ test('the editor uses the sections and hides the team strip while a post is open
   assert.ok(boot.indexOf("'editorview.js'") >= 0 && boot.indexOf("'editorview.js'") < boot.indexOf("'delivery.js'"));
   assert.ok(sw.includes("'/app/js/editorview.js'"));
 });
+test('1.9.12.1: a live post can be removed from UNS, only after a confirm', () => {
+  const d = rd('public/app/js/delivery.js');
+  assert.ok(/dvplivedelask/.test(d) && /'\?confirm=live'/.test(d), 'Remove from UNS asks first, then sends the confirm');
+});

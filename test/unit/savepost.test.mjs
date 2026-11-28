@@ -44,3 +44,17 @@ test('save keys look like uk_ and 64 hex characters', () => {
   assert.equal(isSaveKey('uk_' + 'g'.repeat(64)), false);
   assert.equal(isSaveKey(undefined), false);
 });
+
+// 1.9.12.1: LinkedIn gives one post two ids (the share id from Publish now, the activity id in the feed), a few seconds apart.
+import { idTimes, isTwin, TWIN_MS } from '../../src/savepost.js';
+test('the two ids of one post are seconds apart, so they count as the same post', () => {
+  const share = 'https://www.linkedin.com/feed/update/urn:li:share:7532292509713133568/';     // PO-0006, published with Publish now
+  const activity = 'https://www.linkedin.com/feed/update/urn:li:activity:7532292537571700736/'; // the same post, saved from the feed
+  assert.equal(JSON.stringify(idTimes([share, null, 'urn:li:share:7532292509713133568'])), JSON.stringify([Date.parse('2026-11-28T04:01:17.543Z')]));
+  assert.equal(isTwin([share], [activity]), true);
+  assert.equal(TWIN_MS, 120000);
+  const later = 'urn:li:activity:' + ((BigInt(Date.parse('2026-11-28T04:05:00Z')) << 22n) + 5n);   // 4 minutes later: another post
+  assert.equal(isTwin([share], [later]), false);
+  assert.equal(isTwin([share], ['https://www.linkedin.com/in/someone']), false);
+  assert.equal(isTwin([null], [activity]), false);
+});
