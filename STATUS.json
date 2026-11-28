@@ -1,10 +1,10 @@
 {
   "updated": "2026-11-28",
   "live": "1.9.11",
-  "built": "1.9.10.1",
+  "built": "1.9.11.1",
   "next": "2.0.0",
   "pending_on_pc": [
-    "Deploy 1.9.10.1 (Claude can do it when you say): no database change, just npx wrangler deploy, so the download in My account has the fixed button",
+    "Deploy 1.9.11.1 (Claude can do it when you say): no database change, just npx wrangler deploy, so the download in My account has the fixed button",
     "Reload the Save to UNS button: in chrome://extensions press Remove on Save to UNS, then Load unpacked and pick D:\\Unscrollable\\unscrollable-app\\extension (from then on a code change only needs the reload arrow). Refresh LinkedIn and press Save to UNS on a post",
     "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
     "Live check of 1.9.9: open a draft, select a few words and press B, then check the preview and the count on your phone",
@@ -19,7 +19,7 @@
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.10 is live. Built, not deployed: 1.9.10.1, the Save to UNS button fixed for LinkedIn's new feed. Next: Inspiration (posts we like from anyone) and 1.9.11 design pass on the post editor.",
+  "right_now": "1.9.11 is live (the clearer post editor). Built, not deployed: 1.9.11.1, the Save to UNS button fixed for LinkedIn's new feed. Next: Inspiration (posts we like from anyone, saved with the button).",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -362,7 +362,7 @@
     {
       "name": "Save to UNS works on LinkedIn's new feed (Nov 2026)",
       "state": "Built",
-      "ver": "1.9.10.1",
+      "ver": "1.9.11.1",
       "note": "LinkedIn's new feed has no post id in its tags (a data-linkedin-activity-urn tag seen there comes from another extension Tabish uses). The id sits in the card's own page data, for example reactionState-urn:li:activity:<id>; page.js (runs in the page) reads it and marks the card. Text from the new expandable text box, author from the last named profile link before the text, the button on its own line under Like, Comment, Repost. Checked read-only on Tabish's real feed in his Chrome: ids found for every post (all matching), full text present, post images found. The full save has not been pressed on the real page yet."
     }
   ],
@@ -377,7 +377,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
-    "1.9.10.1 built (28 Nov 2026): Save to UNS fixed for LinkedIn's new feed. Not deployed",
+    "1.9.11.1 built (28 Nov 2026): Save to UNS fixed for LinkedIn's new feed. Not deployed",
     "1.9.11 live (28 Nov 2026): no migration, version 2e91a407",
     "1.9.11 built (28 Nov 2026): post editor redesign. Not deployed",
     "1.9.9.1 and 1.9.10 live (28 Nov 2026): migration 0025 applied, version f473b572",

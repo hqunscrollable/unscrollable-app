@@ -62,7 +62,7 @@ test('the download in the app holds exactly the button files', () => {
   }
 });
 
-// 1.9.10.1: LinkedIn's new feed (Nov 2026) has no post id in the page. It sits in the card's own data, for example
+// 1.9.11.1: LinkedIn's new feed (Nov 2026) has no post id in the page. It sits in the card's own data, for example
 // "reactionState-urn:li:activity:<id>". page.js reads it there and marks the card, so the button finds every post.
 const pctx = { window: {} };
 runInNewContext(rd('extension/page.js').replace(/\n\s*start\(\);?\s*\}\)\(\);\s*$/, '\n})();'), pctx);

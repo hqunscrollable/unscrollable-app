@@ -1,7 +1,7 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
-  { v: '1.9.10.1', date: '28 Nov 2026', title: 'Save to UNS now works on LinkedIn\'s new feed',
+  { v: '1.9.11.1', date: '28 Nov 2026', title: 'Save to UNS now works on LinkedIn\'s new feed',
     what: 'LinkedIn changed how its feed is built, so the button did not show. It now finds every post again.',
     does: 'The button reads each post\'s id from LinkedIn\'s own page data, and sits on its own line under Like, Comment and Repost so it never covers anything.',
     friction: 'No more button that silently does not appear.',
