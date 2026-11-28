@@ -1,4 +1,4 @@
-/* Save to UNS (1.9.10): the part that talks to the app. It only listens to our own script on LinkedIn pages,
+/* Save to UNS (1.9.10, Inspiration since 1.9.12): the part that talks to the app. It only listens to our own script on LinkedIn pages,
    only downloads images from LinkedIn's image server, and sends only the button key (no cookies) to the app. */
 var IMG_OK = /^https:\/\/media\.licdn\.com\//, MAX = 15 * 1024 * 1024;
 function settings() { return chrome.storage.local.get(['base', 'key']).then(function (s) { return { base: (s.base || 'https://unscrollable.studio').replace(/\/+$/, ''), key: s.key || '' }; }); }
@@ -10,32 +10,50 @@ function call(s, method, path, body, type) {
   return fetch(s.base + '/app/api' + path, { method: method, headers: h, body: type ? body : body ? JSON.stringify(body) : undefined, credentials: 'omit' })
     .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._s = r.status; return j; }); });
 }
-function save(post, whose) {
-  return settings().then(function (s) {
-    if (!s.key) return { error: 'Open the Save to UNS settings (the puzzle icon in Chrome) and paste your button key.' };
-    if (!okBase(s.base)) return { error: 'The app address in the settings is not the UNS app.' };
-    var body = { url: post.url, text: post.text || '', author: post.author || '' };
-    if (whose && whose.for_founder) body.for_founder = whose.for_founder;
-    if (whose && whose.client_id) body.client_id = whose.client_id;
-    return call(s, 'POST', '/save/linkedin', body).then(function (r) {
-      if (r._s === 400 && r.needs_whose) return call(s, 'GET', '/save/whose').then(function (w) { return { needs_whose: true, people: w }; });
-      if (r._s !== 200) return { error: r.error || 'The app said no (' + r._s + ').' };
-      var imgs = (post.images || []).filter(function (u) { return IMG_OK.test(u); });
-      if (r.has_files || !imgs.length) return { ok: true, created: r.created, images: 0, missed: 0, had: !!r.has_files, base: s.base };
-      var done = 0, missed = 0;
-      return imgs.reduce(function (p, u) {
-        return p.then(function () {
-          return fetch(u, { credentials: 'omit' }).then(function (ir) { if (!ir.ok) throw new Error('image'); return ir.blob(); })
-            .then(function (b) { if (!b.size || b.size > MAX || !/^image\//.test(b.type)) throw new Error('image'); return call(s, 'POST', '/save/linkedin/' + r.id + '/image', b, b.type); })
-            .then(function (x) { if (x._s === 200) done++; else missed++; }).catch(function () { missed++; });
-        });
-      }, Promise.resolve()).then(function () { return { ok: true, created: r.created, images: done, missed: missed, base: s.base }; });
+/* the post's images, one by one, to the saved post or idea. Only LinkedIn's image server. */
+function images(s, post, path) {
+  var imgs = (post.images || []).filter(function (u) { return IMG_OK.test(u); }), done = 0, missed = 0;
+  return imgs.reduce(function (p, u) {
+    return p.then(function () {
+      return fetch(u, { credentials: 'omit' }).then(function (ir) { if (!ir.ok) throw new Error('image'); return ir.blob(); })
+        .then(function (b) { if (!b.size || b.size > MAX || !/^image\//.test(b.type)) throw new Error('image'); return call(s, 'POST', path, b, b.type); })
+        .then(function (x) { if (x._s === 200) done++; else missed++; }).catch(function () { missed++; });
     });
-  }).catch(function () { return { error: 'Could not reach the UNS app. Check your internet and try again.' }; });
+  }, Promise.resolve()).then(function () { return { images: done, missed: missed }; });
+}
+function ready() {
+  return settings().then(function (s) {
+    if (!s.key) throw { error: 'Open the Save to UNS settings (the puzzle icon in Chrome) and paste your button key.' };
+    if (!okBase(s.base)) throw { error: 'The app address in the settings is not the UNS app.' };
+    return s;
+  });
+}
+/* Inspiration: a post we like from anyone */
+function inspire(s, post, extra) {
+  return call(s, 'POST', '/save/inspiration', { url: post.url, text: post.text || '', author: post.author || '' }).then(function (r) {
+    if (r._s !== 200) return { error: r.error || 'The app said no (' + r._s + ').' };
+    var base = Object.assign({ ok: true, inspiration: true, created: r.created, images: 0, missed: 0 }, extra || {});
+    if (r.has_files) return base;
+    return images(s, post, '/save/inspiration/' + r.id + '/image').then(function (x) { return Object.assign(base, x); });
+  });
+}
+/* Save to UNS: one of our posts or a client's. A post by someone else goes to Inspiration instead, and the button offers "It is ours". */
+function save(s, post, whose) {
+  var body = { url: post.url, text: post.text || '', author: post.author || '' };
+  if (whose && whose.for_founder) body.for_founder = whose.for_founder;
+  if (whose && whose.client_id) body.client_id = whose.client_id;
+  return call(s, 'POST', '/save/linkedin', body).then(function (r) {
+    if (r._s === 400 && r.needs_whose) return call(s, 'GET', '/save/whose').then(function (w) { return inspire(s, post, { stranger: true, people: w }); });
+    if (r._s !== 200) return { error: r.error || 'The app said no (' + r._s + ').' };
+    if (r.has_files) return { ok: true, created: r.created, images: 0, missed: 0, had: true };
+    return images(s, post, '/save/linkedin/' + r.id + '/image').then(function (x) { return Object.assign({ ok: true, created: r.created }, x); });
+  });
 }
 chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
   if (sender.id !== chrome.runtime.id || !sender.url || sender.url.indexOf('https://www.linkedin.com/') !== 0) return false;
-  if (!msg || msg.type !== 'save' || !msg.post || typeof msg.post.url !== 'string') return false;
-  save(msg.post, msg.whose).then(reply);
+  if (!msg || (msg.type !== 'save' && msg.type !== 'inspire') || !msg.post || typeof msg.post.url !== 'string') return false;
+  ready().then(function (s) { return msg.type === 'inspire' ? inspire(s, msg.post) : save(s, msg.post, msg.whose); })
+    .catch(function (e) { return e && e.error ? e : { error: 'Could not reach the UNS app. Check your internet and try again.' }; })
+    .then(reply);
   return true;   // the answer comes later
 });

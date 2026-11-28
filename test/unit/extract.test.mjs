@@ -82,3 +82,12 @@ test('the new feed is wired in: page.js runs in the page, the button reads its m
   assert.ok(x.includes('data-uns-urn') && x.includes('expandable-text-box'), 'extract.js reads the mark and the new text box');
   assert.ok(/see\s\+\)\?more/.test(x) || x.includes('more$'), 'it opens see more before reading');
 });
+
+// 1.9.12: Inspiration from the button. A second button, and a post by someone who is not us or a client goes to Inspiration on its own.
+test('the button saves to Inspiration, and strangers go there instead of asking', () => {
+  const c = rd('extension/content.js'), bg = rd('extension/background.js');
+  assert.ok(c.includes("'inspire'") && c.includes('Inspiration'), 'an Inspiration button');
+  assert.ok(bg.includes("'/save/inspiration'") && bg.includes("'/save/inspiration/' + r.id + '/image'"), 'it saves the post and its images to Inspiration');
+  assert.ok(/needs_whose\) return call\(s, 'GET', '\/save\/whose'\)\.then\(function \(w\) \{ return inspire\(/.test(bg), 'a stranger\'s post goes to Inspiration');
+  assert.ok(!/innerHTML|insertAdjacentHTML/.test(c), 'still DOM calls only');
+});

@@ -13,6 +13,7 @@ import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem } from './delivery.js';
 import { cleanSave, guessWhose, isSaveKey } from './savepost.js';
+import { cleanInspEdit } from './inspiration.js';
 import { cleanTakeaway, typeResults } from './stats.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
@@ -969,6 +970,8 @@ async function saveRoutes(env, req, api, method) {
     return json({ me: ownerOf(user), founders: OWNERS, clients: s.clients.map((c) => ({ id: c.id, name: c.name })) });
   }
   if (api === '/save/linkedin' && method === 'POST') return saveLinkedIn(env, user, req);
+  if (api === '/save/inspiration' && method === 'POST') return saveInspiration(env, user, req);
+  if ((m = api.match(/^\/save\/inspiration\/([\w]+)\/image$/)) && method === 'POST') return inspImage(env, user, m[1], req);
   if ((m = api.match(/^\/save\/linkedin\/([\w]+)\/image$/)) && method === 'POST') {
     const post = await env.DB.prepare('SELECT status FROM posts WHERE id = ?').bind(m[1]).first();
     if (!post) return bad('Not found.', 404);
@@ -1009,6 +1012,94 @@ async function saveLinkedIn(env, user, req) {
   if (!pid) { const o = await postByLinkedIn(env, x.url); return json({ id: o && o.id, created: false, whose: w, has_files: false }); }
   await log(env, user.login_id, 'post_saved_from_linkedin', 'post', pid);
   return json({ id: pid, created: true, whose: w, has_files: false });
+}
+
+// ---------- 1.9.12: Inspiration, posts we like from anyone ----------
+const INSP_MATCH = 'instr(url, ?) > 0';
+async function inspByLinkedIn(env, u) {
+  const ids = postIdsOf(u); if (!ids.length) return null;
+  const rows = (await env.DB.prepare('SELECT id, url, deleted FROM inspiration WHERE ' + ids.map(() => INSP_MATCH).join(' OR ') + ' LIMIT 10').bind(...ids).all()).results;
+  return rows.find((r) => sameLinkedInPost([r.url], u)) || null;
+}
+/** From the button: save a post we like. Saving it again finds it (and brings it back if it was removed). */
+async function saveInspiration(env, user, req) {
+  const b = await readJson(req);
+  const c = cleanSave(b); if (c.err) return bad(c.err);
+  const x = c.v, ids = postIdsOf(x.url);
+  const old = await inspByLinkedIn(env, x.url);
+  if (old) {
+    if (old.deleted) await env.DB.prepare('UPDATE inspiration SET deleted = 0, saved_by = ?, saved_at = ? WHERE id = ?').bind(ownerOf(user), nowIso(), old.id).run();
+    const f = await env.DB.prepare('SELECT COUNT(*) AS n FROM inspiration_files WHERE insp_id = ?').bind(old.id).first();
+    return json({ id: old.id, created: false, has_files: !!(f && f.n) });
+  }
+  const iid = id('in_'), t = nowIso();
+  const r = await env.DB.prepare('INSERT INTO inspiration(id,url,author,text,posted_at,saved_by,saved_at,deleted) SELECT ?,?,?,?,?,?,?,0 WHERE NOT EXISTS (SELECT 1 FROM inspiration WHERE ' + ids.map(() => INSP_MATCH).join(' OR ') + ')')
+    .bind(iid, x.url, x.author || null, x.text || '', x.at, ownerOf(user), t, ...ids).run();
+  if (!r.meta || r.meta.changes < 1) { const o = await inspByLinkedIn(env, x.url); return json({ id: o && o.id, created: false, has_files: false }); }
+  await log(env, user.login_id, 'inspiration_saved', 'inspiration', iid);
+  return json({ id: iid, created: true, has_files: false });
+}
+async function inspImage(env, user, iid, req) {
+  if (+(req.headers.get('content-length') || 0) > MAX_FILE_BYTES) return bad('Files can be up to 15 MB.', 413);
+  const it = await env.DB.prepare('SELECT id FROM inspiration WHERE id = ?').bind(iid).first();
+  if (!it) return bad('Not found.', 404);
+  const buf = new Uint8Array(await req.arrayBuffer());
+  if (buf.length > MAX_FILE_BYTES) return bad('Files can be up to 15 MB.', 413);
+  const mime = sniffType(buf);
+  if (!mime || kindOf(mime) !== 'image') return bad('Only images can be added to an idea.', 415);
+  const real = imageSize(buf), fid = id('if_'), key = 'inspiration/' + iid + '/' + fid, t = nowIso();
+  await env.FILES.put(key, buf, { httpMetadata: { contentType: mime } });
+  const ins = await env.DB.prepare('INSERT INTO inspiration_files(id,insp_id,mime,size,r2_key,w,h,position,created_at) SELECT ?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM inspiration_files WHERE insp_id = ?),? WHERE (SELECT COUNT(*) FROM inspiration_files WHERE insp_id = ?) < ?')
+    .bind(fid, iid, mime, buf.length, key, real ? real.w : null, real ? real.h : null, iid, t, iid, MAX_IMAGES).run();
+  if (!ins.meta || ins.meta.changes < 1) { await env.FILES.delete(key); return bad('An idea keeps up to 20 images.', 409); }
+  return json({ id: fid });
+}
+async function inspList(env) {
+  const [it, fl, us] = await Promise.all([
+    env.DB.prepare('SELECT id, url, author, text, posted_at, tag, note, saved_by, saved_at FROM inspiration WHERE deleted = 0 ORDER BY saved_at DESC LIMIT 300').all(),
+    env.DB.prepare('SELECT f.id, f.insp_id, f.w, f.h FROM inspiration_files f JOIN inspiration i ON i.id = f.insp_id WHERE i.deleted = 0 ORDER BY f.position').all(),
+    env.DB.prepare('SELECT inspiration_id, COUNT(*) AS n FROM posts WHERE inspiration_id IS NOT NULL GROUP BY inspiration_id').all()
+  ]);
+  const files = new Map(), used = new Map(us.results.map((u) => [u.inspiration_id, u.n]));
+  for (const f of fl.results) { if (!files.has(f.insp_id)) files.set(f.insp_id, []); files.get(f.insp_id).push({ id: f.id, w: f.w, h: f.h }); }
+  return json({ items: it.results.map((x) => ({ ...x, files: files.get(x.id) || [], used: used.get(x.id) || 0 })) });
+}
+async function inspFile(env, iid, fid) {
+  const row = await env.DB.prepare('SELECT f.* FROM inspiration_files f JOIN inspiration i ON i.id = f.insp_id WHERE f.id = ? AND f.insp_id = ? AND i.deleted = 0').bind(fid, iid).first();
+  if (!row) return bad('Not found.', 404);
+  const obj = await env.FILES.get(row.r2_key);
+  if (!obj) return bad('Not found.', 404);
+  return fileResponse(obj, { mime: row.mime, size: row.size, name: 'inspiration-image', kind: 'image' });
+}
+async function inspEdit(env, user, iid, req) {
+  const b = await readJson(req);
+  const c = cleanInspEdit(b); if (c.err) return bad(c.err);
+  const set = [], vals = [];
+  for (const k of Object.keys(c.v)) { set.push(k + ' = ?'); vals.push(c.v[k]); }
+  const r = await env.DB.prepare('UPDATE inspiration SET ' + set.join(', ') + ' WHERE id = ? AND deleted = 0').bind(...vals, iid).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
+  return json({ ok: true });
+}
+async function inspDelete(env, user, iid) {
+  const r = await env.DB.prepare('UPDATE inspiration SET deleted = 1 WHERE id = ? AND deleted = 0').bind(iid).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
+  await log(env, user.login_id, 'inspiration_removed', 'inspiration', iid);
+  return json({ ok: true });
+}
+/** Use this: a new empty draft for one of us or a client, linked back to the idea. */
+async function inspUse(env, user, iid, req) {
+  const b = await readJson(req);
+  const it = await env.DB.prepare('SELECT id, author FROM inspiration WHERE id = ? AND deleted = 0').bind(iid).first();
+  if (!it) return bad('Not found.', 404);
+  const w = await whoseFields(env, b); if (w.err) return bad(w.err, w.status || 400);
+  const pid = id('po_'), t = nowIso(), title = str('Idea from ' + (it.author || 'LinkedIn'), 160);
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,post_type,version,ref_no,inspiration_id,created_by,created_at,updated_at) VALUES (?,?,?,?,'','draft',?,'text',1,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?,?)")
+      .bind(pid, w.client_id, w.for_founder, title, ownerOf(user), iid, ownerOf(user), t, t),
+    env.DB.prepare("INSERT INTO post_versions(post_id,n,body,at,by,source) VALUES (?,1,'',?,?,'us')").bind(pid, t, ownerOf(user))
+  ]);
+  await log(env, user.login_id, 'inspiration_used', 'post', pid, iid);
+  return json({ id: pid });
 }
 
 // ---------- delivery: posts, templates, inbox, audits (1.8.2) ----------
@@ -2803,6 +2894,14 @@ async function route(req, env, ctx) {
     if ((m = api.match(/^\/linkedin\/clients\/([\w]+)$/)) && method === 'DELETE') return liDisconnect(env, ctx, 'client', m[1], user.login_id);
     if (api === '/delivery' && method === 'GET') return deliveryAll(env);
     if (api === '/posts' && method === 'POST') return postCreate(env, user, req);
+    // 1.9.12: Inspiration (founders only: this is past the founders check)
+    if (api === '/inspiration' && method === 'GET') return inspList(env);
+    if ((m = api.match(/^\/inspiration\/([\w]+)$/))) {
+      if (method === 'PATCH') return inspEdit(env, user, m[1], req);
+      if (method === 'DELETE') return inspDelete(env, user, m[1]);
+    }
+    if ((m = api.match(/^\/inspiration\/([\w]+)\/use$/)) && method === 'POST') return inspUse(env, user, m[1], req);
+    if ((m = api.match(/^\/inspiration\/([\w]+)\/files\/([\w]+)$/)) && method === 'GET') return inspFile(env, m[1], m[2]);
     if (api === '/posts/log' && method === 'POST') return postLog(env, user, req);
     if (api === '/posts/log-file' && method === 'POST') return postLogFile(env, user, req);
     if ((m = api.match(/^\/posts\/([\w]+)\/stats\/file$/)) && method === 'POST') return postStatsFile(env, user, m[1], req);

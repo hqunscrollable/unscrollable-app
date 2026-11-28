@@ -22,7 +22,7 @@ var OWNERS=['Tabish','Ali','Mehak'];
 var POST_ST=[['draft','Draft'],['review','Sent for review'],['feedback','Feedback'],['approved','Approved'],['scheduled','Scheduled'],['published','Published']];
 var SECTIONS=[
  ['home','Today','home','Daily'],['leads','Leads','target','Daily'],['tasks','Tasks','check','Daily'],['calendar','Calendar','cal','Daily'],['analytics','Analytics','chart','Daily'],
- ['clients','Clients','users','Delivery'],['posts','Posts','file','Delivery'],['inbox','Inbox','inbox','Delivery'],['templates','Templates','layers','Delivery'],['audits','Audits','clip','Delivery'],
+ ['clients','Clients','users','Delivery'],['posts','Posts','file','Delivery'],['inspiration','Inspiration','bulb','Delivery'],['inbox','Inbox','inbox','Delivery'],['templates','Templates','layers','Delivery'],['audits','Audits','clip','Delivery'],
  ['onboarding','Onboarding','check','Agreements'],['ndas','NDAs','clip','Agreements'],['contracts','Contracts','file','Agreements'],
  ['billing','Billing','receipt','Business'],['contractors','Contractors','brief','Business'],['decisions','Decisions','book','Business'],
  ['settings','Settings','sliders','System'],['developer','Developer','code','System']
@@ -30,7 +30,7 @@ var SECTIONS=[
 W.U.STAGES=STAGES;W.U.SEGS=SEGS;W.U.OWNERS=OWNERS;W.U.POST_ST=POST_ST;W.U.SECTIONS=SECTIONS;
 function lab(list,v){for(var i=0;i<list.length;i++){if(list[i][0]===v)return list[i][1];}return '';}
 W.U.lab=lab;
-var IC={
+var IC={bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
 sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
 moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
 globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',

@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.12', date: '28 Nov 2026', title: 'Inspiration: keep the posts we like, and start drafts from them',
+    what: 'A new Inspiration screen for LinkedIn posts we like from anyone, saved with one click from the Chrome button.',
+    does: 'Under every LinkedIn post the button now has Inspiration next to Save to UNS. A post by someone who is not us or a client goes to Inspiration on its own. In the app, tag each idea Hook, Format, Topic or Visual, say why you liked it, and press Use this to start a draft for one of us or a client. Clients never see Inspiration, and it never counts in our numbers.',
+    friction: 'No more screenshots of good posts lost in camera rolls and chats.',
+    where: 'Menu, Delivery, Inspiration. On LinkedIn: reload the button in chrome://extensions first.' },
   { v: '1.9.11.1', date: '28 Nov 2026', title: 'Save to UNS now works on LinkedIn\'s new feed',
     what: 'LinkedIn changed how its feed is built, so the button did not show. It now finds every post again.',
     does: 'The button reads each post\'s id from LinkedIn\'s own page data, and sits on its own line under Like, Comment and Repost so it never covers anything.',

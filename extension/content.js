@@ -1,51 +1,63 @@
-/* Save to UNS (1.9.10): puts a "Save to UNS" button on every LinkedIn post. Built with DOM calls only, so nothing on the page can run in it. */
+/* Save to UNS (1.9.10, Inspiration since 1.9.12): puts "Save to UNS" and "Inspiration" under every LinkedIn post.
+   Built with DOM calls only, so nothing on the page can run in it. */
 (function () {
   var X = window.UNSExtract; if (!X) return;
   var DONE = 'data-uns-save';
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
   function say(box, text, kind) { box.querySelector('.uns-msg') && box.querySelector('.uns-msg').remove(); var m = mk('span', 'uns-msg' + (kind ? ' ' + kind : ''), text); box.appendChild(m); return m; }
   function picker(box, post, people) {
-    var row = mk('span', 'uns-pick'), sel = mk('select'), go = mk('button', 'uns-btn', 'Save');
-    sel.appendChild(new Option('Whose post?', ''));
+    if (box.querySelector('.uns-pick')) return;
+    var row = mk('span', 'uns-pick'), sel = mk('select'), go = mk('button', 'uns-btn', 'Save as ours');
+    sel.appendChild(new Option('It is ours: whose?', ''));
     (people.founders || []).forEach(function (f) { sel.appendChild(new Option(f, 'f:' + f)); });
     (people.clients || []).forEach(function (c) { sel.appendChild(new Option(c.name, 'c:' + c.id)); });
     go.type = 'button';
     go.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
       var v = sel.value; if (!v) return;
-      row.remove(); send(box, post, v.indexOf('f:') === 0 ? { for_founder: v.slice(2) } : { client_id: v.slice(2) });
+      row.remove(); send(box, 'save', post, v.indexOf('f:') === 0 ? { for_founder: v.slice(2) } : { client_id: v.slice(2) });
     });
     row.appendChild(sel); row.appendChild(go); box.appendChild(row);
   }
-  function send(box, post, whose) {
-    var b = box.querySelector('.uns-btn'); b.disabled = true; b.textContent = 'Saving...';
-    chrome.runtime.sendMessage({ type: 'save', post: post, whose: whose || null }, function (r) {
-      b.disabled = false; b.textContent = 'Save to UNS';
+  function summary(r, post) {
+    var bits = [];
+    if (r.inspiration) bits.push(r.stranger ? 'Not one of us, so it went to Inspiration' : (r.created ? 'Saved to Inspiration' : 'Already in Inspiration'));
+    else bits.push(r.created ? 'Saved' : 'Already in UNS');
+    if (r.images) bits.push(r.images + (r.images === 1 ? ' image' : ' images'));
+    if (r.missed) bits.push(r.missed + ' image' + (r.missed === 1 ? '' : 's') + ' to paste in the app');
+    if (!post.text) bits.push('no text found');
+    return bits.join(', ') + '.';
+  }
+  function send(box, type, post, whose) {
+    var b = box.querySelector(type === 'inspire' ? '.uns-btn.alt' : '.uns-btn.main'), label = b.textContent;
+    b.disabled = true; b.textContent = 'Saving...';
+    chrome.runtime.sendMessage({ type: type, post: post, whose: whose || null }, function (r) {
+      b.disabled = false; b.textContent = label;
       if (!r) { say(box, 'Could not save. Reload the page and try again.', 'bad'); return; }
       if (r.error) { say(box, r.error, 'bad'); return; }
-      if (r.needs_whose) { say(box, 'Whose post is this?'); picker(box, post, r.people || {}); return; }
-      var bits = [r.created ? 'Saved' : 'Already in UNS'];
-      if (r.images) bits.push(r.images + (r.images === 1 ? ' image' : ' images'));
-      if (r.missed) bits.push(r.missed + ' image' + (r.missed === 1 ? '' : 's') + ' to paste in the app');
-      if (!post.text) bits.push('no text found, paste it in the app');
-      b.textContent = 'Saved'; b.classList.add('done');
-      say(box, bits.join(', ') + '.', r.missed || !post.text ? 'warn' : 'good');
+      b.textContent = r.inspiration ? 'In Inspiration' : 'Saved'; b.classList.add('done');
+      say(box, summary(r, post), r.missed || !post.text ? 'warn' : 'good');
+      if (r.stranger) picker(box, post, r.people || {});
     });
   }
-  function add(el) {
-    if (el.hasAttribute(DONE)) return; el.setAttribute(DONE, '1');
-    var box = mk('div', 'uns-save'), b = mk('button', 'uns-btn', 'Save to UNS');
-    b.type = 'button'; b.title = 'Save this post, its text and images to the UNS app';
+  function button(box, el, cls, text, title, type) {
+    var b = mk('button', 'uns-btn ' + cls, text); b.type = 'button'; b.title = title;
     b.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
-      b.disabled = true; b.textContent = 'Reading...';
+      b.disabled = true; var was = b.textContent; b.textContent = 'Reading...';
       X.readFull(el).then(function (post) {
-        b.disabled = false; b.textContent = 'Save to UNS';
+        b.disabled = false; b.textContent = was;
         if (!post) { say(box, 'Could not find this post\'s link. Open the post on its own page and try there.', 'bad'); return; }
-        send(box, post, null);
+        send(box, type, post, null);
       });
     });
     box.appendChild(b);
+  }
+  function add(el) {
+    if (el.hasAttribute(DONE)) return; el.setAttribute(DONE, '1');
+    var box = mk('div', 'uns-save');
+    button(box, el, 'alt', 'Inspiration', 'Save this post to Inspiration in the UNS app: a post we like, from anyone', 'inspire');
+    button(box, el, 'main', 'Save to UNS', 'Save this post as one of ours or a client\'s, with its text and images', 'save');
     place(el, box);
   }
   /* On its own line just under Like, Comment, Repost, so it never covers LinkedIn's counts. If that row cannot be found, the corner. */
