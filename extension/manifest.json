@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Save to UNS",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Save a LinkedIn post, its text and its images to the Unscrollable app with one click.",
   "permissions": ["storage"],
   "host_permissions": ["https://www.linkedin.com/*", "https://media.licdn.com/*", "https://unscrollable.studio/*", "http://localhost/*"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
+    { "matches": ["https://www.linkedin.com/*"], "js": ["page.js"], "world": "MAIN", "run_at": "document_idle" },
     { "matches": ["https://www.linkedin.com/*"], "js": ["extract.js", "content.js"], "css": ["content.css"], "run_at": "document_idle" }
   ],
   "options_page": "options.html",

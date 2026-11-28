@@ -17,27 +17,43 @@
   }
   function cleanText(s) {
     if (typeof s !== 'string') return '';
-    return s.replace(/\r\n/g, '\n').replace(/^hashtag\n/gm, '').replace(/\s*(…|\.\.\.)\s*see more\s*$/i, '').replace(/\n{3,}/g, '\n\n').trim();
+    return s.replace(/\r\n/g, '\n').replace(/^hashtag\n/gm, '').replace(/\s*(…|\.\.\.)\s*(see\s+)?more\s*$/i, '').replace(/\n{3,}/g, '\n\n').trim();
   }
   /* --- reading the page (browser only) --- */
-  var TEXT = ['.update-components-text', '.feed-shared-update-v2__description', '.feed-shared-inline-show-more-text', '[data-test-id="main-feed-activity-card__commentary"]', '.attributed-text-segment-list__content'];
+  var TEXT = ['[data-testid="expandable-text-box"]', '.update-components-text', '.feed-shared-update-v2__description', '.feed-shared-inline-show-more-text', '[data-test-id="main-feed-activity-card__commentary"]', '.attributed-text-segment-list__content'];
   var AUTHOR = ['.update-components-actor__title span[aria-hidden="true"]', '.update-components-actor__name span[aria-hidden="true"]', '.update-components-actor__name', '.feed-shared-actor__name', '.update-components-actor__title'];
   var ACTOR = '.update-components-actor, .feed-shared-actor, .update-components-header';
   function first(el, sels) { for (var i = 0; i < sels.length; i++) { var x = el.querySelector(sels[i]); if (x && (x.innerText || x.textContent || '').trim()) return x; } return null; }
   function refOf(el) {
-    var attrs = ['data-urn', 'data-id', 'data-activity-urn'];
+    var attrs = ['data-uns-urn', 'data-urn', 'data-id', 'data-activity-urn'];   // data-uns-urn: set by page.js on LinkedIn's new feed
     for (var i = 0; i < attrs.length; i++) { var r = postIdFrom(el.getAttribute(attrs[i]) || ''); if (r) return r; }
     return null;
   }
   /* the posts on the page: the outermost element that names a post, so a reshare inside a post is not a second post */
   function findPosts(root) {
-    var all = Array.prototype.slice.call(root.querySelectorAll('[data-urn*="urn:li:activity:"],[data-id*="urn:li:activity:"],[data-urn*="urn:li:ugcPost:"],[data-id*="urn:li:ugcPost:"],[data-urn*="urn:li:share:"]'));
+    var all = Array.prototype.slice.call(root.querySelectorAll('[data-uns-urn],[data-urn*="urn:li:activity:"],[data-id*="urn:li:activity:"],[data-urn*="urn:li:ugcPost:"],[data-id*="urn:li:ugcPost:"],[data-urn*="urn:li:share:"]'));
     return all.filter(function (el) { var p = el.parentElement; while (p) { if (all.indexOf(p) >= 0) return false; p = p.parentElement; } return !!refOf(el); });
+  }
+  /* the author: the old named block, or on the new feed the last named profile link before the post text (not a "liked this" line above it) */
+  function authorOf(el, textEl) {
+    var a = first(el, AUTHOR); if (a) return (a.innerText || a.textContent || '').split('\n')[0].trim();
+    var links = Array.prototype.slice.call(el.querySelectorAll('a[href*="/in/"], a[href*="/company/"]')).filter(function (x) { return (x.innerText || '').trim(); });
+    var before = textEl ? links.filter(function (x) { return x.compareDocumentPosition(textEl) & 4; }) : links;
+    var pick = before.length ? before[before.length - 1] : links[0];
+    return pick ? (pick.innerText || '').trim().split('\n')[0].trim() : '';
+  }
+  /* LinkedIn cuts long text until "more" is pressed, so press it first. Only that button, only inside this post. */
+  var MORE = /^(…|\.\.\.)?\s*(see\s+)?more$/i;
+  function openMore(el) {
+    var b = Array.prototype.slice.call(el.querySelectorAll('button')).filter(function (x) { return MORE.test((x.innerText || x.textContent || '').trim()); })[0];
+    if (!b) return Promise.resolve();
+    try { b.click(); } catch (e) { return Promise.resolve(); }
+    return new Promise(function (r) { setTimeout(r, 450); });
   }
   function readPost(el) {
     var ref = refOf(el) || postIdFrom(location.href);
     if (!ref) return null;
-    var t = first(el, TEXT), a = first(el, AUTHOR), seen = {}, images = [];
+    var t = first(el, TEXT), seen = {}, images = [], author = authorOf(el, t);
     Array.prototype.slice.call(el.querySelectorAll('img')).forEach(function (im) {
       var src = im.currentSrc || im.src || '';
       if (!isPostImage(src) || seen[src] || im.closest(ACTOR)) return;
@@ -46,7 +62,9 @@
     });
     var v = el.querySelector('video[poster]');
     if (v && isPostImage(v.getAttribute('poster'))) images.push(v.getAttribute('poster'));   // a video post keeps its cover
-    return { url: postUrl(ref), text: cleanText(t ? (t.innerText || t.textContent) : ''), author: a ? (a.innerText || a.textContent || '').split('\n')[0].trim() : '', images: images.slice(0, 20) };
+    return { url: postUrl(ref), text: cleanText(t ? (t.innerText || t.textContent) : ''), author: author, images: images.slice(0, 20) };
   }
-  W.UNSExtract = { postIdFrom: postIdFrom, postUrl: postUrl, isPostImage: isPostImage, cleanText: cleanText, findPosts: findPosts, readPost: readPost };
+  /* the whole post, with its long text opened first */
+  function readFull(el) { return openMore(el).then(function () { return readPost(el); }); }
+  W.UNSExtract = { postIdFrom: postIdFrom, postUrl: postUrl, isPostImage: isPostImage, cleanText: cleanText, findPosts: findPosts, readPost: readPost, readFull: readFull };
 })();

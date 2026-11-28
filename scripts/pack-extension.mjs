@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['manifest.json', 'extract.js', 'content.js', 'content.css', 'background.js', 'options.html', 'options.js'];
+const FILES = ['manifest.json', 'page.js', 'extract.js', 'content.js', 'content.css', 'background.js', 'options.html', 'options.js'];
 const locals = [], centrals = []; let off = 0;
 // a fixed date (1 Jan 2026) so the zip only changes when a file changes
 const DOS_TIME = 0, DOS_DATE = ((2026 - 1980) << 9) | (1 << 5) | 1;

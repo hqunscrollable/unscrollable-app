@@ -55,9 +55,30 @@ test('the button is wired safely', () => {
 
 test('the download in the app holds exactly the button files', () => {
   const z = readFileSync(new URL('../../public/app/save-to-uns.zip', import.meta.url));
-  for (const f of ['manifest.json', 'extract.js', 'content.js', 'content.css', 'background.js', 'options.html', 'options.js']) {
+  for (const f of ['manifest.json', 'page.js', 'extract.js', 'content.js', 'content.css', 'background.js', 'options.html', 'options.js']) {
     const body = Buffer.from(readFileSync(new URL('../../extension/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'));   // line endings fixed, like the pack script
     assert.ok(z.includes(Buffer.from('save-to-uns/' + f)), f + ' is in the zip');
     assert.ok(z.includes(body), f + ' in the zip is the current one (run node scripts/pack-extension.mjs)');
   }
+});
+
+// 1.9.10.1: LinkedIn's new feed (Nov 2026) has no post id in the page. It sits in the card's own data, for example
+// "reactionState-urn:li:activity:<id>". page.js reads it there and marks the card, so the button finds every post.
+const pctx = { window: {} };
+runInNewContext(rd('extension/page.js').replace(/\n\s*start\(\);?\s*\}\)\(\);\s*$/, '\n})();'), pctx);
+const P = pctx.window.UNSPage;
+test('the post id is picked from LinkedIn\'s own counters first', () => {
+  assert.equal(P.pickUrn(['sendButtonVisibility-urn:li:activity:7400000000000000009', 'reactionState-urn:li:activity:7532099905964732418']), 'urn:li:activity:7532099905964732418');
+  assert.equal(P.pickUrn(['commentCount-urn:li:ugcPost:7532099869776175105']), 'urn:li:ugcPost:7532099869776175105');
+  assert.equal(P.pickUrn(['x', 'dividerVisible-urn:li:activity:7400000000000000009']), 'urn:li:activity:7400000000000000009');   // any post id when no counter
+  assert.equal(P.pickUrn(['urn:li:member:123', 'hello']), null);
+  assert.equal(P.pickUrn(null), null);
+});
+test('the new feed is wired in: page.js runs in the page, the button reads its mark, the long text and the author', () => {
+  const m = JSON.parse(rd('extension/manifest.json'));
+  const main = m.content_scripts.find((c) => c.world === 'MAIN');
+  assert.ok(main && main.js.includes('page.js') && main.matches[0] === 'https://www.linkedin.com/*', 'page.js runs in the page');
+  const x = rd('extension/extract.js');
+  assert.ok(x.includes('data-uns-urn') && x.includes('expandable-text-box'), 'extract.js reads the mark and the new text box');
+  assert.ok(/see\s\+\)\?more/.test(x) || x.includes('more$'), 'it opens see more before reading');
 });

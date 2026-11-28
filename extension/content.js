@@ -38,10 +38,29 @@
     b.type = 'button'; b.title = 'Save this post, its text and images to the UNS app';
     b.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
-      var post = X.readPost(el); if (!post) { say(box, 'Could not find this post\'s link. Open the post on its own page and try there.', 'bad'); return; }
-      send(box, post, null);
+      b.disabled = true; b.textContent = 'Reading...';
+      X.readFull(el).then(function (post) {
+        b.disabled = false; b.textContent = 'Save to UNS';
+        if (!post) { say(box, 'Could not find this post\'s link. Open the post on its own page and try there.', 'bad'); return; }
+        send(box, post, null);
+      });
     });
     box.appendChild(b);
+    place(el, box);
+  }
+  /* On its own line just under Like, Comment, Repost, so it never covers LinkedIn's counts. If that row cannot be found, the corner. */
+  var LIKE = /^like$/i, REPOST = /^repost$/i;
+  function place(el, box) {
+    var bs = Array.prototype.slice.call(el.querySelectorAll('button, a, [role=button]')), txt = function (x) { return (x.innerText || '').trim(); };
+    var like = bs.filter(function (x) { return LIKE.test(txt(x)); })[0], rep = bs.filter(function (x) { return REPOST.test(txt(x)); })[0];
+    if (like && rep) {
+      var row = like.parentElement; while (row && row !== el && !row.contains(rep)) row = row.parentElement;
+      if (row && row !== el) {
+        var host = row, full = el.getBoundingClientRect().width - 8;
+        while (host.parentElement && host.parentElement !== el && host.getBoundingClientRect().width < full) host = host.parentElement;
+        if (host.parentElement) { box.classList.add('inline'); host.parentElement.insertBefore(box, host.nextSibling); return; }
+      }
+    }
     if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
     el.appendChild(box);
   }

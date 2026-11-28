@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.10.1', date: '28 Nov 2026', title: 'Save to UNS now works on LinkedIn\'s new feed',
+    what: 'LinkedIn changed how its feed is built, so the button did not show. It now finds every post again.',
+    does: 'The button reads each post\'s id from LinkedIn\'s own page data, and sits on its own line under Like, Comment and Repost so it never covers anything.',
+    friction: 'No more button that silently does not appear.',
+    where: 'LinkedIn in Chrome, after reloading the button in chrome://extensions.' },
   { v: '1.9.11', date: '28 Nov 2026', title: 'A clearer post editor',
     what: 'The post editor is now in clear sections with real contrast, and the most useful part comes first.',
     does: 'A draft opens on its Next step, a live post on its Results (numbers and takeaway). Then The post, Visual and Details, each in its own panel. The status sits at the top, a live post shows a green Live on LinkedIn strip, and its locked details shrink to one line. The formatting buttons are one small bar, the Save button stays at the bottom of the screen, and the preview stays in view while you scroll.',
