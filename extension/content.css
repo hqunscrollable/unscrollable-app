@@ -1,0 +1,12 @@
+/* Save to UNS (1.9.10): the button sits at the bottom right of each post, out of LinkedIn's way. */
+.uns-save { position: absolute; right: 12px; bottom: 56px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; max-width: 70%; font: 600 12px/1.3 -apple-system, system-ui, "Segoe UI", Roboto, Arial, sans-serif; }
+.uns-btn { background: #4f5bd5; color: #fff; border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.uns-btn:hover { background: #3f4ab8; }
+.uns-btn:disabled { opacity: .7; cursor: wait; }
+.uns-btn.done { background: #1a7f37; }
+.uns-msg { background: #fff; color: #191919; border: 1px solid #d0d7de; border-radius: 8px; padding: 4px 8px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.uns-msg.good { border-color: #1a7f37; }
+.uns-msg.warn { border-color: #b26a00; }
+.uns-msg.bad { border-color: #c62828; color: #c62828; }
+.uns-pick { display: flex; gap: 6px; }
+.uns-pick select { font: inherit; border-radius: 8px; border: 1px solid #8c959f; padding: 4px 6px; background: #fff; color: #191919; }

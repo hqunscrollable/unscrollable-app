@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.10', date: '28 Nov 2026', title: 'Save to UNS: one click saves a LinkedIn post into the app',
+    what: 'A Save to UNS button on every LinkedIn post in Chrome. One click saves the post link, its exact date and time, its text and its images here as a live post.',
+    does: 'Install it once from My account, Save to UNS button, and paste your key into it. Then on LinkedIn press Save to UNS on any post. If the name on the post is not one of us or a client, it asks whose post it is. If it cannot read the text or an image, the link is still saved and it tells you what to paste. Saving the same post twice never makes two.',
+    friction: 'No more copying links, dates, text and images by hand for every post we want in the app.',
+    where: 'My account: Save to UNS button (download, key). Then LinkedIn in Chrome on your computer.' },
   { v: '1.9.9.1', date: '28 Nov 2026', title: 'Paste a copied image straight into a post',
     what: 'Copy an image on LinkedIn or anywhere else and paste it into a post. WebP images from LinkedIn work too.',
     does: 'Open a post, then press Ctrl+V, or press Paste image next to Add images or PDF. The image is added like any upload. Text still pastes as text.',

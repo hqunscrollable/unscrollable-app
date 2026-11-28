@@ -508,6 +508,25 @@
     });
   }
   U.liGo = liGo;
+  /* ---- 1.9.10: Save to UNS, the Chrome button. Make a key here, paste it into the button once. ---- */
+  function saveCard() {
+    var s = S.ui.sk;
+    if (s === undefined) { S.ui.sk = null; api('GET', '/save-keys').then(function (j) { S.ui.sk = j.keys || []; U.render(); }).catch(function () { S.ui.sk = []; U.render(); }); }
+    var h = '<div class="card" style="margin-top:16px"><h3 style="margin-bottom:8px">Save to UNS button (Chrome)</h3><div class="stack" style="gap:10px">'
+      + '<div class="sm">A Save to UNS button on every LinkedIn post in Chrome on your computer. One click saves the post link, its exact date and time, its text and its images here, as a live post. If something cannot be read, the link is still saved and the button says what to paste.</div>'
+      + '<ol class="sm" style="margin:0;padding-left:18px"><li><a href="/app/save-to-uns.zip" download>Download the button</a> and unzip it.</li><li>In Chrome open chrome://extensions, switch on Developer mode, press Load unpacked and pick the save-to-uns folder.</li><li>Press Make a key below, copy it, then click the puzzle icon in Chrome, Save to UNS, paste the key and press Save.</li></ol>';
+    if (S.ui.skNew) h += '<label class="f">Your new key, shown only now. Copy it into the button.<input id="sk_new" readonly value="' + esc(S.ui.skNew) + '"></label><div class="row"><button type="button" class="btn pri sm" data-act="skcopy">Copy key</button><button type="button" class="btn sm" data-act="skhide">Done</button></div>';
+    else h += '<div class="row" style="gap:8px;flex-wrap:wrap"><label class="f" style="flex:1;min-width:160px">Name for this computer<input id="sk_label" maxlength="60" placeholder="Office laptop" autocomplete="off"></label><button type="button" class="btn pri sm" data-act="skmake" style="align-self:flex-end">Make a key</button></div>';
+    if (s && s.length) h += '<div class="stack" style="gap:6px">' + s.map(function (k) { return '<div class="row" style="justify-content:space-between;gap:8px"><span class="sm"><b>' + esc(k.label || 'Chrome') + '</b> · made ' + esc(String(k.created_at || '').slice(0, 10)) + (k.last_used_at ? ' · last used ' + esc(String(k.last_used_at).slice(0, 10)) : ' · not used yet') + '</span><button type="button" class="btn sm" data-act="skoff" data-id="' + esc(k.id) + '">Switch off</button></div>'; }).join('') + '</div>';
+    return h + '</div></div>';
+  }
+  U.acts.skmake = function () {
+    var l = document.getElementById('sk_label'), label = l ? l.value.trim() : '';
+    api('POST', '/save-keys', { label: label || 'Chrome' }).then(function (r) { S.ui.skNew = r.key; S.ui.sk = undefined; U.render(); }).catch(function (e) { U.toast('<b>Not made.</b> ' + esc(e.message)); });
+  };
+  U.acts.skcopy = function () { var i = document.getElementById('sk_new'); if (!i) return; i.select(); (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function () { U.toast('Key copied.'); }).catch(function () { document.execCommand('copy'); U.toast('Key copied.'); }); };
+  U.acts.skhide = function () { S.ui.skNew = null; U.render(); };
+  U.acts.skoff = function (el) { api('DELETE', '/save-keys/' + el.getAttribute('data-id')).then(function () { S.ui.sk = undefined; U.toast('Switched off. That Chrome can no longer save here.'); U.render(); }).catch(function (e) { U.toast('<b>Not switched off.</b> ' + esc(e.message)); }); };
   function liCard() {
     var s = S.ui.li;
     if (s === undefined) { S.ui.li = null; api('GET', '/linkedin/me').then(function (j) { S.ui.li = j; U.render(); }).catch(function () { S.ui.li = { error: true }; U.render(); }); }
@@ -531,7 +550,7 @@
     if (U.installCard) h += U.installCard();
     h += '<div class="grid g2" style="align-items:start"><div class="card"><h3 style="margin-bottom:8px">Change password</h3><div class="stack" style="gap:10px"><label class="f">Current password<input id="pw_cur" type="password" autocomplete="current-password"></label><label class="f">New password (12 characters or more)<input id="pw_new" type="password" autocomplete="new-password"></label><div><button type="button" class="btn pri" data-act="pwsave">Change password</button></div></div></div>'
       + '<div class="card"><h3 style="margin-bottom:8px">Two-factor sign-in</h3>' + (ME.totp_enabled ? '<div class="banner">Two-factor is on for your account. On the sign-in page you can type a recovery code in place of the authenticator code, and tick Remember this device to skip the code on this computer for 30 days.</div>' : '<div class="stack" style="gap:10px"><div class="sm">Founders use an authenticator app. Set it up now: press the button, add the key to your app, then type the 6-digit code to confirm.</div>' + (S.ui.twofa ? '<div class="card tight"><div class="sm mut">Key (type it into your authenticator app)</div><code style="overflow-wrap:anywhere;font-size:15px">' + esc(S.ui.twofa.secret) + '</code></div><label class="f">6-digit code<input id="tf_code" inputmode="numeric" maxlength="7" autocomplete="one-time-code"></label><div><button type="button" class="btn pri" data-act="tfon">Turn on</button></div>' : '<div><button type="button" class="btn pri" data-act="tfsetup">Start setup</button></div>') + '</div>') + '</div></div>';
-    h += '<div class="grid g2" style="align-items:start"><div class="card"><h3 style="margin-bottom:8px">Email for password reset</h3><div class="stack" style="gap:10px"><div class="sm">' + (ME.email ? 'On file: ' + esc(ME.email) + '.' : 'No email on file yet.') + ' Forgot password sends a reset link here. Leave empty to remove it.</div><label class="f">Email<input id="em_new" type="email" autocomplete="email"></label><label class="f">Current password<input id="em_pw" type="password" autocomplete="current-password"></label><div><button type="button" class="btn" data-act="emailsave">Save email</button></div></div></div>' + liCard() + '</div>';
+    h += '<div class="grid g2" style="align-items:start"><div class="card"><h3 style="margin-bottom:8px">Email for password reset</h3><div class="stack" style="gap:10px"><div class="sm">' + (ME.email ? 'On file: ' + esc(ME.email) + '.' : 'No email on file yet.') + ' Forgot password sends a reset link here. Leave empty to remove it.</div><label class="f">Email<input id="em_new" type="email" autocomplete="email"></label><label class="f">Current password<input id="em_pw" type="password" autocomplete="current-password"></label><div><button type="button" class="btn" data-act="emailsave">Save email</button></div></div></div>' + liCard() + '</div>' + (ME.role === 'founder' ? saveCard() : '');
     if (ME.totp_enabled || S.ui.codes) {
       h += '<div class="grid g2" style="align-items:start"><div class="card"><h3 style="margin-bottom:8px">Recovery codes</h3><div class="stack" style="gap:10px">';
       if (S.ui.codes) {

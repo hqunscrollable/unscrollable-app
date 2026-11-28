@@ -12,6 +12,7 @@ import { cleanStats, statTotals, teamToday, STAT_KEYS } from './stats.js';
 import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.js';
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem } from './delivery.js';
+import { cleanSave, guessWhose, isSaveKey } from './savepost.js';
 import { cleanTakeaway, typeResults } from './stats.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
@@ -835,12 +836,12 @@ async function whoseFields(env, b) {
   return { client_id: cid.v || null, for_founder: fo.v || null };
 }
 /** Make a post that is already live. One statement, so two presses can never log it twice. */
-async function insertLogged(env, user, w, { url, date, time, tz, title, body, publishedAt }) {
+async function insertLogged(env, user, w, { url, date, time, tz, title, body, publishedAt, nudge = false }) {
   const pid = id('po_'), t = nowIso(), ids = postIdsOf(url);
   const r = await env.DB.batch([
     env.DB.prepare('INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,scheduled_date,post_time,tz,post_type,version,ref_no,url,published_at,numbers_nudged_at,created_by,created_at,updated_at,logged) '
       + "SELECT ?,?,?,?,?,'published',?,?,?,?,'text',1,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?,?,?,?,1 WHERE NOT EXISTS (SELECT 1 FROM posts WHERE " + ids.map(() => LI_MATCH).join(' OR ') + ')')
-      .bind(pid, w.client_id, w.for_founder, title, body, ownerOf(user), date, time, tz, url, publishedAt, 'logged', ownerOf(user), t, t, ...ids),
+      .bind(pid, w.client_id, w.for_founder, title, body, ownerOf(user), date, time, tz, url, publishedAt, nudge ? null : 'logged', ownerOf(user), t, t, ...ids),
     env.DB.prepare("INSERT INTO post_versions(post_id,n,body,at,by,source) SELECT ?, 1, ?, ?, ?, 'us' WHERE EXISTS (SELECT 1 FROM posts WHERE id = ?)").bind(pid, body, t, ownerOf(user), pid)
   ]);
   return r[0].meta && r[0].meta.changes > 0 ? pid : null;
@@ -913,6 +914,101 @@ async function numbersTick(env, now = Date.now()) {
     await env.DB.prepare("INSERT INTO inbox_items(id,kind,text,post_id,client_id,read,created_by,created_at) VALUES (?,'note',?,?,?,0,NULL,?)")
       .bind(id('ib_'), str(refLabel(p.ref_no) + ' "' + p.title + '" has been live for a day. Add its numbers: type them or upload the LinkedIn export file.', 1000), p.id, p.client_id || null, t).run();
   }
+}
+
+// ---------- 1.9.10: Save to UNS, the Chrome button on LinkedIn posts ----------
+// A founder makes a button key in My account. The button sends only that key: no cookie, so the app's other routes never open to it.
+async function saveKeysList(env, user) {
+  const r = await env.DB.prepare('SELECT id, label, created_at, last_used_at FROM save_keys WHERE user_id = ? AND revoked = 0 ORDER BY created_at DESC LIMIT 20').bind(user.id).all();
+  return json({ keys: r.results });
+}
+async function saveKeyCreate(env, user, req) {
+  const b = await readJson(req);
+  const label = str(b.label, 60) || 'Chrome';
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM save_keys WHERE user_id = ? AND revoked = 0').bind(user.id).first();
+  if (n && n.n >= 10) return bad('You have 10 button keys. Switch one off first.', 409);
+  const key = 'uk_' + randomHex(32), kid = id('uk_'), t = nowIso();
+  await env.DB.prepare('INSERT INTO save_keys(id,user_id,key_hash,label,created_at,revoked) VALUES (?,?,?,?,?,0)').bind(kid, user.id, await sha256hex(key), label, t).run();
+  await log(env, user.login_id, 'save_key_created', 'user', user.id, label);
+  return json({ id: kid, key, label });
+}
+async function saveKeyRevoke(env, user, kid) {
+  const r = await env.DB.prepare('UPDATE save_keys SET revoked = 1 WHERE id = ? AND user_id = ? AND revoked = 0').bind(kid, user.id).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
+  await log(env, user.login_id, 'save_key_revoked', 'user', user.id, kid);
+  return json({ ok: true });
+}
+async function saveKeyUser(env, req) {
+  const a = req.headers.get('authorization') || '', k = a.startsWith('Bearer ') ? a.slice(7).trim() : '';
+  if (!isSaveKey(k)) return null;
+  const h = await sha256hex(k);
+  const u = await env.DB.prepare("SELECT u.id, u.login_id, u.name, u.role, u.active FROM save_keys s JOIN users u ON u.id = s.user_id WHERE s.key_hash = ? AND s.revoked = 0").bind(h).first();
+  if (!u || !u.active || u.role !== 'founder') return null;
+  await env.DB.prepare('UPDATE save_keys SET last_used_at = ? WHERE key_hash = ?').bind(nowIso(), h).run();
+  return u;
+}
+async function whoseSources(env) {
+  const [us, cl, li] = await Promise.all([
+    env.DB.prepare("SELECT id, name FROM users WHERE role = 'founder' AND active = 1").all(),
+    env.DB.prepare("SELECT id, name FROM clients WHERE stage <> 'ended' ORDER BY name").all(),
+    env.DB.prepare('SELECT owner_kind, owner_id, name FROM linkedin_connections').all()
+  ]);
+  const short = new Map(us.results.map((u) => [u.id, ownerOf(u)]));
+  return {
+    founders: us.results.map((u) => ({ short: ownerOf(u), full: u.name })).filter((f) => OWNERS.includes(f.short)),
+    clients: cl.results,
+    linked: li.results.map((l) => ({ owner_kind: l.owner_kind, owner_id: l.owner_id, name: l.name, short: l.owner_kind === 'user' ? short.get(l.owner_id) : null }))
+  };
+}
+async function saveRoutes(env, req, api, method) {
+  const user = await saveKeyUser(env, req);
+  if (!user) return bad('Add your UNS button key in the button settings. Make one in the app, My account.', 401);
+  let m;
+  if (api === '/save/whose' && method === 'GET') {
+    const s = await whoseSources(env);
+    return json({ me: ownerOf(user), founders: OWNERS, clients: s.clients.map((c) => ({ id: c.id, name: c.name })) });
+  }
+  if (api === '/save/linkedin' && method === 'POST') return saveLinkedIn(env, user, req);
+  if ((m = api.match(/^\/save\/linkedin\/([\w]+)\/image$/)) && method === 'POST') {
+    const post = await env.DB.prepare('SELECT status FROM posts WHERE id = ?').bind(m[1]).first();
+    if (!post) return bad('Not found.', 404);
+    if (post.status !== 'published') return bad('The button only adds images to live posts.', 409);
+    return fileUpload(env, user, m[1], req);
+  }
+  return bad('Not found.', 404);
+}
+async function saveLinkedIn(env, user, req) {
+  const b = await readJson(req);
+  const c = cleanSave(b); if (c.err) return bad(c.err);
+  const x = c.v;
+  const old = await postByLinkedIn(env, x.url);
+  if (old) {
+    const cur = await env.DB.prepare('SELECT id, body, version, client_id, for_founder FROM posts WHERE id = ?').bind(old.id).first();
+    if (x.text && !(cur.body || '').trim()) await env.DB.batch([
+      env.DB.prepare("UPDATE posts SET body = ?, updated_at = ? WHERE id = ? AND (body IS NULL OR body = '')").bind(x.text, nowIso(), cur.id),
+      env.DB.prepare('UPDATE post_versions SET body = ? WHERE post_id = ? AND n = ?').bind(x.text, cur.id, cur.version)
+    ]);
+    const files = await env.DB.prepare('SELECT COUNT(*) AS n FROM post_files WHERE post_id = ?').bind(cur.id).first();
+    return json({ id: cur.id, created: false, whose: cur.client_id ? { client_id: cur.client_id } : { for_founder: cur.for_founder }, has_files: !!(files && files.n) });
+  }
+  let w;
+  if (('for_founder' in b && b.for_founder) || ('client_id' in b && b.client_id)) { w = await whoseFields(env, b); if (w.err) return bad(w.err, w.status || 400); }
+  else {
+    const g = guessWhose(x.author, await whoseSources(env));
+    if (!g) return json({ error: 'Whose post is this? Pick a person or a client.', needs_whose: true }, 400);
+    w = { client_id: g.client_id || null, for_founder: g.for_founder || null };
+  }
+  const at = x.at || nowIso(), zone = DEFAULT_TZ;
+  const local = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(at));
+  const pt = Object.fromEntries(local.map((p) => [p.type, p.value]));
+  const day = pt.year + '-' + pt.month + '-' + pt.day, time = pt.hour + ':' + pt.minute;
+  const recent = Date.now() - Date.parse(at) < 24 * 3600000;
+  const firstLine = (x.text.split('\n').find((l) => l.trim()) || '').trim();
+  const title = (firstLine ? firstLine.slice(0, 80) : 'LinkedIn post ' + day);
+  const pid = await insertLogged(env, user, w, { url: x.url, date: day, time, tz: zone, title, body: x.text, publishedAt: at, nudge: recent });
+  if (!pid) { const o = await postByLinkedIn(env, x.url); return json({ id: o && o.id, created: false, whose: w, has_files: false }); }
+  await log(env, user.login_id, 'post_saved_from_linkedin', 'post', pid);
+  return json({ id: pid, created: true, whose: w, has_files: false });
 }
 
 // ---------- delivery: posts, templates, inbox, audits (1.8.2) ----------
@@ -2611,6 +2707,8 @@ async function route(req, env, ctx) {
   if (p.startsWith('/app/api/')) {
     const api = p.slice('/app/api'.length);
     let m0;
+    // 1.9.10: Save to UNS. The Chrome button's key is the only credential here; a cookie is ignored, so there is nothing to forge.
+    if (api.startsWith('/save/')) return saveRoutes(env, req, api, method);
     if (method !== 'GET' && method !== 'HEAD') {
       // CSRF: custom header plus same-origin check, on top of SameSite=Lax.
       if (req.headers.get('x-uns') !== '1') return bad('Bad request.', 403);
@@ -2672,6 +2770,14 @@ async function route(req, env, ctx) {
     if (api === '/2fa/forget-devices' && method === 'POST') return forgetDevices(env, user);
     if (api === '/me/email' && method === 'POST') return setMyEmail(env, user, req);
     if (api === '/me/seen' && method === 'POST') return setSeenRelease(env, user, req);
+    // 1.9.10: button keys for Save to UNS. Founders only, never Claude.
+    if (api === '/save-keys' || api.startsWith('/save-keys/')) {
+      if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
+      if (api === '/save-keys' && method === 'GET') return saveKeysList(env, user);
+      if (api === '/save-keys' && method === 'POST') return saveKeyCreate(env, user, req);
+      if ((m = api.match(/^\/save-keys\/([\w]+)$/)) && method === 'DELETE') return saveKeyRevoke(env, user, m[1]);
+      return bad('Not found.', 404);
+    }
     // Your own LinkedIn (1.9.3): founders and contractors. Claude never reaches these (not in its paths above).
     if (api.startsWith('/linkedin/') && user.role !== 'founder' && user.role !== 'contractor') return bad('Not allowed.', 403);
     if (api === '/linkedin/me' && method === 'GET') return liMe(env, user);

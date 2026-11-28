@@ -1,10 +1,10 @@
 {
   "updated": "2026-11-28",
   "live": "1.9.9",
-  "built": "1.9.9.1",
-  "next": "2.0.0",
+  "built": "1.9.10",
+  "next": "1.9.11",
   "pending_on_pc": [
-    "Deploy 1.9.9.1 (Claude can do it when you say): no database change, just npx wrangler deploy",
+    "Deploy 1.9.9.1 and 1.9.10 (Claude can do it when you say): back up, npx wrangler d1 migrations apply uns-app --remote (migration 0025: button keys), then npx wrangler deploy. Then install the Save to UNS button: My account, Save to UNS button, follow the 3 steps",
     "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
     "Live check of 1.9.9: open a draft, select a few words and press B, then check the preview and the count on your phone",
     "Live check of 1.9.8: open your 29 Oct post, set its type and add its visual, pick Hit, OK or Miss with a note, then look at Analytics, What worked",
@@ -18,7 +18,7 @@
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.9 is live. Built, not deployed: 1.9.9.1, paste a copied image (WebP or PNG from LinkedIn) into a post with Ctrl+V or Paste image.",
+  "right_now": "1.9.9 is live. Built, not deployed: 1.9.9.1 (paste a copied image into a post) and 1.9.10 (Save to UNS, a Chrome button that saves a LinkedIn post, its exact time, text and images into the app). Next: 1.9.11 design pass on the post editor.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -28,9 +28,9 @@
     "Set next action dates on the 34 new leads; confirm which founders got a request"
   ],
   "next_three": [
+    "1.9.11: design pass on the post editor screen: clear contrast and hierarchy so every part earns its place (Tabish asked, 28 Nov)",
     "One real Publish now test post on your own LinkedIn, with your OK",
-    "Phase 4: Agreements and Business (needs who sees money screens)",
-    "Phone view for wide Analytics tables (What worked and Every post scroll sideways on a phone)"
+    "Phase 4: Agreements and Business (needs who sees money screens)"
   ],
   "phases": [
     {
@@ -345,6 +345,12 @@
       "state": "Built",
       "ver": "1.9.9.1",
       "note": "Copy an image on LinkedIn (it comes as WebP or PNG) and paste it into the post: drafts and live posts. Paste image reads the clipboard where the browser allows it (Chrome asks once); otherwise it says to press Ctrl+V or long-press and Paste. Pasted files are named pasted-date-time and checked by their real bytes on the server like any upload. Text still pastes as text. No database change."
+    },
+    {
+      "name": "Save to UNS: a Chrome button on every LinkedIn post that saves the post, its exact date and time, text and images into the app",
+      "state": "Built",
+      "ver": "1.9.10",
+      "note": "Install: My account, Save to UNS button: download, load it in chrome://extensions (Developer mode, Load unpacked), make a key and paste it into the button. The button reads the post you see, the exact moment comes from the post id, whose post it is is guessed from the name (connected LinkedIn, founder or client full name) or picked from a list. The link is always saved first; anything it cannot read (text, an image) it says to paste. Images only from LinkedIn image server; a post saved twice is found, not doubled. Button keys: founders only, shown once, only a hash kept, open only the save routes, switch off any time. Migration 0025. Computer only (Chrome), not the phone. After changing extension/, run node scripts/pack-extension.mjs. Tested against the local server and a stand-in feed page; not yet on the real LinkedIn page."
     }
   ],
   "risks": [
@@ -358,6 +364,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.10 built (28 Nov 2026): Save to UNS Chrome button, button keys in My account. Migration 0025. Not deployed",
     "1.9.9.1 built (28 Nov 2026): paste copied images into a post. Not deployed",
     "1.9.9 live (28 Nov 2026): no migration, version b4e98cca",
     "1.9.9 built (28 Nov 2026): post editor formatting bar, word count, feed preview icons and counts. No migration. Not deployed",

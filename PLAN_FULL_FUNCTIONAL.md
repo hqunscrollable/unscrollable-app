@@ -150,3 +150,8 @@ Needs from Tabish: nothing new. No LinkedIn change, no secrets.
 ## Phase 5f: Post editor upgrade (28 Nov 2026, build 1.9.9)
 - Formatting bar: Bold, Italic, Underline, Strikethrough (Unicode look-alikes, public/app/js/fmt.js), bullet and numbered lists, word count.
 - Feed preview: our own Like, Comment, Repost and Send icons, and the reactions and comments line from the post numbers. No database change.
+
+## Phase 5g: Paste images and Save to UNS (28 Nov 2026, builds 1.9.9.1 and 1.9.10)
+- 1.9.9.1: paste a copied image (WebP or PNG from LinkedIn) into a post: Ctrl+V or Paste image.
+- 1.9.10: Save to UNS, a Chrome extension (extension/, packed to public/app/save-to-uns.zip by scripts/pack-extension.mjs). Button keys (migration 0025) open only /app/api/save/*. The exact post time comes from the LinkedIn post id.
+- Next, 1.9.11: design pass on the post editor screen (contrast, hierarchy), asked by Tabish.

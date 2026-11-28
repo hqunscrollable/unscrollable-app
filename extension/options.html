@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Save to UNS settings</title>
+<style>
+  body { font: 14px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, Arial, sans-serif; color: #191919; background: #fff; margin: 0; padding: 16px; width: 340px; }
+  h1 { font-size: 16px; margin: 0 0 4px; } p { margin: 0 0 12px; color: #555; }
+  label { display: block; font-weight: 600; margin: 10px 0 4px; }
+  input { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid #8c959f; border-radius: 8px; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  button { font: 600 14px/1 inherit; padding: 9px 14px; border-radius: 999px; border: 1px solid #4f5bd5; background: #4f5bd5; color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: #4f5bd5; }
+  #msg { margin-top: 12px; min-height: 20px; }
+  .good { color: #1a7f37; } .bad { color: #c62828; }
+</style>
+</head>
+<body>
+<h1>Save to UNS</h1>
+<p>Puts a Save to UNS button on every LinkedIn post. Make your button key in the UNS app: My account, Save to UNS button.</p>
+<label for="key">Your button key</label>
+<input id="key" type="password" autocomplete="off" placeholder="uk_...">
+<label for="base">App address</label>
+<input id="base" type="url" placeholder="https://unscrollable.studio">
+<div class="row"><button id="save" type="button">Save</button><button id="test" type="button" class="ghost">Check it works</button></div>
+<div id="msg" role="status"></div>
+<script src="options.js"></script>
+</body>
+</html>
