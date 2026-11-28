@@ -471,35 +471,47 @@
         },
         {
           "label": "Cloudflare account",
-          "value": "Unscrollable"
+          "value": "Unscrollable (wrangler logged in as hq.unscrollable on the PC)"
         },
         {
           "label": "Deploy",
-          "value": "patches applied by hand from the PC (git am). Manual, to be improved by the UNS template."
+          "value": "Claude deploys from the PC when Tabish says yes. When other sessions are editing the folder, deploy from a clean copy of the commit (git worktree). Every commit is pushed to main"
         },
         {
           "label": "Live version",
-          "value": "1.9.1, deployed 27 Nov 2026 (adds creator mode on top of 1.9.0 client door and Analytics results). Latest commit on main is pushed"
+          "value": "1.9.12.2, deployed 28 Nov 2026. Launch page site 1.0.0 is live at unscrollable.studio (countdown to 20 Dec)"
         },
         {
-          "label": "Posts workspace (Phase 3b)",
-          "value": "client or founder owns a post, Draft 1 is the client's words, edits are new drafts, a private 24 hour link tied to one draft lets the client approve or comment on a line, nothing is scheduled or published before approval. Publishing stays manual, no LinkedIn API"
+          "label": "Built and live on 28 Nov",
+          "value": "Publish now (LinkedIn, first real post done: PO-0006 Satire), comments with set times, own posts skip approval, posts calendar (log a past post or schedule several a day), post numbers typed or read from the LinkedIn export file, seven post types with Hit or Miss takeaways and What worked in Analytics, bold and italic formatting bar, paste images, the clearer post editor, Save to UNS Chrome button, Inspiration, no copies from LinkedIn's two post ids, Remove from UNS for live posts"
         },
         {
-          "label": "Next build",
-          "value": "1.9.2 LinkedIn export import (needs one export file), then 1.9.3 LinkedIn posting (plan written: Connect LinkedIn, Publish now, disconnect and delete; needs the redirect URL and two Worker secrets), then Phase 4"
+          "label": "Save to UNS button",
+          "value": "download from My account, load in chrome://extensions, paste a button key. Button version 1.1.1"
+        },
+        {
+          "label": "In progress",
+          "value": "trap layer and secret scanning (UNS Command brief), in its own session and worktree"
+        },
+        {
+          "label": "Next",
+          "value": "Phase 4 Agreements and Business"
         },
         {
           "label": "Database",
-          "value": "migrations up to 0018 are on the live database. Files in the private R2 bucket uns-files. Backups: node scripts/backup-db.mjs D:\\Unscrollable\\db-backups"
+          "value": "migrations up to 0026 are on the live database. Files in the private R2 bucket uns-files. Backups: node scripts/backup-db.mjs D:\\Unscrollable\\db-backups"
         },
         {
           "label": "Tests",
-          "value": "npm test runs 101 unit tests and 898 API checks on its own temporary database. Playwright screen tests are written but not run here"
+          "value": "npm test runs 233 unit tests and 22 API test files on its own temporary database. If another session is testing, use other ports (UNS_TEST_PORT, UNS_TEST_LI_PORT, UNS_TEST_SITE_PORT)"
         },
         {
           "label": "Blocked on Tabish",
-          "value": "mobile look (playful or premium), Watchlist sentence, Founders Desk personal or shared, Founder Traits direction, Ali and Mehak recovery codes, next action dates on the 34 new leads, who sees money screens (Phase 4)"
+          "value": "who sees money screens (Phase 4), mobile look (playful or premium), Watchlist sentence, Founders Desk personal or shared, Founder Traits direction, Ali and Mehak recovery codes, next action dates on the 34 new leads"
+        },
+        {
+          "label": "Waiting on Tabish",
+          "value": "update the Save to UNS button in Chrome, send Katarzyna her door link"
         }
       ]
     },
