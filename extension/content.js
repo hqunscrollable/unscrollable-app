@@ -7,15 +7,18 @@
   function say(box, text, kind) { box.querySelector('.uns-msg') && box.querySelector('.uns-msg').remove(); var m = mk('span', 'uns-msg' + (kind ? ' ' + kind : ''), text); box.appendChild(m); return m; }
   function picker(box, post, people) {
     if (box.querySelector('.uns-pick')) return;
-    var row = mk('span', 'uns-pick'), sel = mk('select'), go = mk('button', 'uns-btn', 'Save as ours');
-    sel.appendChild(new Option('It is ours: whose?', ''));
+    var row = mk('span', 'uns-pick'), sel = mk('select'), go = mk('button', 'uns-btn', 'Save');
+    sel.appendChild(new Option('Whose post?', ''));
+    sel.appendChild(new Option('Inspiration', 'i:'));   /* 1.9.12.2: always a choice, at the top */
     (people.founders || []).forEach(function (f) { sel.appendChild(new Option(f, 'f:' + f)); });
     (people.clients || []).forEach(function (c) { sel.appendChild(new Option(c.name, 'c:' + c.id)); });
     go.type = 'button';
     go.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
       var v = sel.value; if (!v) return;
-      row.remove(); send(box, 'save', post, v.indexOf('f:') === 0 ? { for_founder: v.slice(2) } : { client_id: v.slice(2) });
+      row.remove();
+      if (v === 'i:') { send(box, 'inspire', post); return; }
+      send(box, 'save', post, v.indexOf('f:') === 0 ? { for_founder: v.slice(2) } : { client_id: v.slice(2) });
     });
     row.appendChild(sel); row.appendChild(go); box.appendChild(row);
   }

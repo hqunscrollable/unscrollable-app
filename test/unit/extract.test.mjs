@@ -91,3 +91,13 @@ test('the button saves to Inspiration, and strangers go there instead of asking'
   assert.ok(/needs_whose\) return call\(s, 'GET', '\/save\/whose'\)\.then\(function \(w\) \{ return inspire\(/.test(bg), 'a stranger\'s post goes to Inspiration');
   assert.ok(!/innerHTML|insertAdjacentHTML/.test(c), 'still DOM calls only');
 });
+
+// 1.9.12.2: Tabish asked for Inspiration as a choice in the "whose post" picker too, at the top, so it is always there.
+test('the whose-post picker offers Inspiration first', () => {
+  const c = rd('extension/content.js');
+  const pick = c.slice(c.indexOf('function picker('), c.indexOf('function summary('));
+  const firstChoice = pick.indexOf("new Option('Inspiration'"), founders = pick.indexOf('people.founders');
+  assert.ok(firstChoice > 0 && firstChoice < founders, 'Inspiration comes before the founders and clients');
+  assert.ok(/send\(box, 'inspire', post\)/.test(pick), 'choosing it saves to Inspiration');
+  assert.equal(JSON.parse(rd('extension/manifest.json')).version, '1.1.1');
+});

@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.12.2', date: '28 Nov 2026', title: 'Inspiration in the button\'s whose-post list',
+    what: 'When the Save to UNS button asks whose post it is, Inspiration is now the first choice.',
+    does: 'Pick Inspiration to keep the post as an idea, or pick one of us or a client to save it as ours.',
+    friction: 'No more hunting for the other button when the list is already open.',
+    where: 'LinkedIn in Chrome, after reloading the button in chrome://extensions.' },
   { v: '1.9.12.1', date: '28 Nov 2026', title: 'No more copies of the same post, and Remove from UNS',
     what: 'Saving a post with the Chrome button no longer makes a copy of one you already published from the app. And a live post can now be removed from UNS.',
     does: 'LinkedIn gives one post two numbers, a few seconds apart: one when the app publishes it, another in the feed. The app now knows they are the same post, so Save to UNS only fills in what is missing, and the LinkedIn export file is accepted for posts published from the app. To remove a live post, open it, Details, Remove from UNS, then Yes. It stays on LinkedIn.',
