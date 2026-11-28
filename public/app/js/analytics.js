@@ -147,7 +147,7 @@
     return h + '</div>';
   };
   /* ---------- 1.9.0: post results (the old Stats screen, now real) and the team today (moved off Leads) ---------- */
-  var KEYS = [['impressions', 'Impressions'], ['reactions', 'Reactions'], ['comments', 'Comments'], ['reposts', 'Reposts'], ['profile_views', 'Profile views'], ['dms', 'DMs']];
+  var KEYS = [['impressions', 'Impressions'], ['reactions', 'Reactions'], ['comments', 'Comments'], ['reposts', 'Reposts'], ['saves', 'Saves'], ['profile_views', 'Profile views'], ['dms', 'DMs']];
   var fmtN = function (v) { return v == null ? '–' : Number(v).toLocaleString('en-US'); };
   function teamSection(d) {
     var T = d.team; if (!T) return '';
@@ -159,7 +159,7 @@
   function resultsSection(d) {
     var R = d.results; if (!R) return '';
     var t = R.totals, open = N.statOpen;
-    var h = '<section class="card stack" style="gap:8px"><h2>Post results</h2><div class="sm mut">Numbers for live posts, typed in from LinkedIn analytics. Clients see their own on the client door.</div>'
+    var h = '<section class="card stack" style="gap:8px"><h2>Post results</h2><div class="sm mut">Numbers for live posts, typed in or read from the LinkedIn export file. Clients see their own on the client door.</div>'
       + '<div class="tday-tiles">' + [tile('Impressions', fmtN(t.impressions), 'From ' + num(t.posts) + ' post' + (t.posts === 1 ? '' : 's') + ' with numbers', ''), tile('Reactions', fmtN(t.reactions), fmtN(t.comments) + ' comments, ' + fmtN(t.reposts) + ' reposts', ''),
         tile('Engagement', t.engagement_rate == null ? 'none yet' : t.engagement_rate + '%', 'Reactions, comments, reposts per impression', ''), tile('Profile views and DMs', fmtN(t.profile_views) + ' / ' + fmtN(t.dms), 'What turns into leads', '')].map(function (x) { return x.replace('nm-t', 'card tile nm-t'); }).join('') + '</div>';
     if (!R.posts.length) return h + '<div class="empty">No live posts yet. When a post is marked Published in Posts, it shows here for its numbers.</div></section>';
@@ -171,7 +171,7 @@
         h += KEYS.map(function (k) { return '<td class="n"><input id="ps_' + k[0] + '" type="number" min="0" step="1" inputmode="numeric" style="width:84px" aria-label="' + k[1] + '" value="' + (nb[k[0]] == null ? '' : esc(String(nb[k[0]]))) + '"></td>'; }).join('')
           + '<td><div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="btn pri sm" data-act="anstatsave" data-id="' + esc(p.id) + '">Save</button><button type="button" class="btn sm" data-act="anstat" data-id="">Cancel</button></div></td></tr>';
       } else {
-        h += KEYS.map(function (k) { return '<td class="n">' + fmtN(nb[k[0]]) + '</td>'; }).join('') + '<td><button type="button" class="btn sm" data-act="anstat" data-id="' + esc(p.id) + '">' + (p.numbers ? 'Edit' : 'Add numbers') + '</button></td></tr>';
+        h += KEYS.map(function (k) { return '<td class="n">' + fmtN(nb[k[0]]) + '</td>'; }).join('') + '<td><div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="btn sm" data-act="anstat" data-id="' + esc(p.id) + '">' + (p.numbers ? 'Edit' : 'Add numbers') + '</button><button type="button" class="btn sm" data-act="anopen" data-id="' + esc(p.id) + '" title="Open the post to upload the LinkedIn file">File</button></div></td></tr>';
       }
     });
     return h + '</tbody></table></div>' + (R.posts.length > 100 ? '<div class="sm mut">Showing the newest 100.</div>' : '') + '</section>';
@@ -187,6 +187,7 @@
       .then(function () { N.saving = false; N.statOpen = null; N.cache = {}; U.toast('Numbers saved.'); U.render(); })
       .catch(function (e) { N.saving = false; U.toast('<b>Not saved.</b> ' + esc(e.message)); });
   };
+  U.acts.anopen = function (el) { if (U.openPost) U.openPost(el.getAttribute('data-id')); };   /* 1.9.7: the LinkedIn file is read on the post itself */
   U.acts.anwho = function (el) { var p = el.getAttribute('data-id'); N.owner = p === 'All' || PEOPLE.indexOf(p) >= 0 ? p : 'All'; U.render(); };
   U.acts.anretry = function () { N.err = null; N.cache = {}; U.render(); };
 })();

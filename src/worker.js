@@ -8,8 +8,9 @@ import { wordDiff } from './diff.js';
 import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, imageSize, canAdd } from './files.js';
 import { LINK_HOURS, MAX_COMMENTS, isLinkToken, linkExpiry, linkState, cleanQuote, cleanName } from './review.js';
 import { computeAnalytics, mondayOf, FOUNDERS } from './analytics.js';
-import { cleanStats, statTotals, teamToday } from './stats.js';
+import { cleanStats, statTotals, teamToday, STAT_KEYS } from './stats.js';
 import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.js';
+import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
 import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
@@ -684,10 +685,11 @@ async function calendarAll(env, url) {
     env.DB.prepare("SELECT id, title, owner, due FROM tasks WHERE due BETWEEN ? AND ? AND status <> 'done'").bind(from, to).all(),
     env.DB.prepare("SELECT id, name, owner, next_step, next_checkin, pilot_end FROM clients WHERE stage <> 'ended' AND ((next_checkin BETWEEN ? AND ?) OR (pilot_end BETWEEN ? AND ?))").bind(from, to, from, to).all(),
     env.DB.prepare("SELECT id, name FROM clients WHERE stage <> 'ended' ORDER BY name").all(),
-    env.DB.prepare("SELECT id, title, owner, status, scheduled_date, post_time FROM posts WHERE scheduled_date BETWEEN ? AND ? AND status <> 'published'").bind(from, to).all()
+    env.DB.prepare("SELECT p.id, p.title, p.owner, p.for_founder, p.client_id, c.name AS client_name, p.status, p.post_time, COALESCE(p.scheduled_date, substr(p.published_at, 1, 10)) AS day FROM posts p LEFT JOIN clients c ON c.id = p.client_id WHERE COALESCE(p.scheduled_date, substr(p.published_at, 1, 10)) BETWEEN ? AND ? ORDER BY p.post_time IS NULL, p.post_time").bind(from, to).all()
   ]);
   const items = [];
-  for (const x of pp.results) items.push({ kind: 'post', ref: x.id, date: x.scheduled_date, title: x.title, sub: statusLabel(x.status) + (x.post_time ? ' ' + x.post_time : ''), owner: x.owner });
+  // 1.9.7: every post, live ones too, under the person it belongs to (a client's post shows under the founder who runs it).
+  for (const x of pp.results) items.push({ kind: 'post', ref: x.id, date: x.day, time: x.post_time || null, status: x.status, title: x.title, who: x.client_id ? (x.client_name || 'Client') : x.for_founder, client: !!x.client_id, sub: statusLabel(x.status) + (x.post_time ? ' ' + x.post_time : ''), owner: x.for_founder || x.owner });
   for (const l of ld.results) items.push({ kind: 'lead', ref: l.id, date: l.next_due, title: l.name, sub: l.next_action || '', owner: l.owner });
   for (const t of tk.results) items.push({ kind: 'task', ref: t.id, date: t.due, title: t.title, sub: '', owner: t.owner });
   for (const c of cl.results) {
@@ -769,7 +771,7 @@ async function analyticsAll(env, url) {
   const out = computeAnalytics({ today, owner, leads: ld.results, leadEvents: le.results, tasks: tk.results, clients: cl.results, events: ev.results, posts: po.results, inbox: ib.results, audits: au.results, templates: tp.results });
   // 1.9.0: post results (the old Stats screen, now real) and the team's Watchlist comments (moved off the Leads screen)
   const [pr, cn, wc, tg] = await Promise.all([
-    env.DB.prepare("SELECT p.id, p.ref_no, p.title, p.body, p.owner, p.for_founder, p.client_id, p.published_at, p.url, s.impressions, s.reactions, s.comments, s.reposts, s.profile_views, s.dms, s.updated_at AS stats_at FROM posts p LEFT JOIN post_stats s ON s.post_id = p.id WHERE p.status = 'published' ORDER BY p.published_at DESC LIMIT 500").all(),
+    env.DB.prepare("SELECT p.id, p.ref_no, p.title, p.body, p.owner, p.for_founder, p.client_id, p.published_at, p.url, s.impressions, s.reactions, s.comments, s.reposts, s.saves, s.profile_views, s.dms, s.updated_at AS stats_at FROM posts p LEFT JOIN post_stats s ON s.post_id = p.id WHERE p.status = 'published' ORDER BY p.published_at DESC LIMIT 500").all(),
     env.DB.prepare('SELECT id, name FROM clients').all(),
     env.DB.prepare('SELECT day, by FROM watch_comments WHERE day >= ?').bind(addDay(today, -6)).all(),
     env.DB.prepare("SELECT value FROM app_settings WHERE key = 'watch_target'").first()
@@ -790,10 +792,124 @@ async function postStatsSave(env, user, pid, req) {
   const r = cleanStats(b);
   if (r.err) return bad(r.err);
   const v = r.v, t = nowIso();
-  await env.DB.prepare('INSERT INTO post_stats(post_id,impressions,reactions,comments,reposts,profile_views,dms,updated_by,updated_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(post_id) DO UPDATE SET impressions=excluded.impressions, reactions=excluded.reactions, comments=excluded.comments, reposts=excluded.reposts, profile_views=excluded.profile_views, dms=excluded.dms, updated_by=excluded.updated_by, updated_at=excluded.updated_at')
-    .bind(pid, v.impressions, v.reactions, v.comments, v.reposts, v.profile_views, v.dms, ownerOf(user), t).run();
+  await env.DB.prepare("INSERT INTO post_stats(post_id,impressions,reactions,comments,reposts,saves,profile_views,dms,source,updated_by,updated_at) VALUES (?,?,?,?,?,?,?,?,'typed',?,?) ON CONFLICT(post_id) DO UPDATE SET impressions=excluded.impressions, reactions=excluded.reactions, comments=excluded.comments, reposts=excluded.reposts, saves=excluded.saves, profile_views=excluded.profile_views, dms=excluded.dms, source='typed', updated_by=excluded.updated_by, updated_at=excluded.updated_at")
+    .bind(pid, v.impressions, v.reactions, v.comments, v.reposts, v.saves, v.profile_views, v.dms, ownerOf(user), t).run();
   await log(env, user.login_id, 'post_stats_saved', 'post', pid);
   return json({ ok: true, numbers: v, updated_at: t });
+}
+
+// ---------- 1.9.7: log a past post, numbers from LinkedIn's export file, the 24 hour reminder ----------
+const DEFAULT_TZ = 'Asia/Karachi';
+/** The uploaded export: base64 text in JSON, checked before it is decoded. */
+async function fileFrom(b) {
+  const f = b.file;
+  if (typeof f !== 'string' || !f.length) return { err: 'Choose the LinkedIn export file first.' };
+  if (f.length > Math.ceil(FILE_MAX / 3) * 4 + 8) return { err: 'This file is too big for a post analytics export.' };
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(f)) return { err: 'This is not a LinkedIn post analytics file.' };
+  let bytes;
+  try { const s = atob(f); bytes = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i); } catch { return { err: 'This is not a LinkedIn post analytics file.' }; }
+  return parseLiFile(bytes);
+}
+const LI_MATCH = "instr(COALESCE(url,'') || ' ' || COALESCE(li_urn,''), ?) > 0";
+/** The post this LinkedIn link names, if we have it already. */
+async function postByLinkedIn(env, u, notId) {
+  const ids = postIdsOf(u); if (!ids.length) return null;
+  const rows = (await env.DB.prepare('SELECT id, url, li_urn FROM posts WHERE ' + ids.map(() => LI_MATCH).join(' OR ') + ' LIMIT 20').bind(...ids).all()).results;
+  return rows.find((r) => r.id !== notId && sameLinkedInPost([r.url, r.li_urn], u)) || null;
+}
+function statsFileStmt(env, pid, x, who, t) {
+  const n = x.numbers, cols = EXPORT_KEYS;
+  return env.DB.prepare('INSERT INTO post_stats(post_id,' + cols.join(',') + ",viewers,source,file_url,updated_by,updated_at) VALUES (?," + cols.map(() => '?').join(',') + ",?,'file',?,?,?) ON CONFLICT(post_id) DO UPDATE SET "
+    + cols.map((c) => c + '=excluded.' + c).join(', ') + ", viewers=excluded.viewers, source='file', file_url=excluded.file_url, updated_by=excluded.updated_by, updated_at=excluded.updated_at")
+    .bind(pid, ...cols.map((c) => n[c]), JSON.stringify(x.viewers || []), x.url, who, t);
+}
+/** Whose post: exactly one of a founder or a client. */
+async function whoseFields(env, b) {
+  const fo = fldFounder(b), cid = await refField(env, b, 'client_id', 'clients', 'client');
+  const err = firstErr(fo, cid); if (err) return { err, status: /not found/.test(err) ? 404 : 400 };
+  if (cid.v && fo.v) return { err: 'A post belongs to a client or to a founder, not both.' };
+  if (!cid.v && !fo.v) return { err: 'Choose whose post it is first: a client or one of us.' };
+  return { client_id: cid.v || null, for_founder: fo.v || null };
+}
+/** Make a post that is already live. One statement, so two presses can never log it twice. */
+async function insertLogged(env, user, w, { url, date, time, tz, title, body, publishedAt }) {
+  const pid = id('po_'), t = nowIso(), ids = postIdsOf(url);
+  const r = await env.DB.batch([
+    env.DB.prepare('INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,scheduled_date,post_time,tz,post_type,version,ref_no,url,published_at,numbers_nudged_at,created_by,created_at,updated_at) '
+      + "SELECT ?,?,?,?,?,'published',?,?,?,?,'text',1,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM posts WHERE " + ids.map(() => LI_MATCH).join(' OR ') + ')')
+      .bind(pid, w.client_id, w.for_founder, title, body, ownerOf(user), date, time, tz, url, publishedAt, 'logged', ownerOf(user), t, t, ...ids),
+    env.DB.prepare("INSERT INTO post_versions(post_id,n,body,at,by,source) SELECT ?, 1, ?, ?, ?, 'us' WHERE EXISTS (SELECT 1 FROM posts WHERE id = ?)").bind(pid, body, t, ownerOf(user), pid)
+  ]);
+  return r[0].meta && r[0].meta.changes > 0 ? pid : null;
+}
+const ALREADY = 'This LinkedIn post is already in the app.';
+async function postLog(env, user, req) {
+  const b = await readJson(req);
+  const w = await whoseFields(env, b); if (w.err) return bad(w.err, w.status || 400);
+  const title = fld(b, 'title', 160), body = fld(b, 'body', 3000, false), tz = fldTz(b);
+  const err = firstErr(title, body, tz); if (err) return bad(err);
+  const url = typeof b.url === 'string' ? b.url.trim() : '';
+  if (!isLinkedInUrl(url) || !postIdsOf(url).length) return bad('Paste the link of the live LinkedIn post (from its ... menu, Copy link to post).');
+  if (!isRealDate(b.date)) return bad('Pick the day it went live.');
+  const time = b.time === undefined || b.time === null || b.time === '' ? null : b.time;
+  if (time !== null && !isTimeOfDay(time)) return bad('Bad time.');
+  const zone = tz.has && tz.v ? tz.v : DEFAULT_TZ, at = zonedToUtc(b.date, time, zone);
+  if (!at) return bad('Bad date or time.');
+  if (Date.parse(at) > Date.now() + 3600000) return bad('That time is still to come. Use Schedule a post for that.');
+  const old = await postByLinkedIn(env, url); if (old) return json({ error: ALREADY, post_id: old.id }, 409);
+  const name = title.has && title.v ? title.v : 'LinkedIn post ' + b.date;
+  const pid = await insertLogged(env, user, w, { url, date: b.date, time, tz: zone, title: name, body: body.has ? body.v : '', publishedAt: at });
+  if (!pid) { const o = await postByLinkedIn(env, url); return json({ error: ALREADY, post_id: o && o.id }, 409); }
+  await log(env, user.login_id, 'post_logged', 'post', pid, name);
+  return json({ id: pid });
+}
+async function postLogFile(env, user, req) {
+  const b = await readJson(req);
+  const w = await whoseFields(env, b); if (w.err) return bad(w.err, w.status || 400);
+  const title = fld(b, 'title', 160); if (title.err) return bad(title.err);
+  const r = await fileFrom(b); if (r.err) return bad(r.err);
+  const x = r.v, old = await postByLinkedIn(env, x.url);
+  if (old) return json({ error: ALREADY + ' Open it and add the file there.', post_id: old.id }, 409);
+  const at = (x.date && zonedToUtc(x.date, x.time, DEFAULT_TZ)) || nowIso();
+  const day = x.date || at.slice(0, 10);
+  const name = title.has && title.v ? title.v : 'LinkedIn post ' + day;
+  const pid = await insertLogged(env, user, w, { url: x.url, date: day, time: x.time, tz: DEFAULT_TZ, title: name, body: '', publishedAt: at });
+  if (!pid) { const o = await postByLinkedIn(env, x.url); return json({ error: ALREADY, post_id: o && o.id }, 409); }
+  await statsFileStmt(env, pid, x, ownerOf(user), nowIso()).run();
+  await log(env, user.login_id, 'post_logged', 'post', pid, 'from file');
+  return json({ id: pid, numbers: x.numbers });
+}
+const OTHER_POST = 'This file is for a different post. Check you exported the right one.';
+async function postStatsFile(env, user, pid, req) {
+  const b = await readJson(req);
+  const post = await env.DB.prepare('SELECT id, status, url, li_urn FROM posts WHERE id = ?').bind(pid).first();
+  if (!post) return bad('Not found.', 404);
+  if (post.status !== 'published') return bad('Numbers go on a post once it is live.', 409);
+  const r = await fileFrom(b); if (r.err) return bad(r.err);
+  const x = r.v, ours = [post.url, post.li_urn];
+  if (ours.some((u) => postIdsOf(u).length)) { if (!sameLinkedInPost(ours, x.url)) return bad(OTHER_POST, 409); }
+  else if (await postByLinkedIn(env, x.url, pid)) return bad(OTHER_POST, 409);
+  await statsFileStmt(env, pid, x, ownerOf(user), nowIso()).run();
+  await log(env, user.login_id, 'post_stats_file', 'post', pid);
+  return json({ ok: true, numbers: x.numbers });
+}
+function numbersOut(s) {
+  if (!s) return null;
+  const o = {};
+  for (const k of new Set([...STAT_KEYS, ...EXPORT_KEYS])) o[k] = Number.isFinite(s[k]) ? s[k] : null;
+  let v = []; try { v = JSON.parse(s.viewers || '[]'); } catch { v = []; }
+  return { ...o, viewers: Array.isArray(v) ? v : [], source: s.source || 'typed', updated_at: s.updated_at, updated_by: s.updated_by };
+}
+/** Every 5 minutes: a post live for 24 hours with no numbers gets one Inbox reminder. Claimed first, so it is sent once. */
+async function numbersTick(env, now = Date.now()) {
+  const before = new Date(now - 24 * 3600000).toISOString(), t = new Date(now).toISOString();
+  const rows = (await env.DB.prepare("SELECT p.id, p.ref_no, p.title, p.client_id FROM posts p WHERE p.status = 'published' AND p.numbers_nudged_at IS NULL AND p.published_at IS NOT NULL AND p.published_at < ? AND NOT EXISTS (SELECT 1 FROM post_stats s WHERE s.post_id = p.id) LIMIT 100").bind(before).all()).results;
+  for (const p of rows) {
+    const c = await env.DB.prepare('UPDATE posts SET numbers_nudged_at = ? WHERE id = ? AND numbers_nudged_at IS NULL').bind(t, p.id).run();
+    if (!c.meta || c.meta.changes < 1) continue;
+    await env.DB.prepare("INSERT INTO inbox_items(id,kind,text,post_id,client_id,read,created_by,created_at) VALUES (?,'note',?,?,?,0,NULL,?)")
+      .bind(id('ib_'), str(refLabel(p.ref_no) + ' "' + p.title + '" has been live for a day. Add its numbers: type them or upload the LinkedIn export file.', 1000), p.id, p.client_id || null, t).run();
+  }
 }
 
 // ---------- delivery: posts, templates, inbox, audits (1.8.2) ----------
@@ -897,7 +1013,8 @@ async function postGet(env, pid) {
   ]);
   const links = lk.results.map((l) => ({ ...l, state: linkState({ link: l, post, nowMs: Date.now() }) }));
   const counts = Object.fromEntries((await env.DB.prepare('SELECT version, COUNT(*) AS n FROM post_files WHERE post_id = ? GROUP BY version').bind(pid).all()).results.map((x) => [x.version, x.n]));
-  return json({ post: postOut(post), comment_plan: planOut(await planRows(env, pid), post), versions: v.results.map((x) => ({ ...x, files: counts[x.n] || 0 })), files: await filesOf(env, pid, post.version), links, comments: cm.results.map((c) => ({ ...c, resolved: !!c.resolved })) });
+  const stRow = post.status === 'published' ? await env.DB.prepare('SELECT * FROM post_stats WHERE post_id = ?').bind(pid).first() : null;
+  return json({ post: postOut(post), numbers: numbersOut(stRow), comment_plan: planOut(await planRows(env, pid), post), versions: v.results.map((x) => ({ ...x, files: counts[x.n] || 0 })), files: await filesOf(env, pid, post.version), links, comments: cm.results.map((c) => ({ ...c, resolved: !!c.resolved })) });
 }
 async function postCompare(env, pid, url) {
   const a = url.searchParams.get('from'), c = url.searchParams.get('to');
@@ -908,6 +1025,7 @@ async function postCompare(env, pid, url) {
   if (!x || !y) return bad('That draft was not found.', 404);
   return json({ from: +a, to: +c, ops: wordDiff(x.body, y.body) });
 }
+const OWN_NO_APPROVAL = 'Our own posts need no approval. Schedule or publish it straight away.';
 async function postUpdate(env, user, ctx, pid, req) {
   const b = await readJson(req);
   const cur = await env.DB.prepare('SELECT * FROM posts WHERE id = ?').bind(pid).first();
@@ -929,19 +1047,22 @@ async function postUpdate(env, user, ctx, pid, req) {
   else if (fo.has) { newFounder = fo.v; if (fo.v) newClient = null; }
   if ((cid.has || fo.has) && newClient && newFounder) return bad('A post belongs to a client or to a founder, not both.');
   if (!newClient && !newFounder) return bad('A post must belong to a client or to one of us.');
+  // 1.9.6: our own posts need nobody's yes. Judged by who the post belongs to after this change.
+  const own = !newClient && !cur.client_id;   // a client post first becomes ours as a draft, then moves on
+  if (newClient && !cur.client_id && ['review', 'approved', 'scheduled'].includes(cur.status)) return bad('Move it back to Draft before it goes to a client.', 409);
   let status = cur.status, moved = false;
   if ('status' in b) {
     if (typeof b.status !== 'string' || !POST_STATUS.includes(b.status)) return bad('Bad status.');
     if (b.status !== cur.status) {
-      if (!canMove(cur.status, b.status)) return bad('A post cannot go from ' + statusLabel(cur.status) + ' to ' + statusLabel(b.status) + '.', 409);
+      if (!canMove(cur.status, b.status, { own })) return bad('A post cannot go from ' + statusLabel(cur.status) + ' to ' + statusLabel(b.status) + '.', 409);
       if (b.status === 'approved') return bad('Use "Client approved" to approve a post. It records how the client said yes.', 409);
       status = b.status; moved = true;
     }
   }
   const bodyChanged = body.has && body.v !== cur.body;
   if (moved && bodyChanged) return bad('Change the text and the status in separate steps.');
-  if (bodyChanged) status = editEffect(cur.status, true).status;
-  if (moved && (status === 'scheduled' || status === 'published') && cur.approved_version !== cur.version) return bad('The client has not approved this draft yet.', 409);
+  if (bodyChanged) status = editEffect(cur.status, true, { own }).status;
+  if (!own && moved && (status === 'scheduled' || status === 'published') && (!cur.client_id || cur.approved_version !== cur.version)) return bad('The client has not approved this draft yet.', 409);
   const date = sd.has ? sd.v : cur.scheduled_date, link = url.has ? (url.v || null) : cur.url;
   if (status === 'scheduled' && !date) return bad(moved ? 'Set a date first.' : 'A scheduled post needs a date.');
   let publishedAt = null;
@@ -983,8 +1104,9 @@ async function postUpdate(env, user, ctx, pid, req) {
 // A founder logs that the client said yes to the current draft. The note says how (call, message). The approval link (1.8.4) will write the same record.
 async function postApprove(env, user, pid, req) {
   const b = await readJson(req);
-  const cur = await env.DB.prepare('SELECT id, title, status, version, ref_no FROM posts WHERE id = ?').bind(pid).first();
+  const cur = await env.DB.prepare('SELECT id, title, status, version, ref_no, client_id FROM posts WHERE id = ?').bind(pid).first();
   if (!cur) return bad('Not found.', 404);
+  if (!cur.client_id) return bad(OWN_NO_APPROVAL, 409);
   const note = fld(b, 'note', 300);
   if (note.err) return bad(note.err);
   if (!note.has || note.v.length < 3) return bad('Say how the client approved, for example "said yes on the call".');
@@ -1337,8 +1459,9 @@ async function doorRevoke(env, user, cid) {
 
 // founders
 async function postLinkCreate(env, user, pid, origin) {
-  const post = await env.DB.prepare('SELECT id, status, version, title, ref_no FROM posts WHERE id = ?').bind(pid).first();
+  const post = await env.DB.prepare('SELECT id, status, version, title, ref_no, client_id FROM posts WHERE id = ?').bind(pid).first();
   if (!post) return bad('Not found.', 404);
+  if (!post.client_id) return bad(OWN_NO_APPROVAL, 409);
   if (post.status !== 'review') return bad('Send the draft for approval first, then make the link.', 409);
   const token = 'pl_' + randomHex(32), t = nowIso(), exp = linkExpiry(Date.now());
   await env.DB.batch([
@@ -2143,7 +2266,7 @@ async function postPublish(env, user, ctx, pid, req) {
   if (problem) return bad(problem, 409);
   if (!liReady(env)) return bad('LinkedIn is not set up yet.', 503);
   const t = new Date(now).toISOString(), stale = new Date(now - CLAIM_MINUTES * 60000).toISOString();
-  const claim = await env.DB.prepare("UPDATE posts SET li_started_at = ?, li_unsure = 0 WHERE id = ? AND version = ? AND approved_version = version AND status IN ('approved','scheduled') AND (li_started_at IS NULL OR li_started_at < ?) AND (li_unsure = 0 OR ? = 1)")
+  const claim = await env.DB.prepare("UPDATE posts SET li_started_at = ?, li_unsure = 0 WHERE id = ? AND version = ? AND status <> 'published' AND ((client_id IS NULL AND for_founder IS NOT NULL) OR (approved_version = version AND status IN ('approved','scheduled'))) AND (li_started_at IS NULL OR li_started_at < ?) AND (li_unsure = 0 OR ? = 1)")
     .bind(t, pid, c.post.version, stale, retry ? 1 : 0).run();
   if (!claim.meta || claim.meta.changes < 1) return bad('This post is already going out. Wait a minute.', 409);
 
@@ -2541,6 +2664,9 @@ async function route(req, env, ctx) {
     if ((m = api.match(/^\/linkedin\/clients\/([\w]+)$/)) && method === 'DELETE') return liDisconnect(env, ctx, 'client', m[1], user.login_id);
     if (api === '/delivery' && method === 'GET') return deliveryAll(env);
     if (api === '/posts' && method === 'POST') return postCreate(env, user, req);
+    if (api === '/posts/log' && method === 'POST') return postLog(env, user, req);
+    if (api === '/posts/log-file' && method === 'POST') return postLogFile(env, user, req);
+    if ((m = api.match(/^\/posts\/([\w]+)\/stats\/file$/)) && method === 'POST') return postStatsFile(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/files$/)) && method === 'POST') return fileUpload(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/files\/([\w]+)$/))) {
       if (method === 'GET') return fileGet(env, m[1], m[2]);
@@ -2694,6 +2820,7 @@ export default {
   async scheduled(event, env, ctx) {
     if (event.cron === '*/5 * * * *') {   // 1.9.5: comment reminders only
       try { await commentsTick(env); } catch (e) { await notify(env, 'errors', `Comment reminders error: ${String(e && e.message || e).slice(0, 200)}`); }
+      try { await numbersTick(env); } catch (e) { await notify(env, 'errors', `Numbers reminders error: ${String(e && e.message || e).slice(0, 200)}`); }
       return;
     }
     try {

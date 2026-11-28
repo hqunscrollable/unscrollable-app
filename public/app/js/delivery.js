@@ -10,6 +10,10 @@
   var NEXT = { draft: [['review', 'Send for approval', 1]], review: [['approved', 'Client approved'], ['feedback', 'Client asked for changes'], ['draft', 'Back to draft']],
     feedback: [['review', 'Send for approval again', 1], ['draft', 'Back to draft']], approved: [['scheduled', 'Mark scheduled', 1], ['published', 'Mark published'], ['draft', 'Back to draft']],
     scheduled: [['published', 'Mark published', 1], ['approved', 'Back to approved']], published: [] };
+  /* 1.9.6: our own posts need nobody's yes, so they go straight to Scheduled or Published. */
+  var OWN_NEXT = { draft: [['scheduled', 'Mark scheduled', 1], ['published', 'Mark published']], scheduled: [['published', 'Mark published', 1], ['draft', 'Back to draft']], published: [] };
+  ['review', 'feedback', 'approved'].forEach(function (s) { OWN_NEXT[s] = [['scheduled', 'Mark scheduled', 1], ['published', 'Mark published'], ['draft', 'Back to draft']]; });
+  function nextFor(f) { return (f.client_id ? NEXT : OWN_NEXT)[f.status] || []; }
   var TKINDS = ['First reply', 'Welcome', 'Follow-up', 'Audit', 'Other'];
   var IKINDS = [['reply', 'Reply'], ['feedback', 'Feedback'], ['approved', 'Approved'], ['note', 'Note']];
   var D = { data: null, at: 0, busy: false, err: null, post: null, tform: null, iform: false, audit: null, saving: false, out: null };
@@ -30,8 +34,8 @@
   S.inbox = [];   /* the old sample inbox must not show an unread count */
   function load(force) {
     if (D.busy || (!force && D.data && Date.now() - D.at < 4000)) return;
-    D.busy = true;
-    api('GET', '/delivery').then(function (d) { D.data = d; D.at = Date.now(); D.err = null; D.busy = false; badge(); if (!(D.post || D.tform || D.iform)) U.render(); })
+    D.busy = true; var st = Date.now();
+    api('GET', '/delivery').then(function (d) { D.data = d; D.at = st; D.err = null; D.busy = false; badge(); if (!(D.post || D.tform || D.iform) || D.pendingOpen) U.render(); })
       .catch(function (e) { D.busy = false; D.at = Date.now(); D.err = e.message === 'auth' ? null : e.message; U.render(); });
   }
   function refresh() { return api('GET', '/delivery').then(function (d) { D.data = d; D.at = Date.now(); D.err = null; badge(); U.render(); }); }
@@ -79,6 +83,10 @@
     load(false);
     var h = '<div class="stack">' + head('Posts', 'A client or one of us gives a draft. We edit it, send it for approval, and publish by hand once it is approved.', '<button type="button" class="btn pri" data-act="dvpnew">New post</button>');
     h = gate(h); if (!D.data) return h;
+    if (D.pendingOpen) {   /* wait for a list that is newer than the request, so a post made a moment ago is found */
+      var po0 = D.data.posts.filter(function (x) { return x.id === D.pendingOpen; })[0];
+      if (po0) { D.pendingOpen = null; openPost(po0); loadVersions(po0.id); } else if (D.at >= D.pendingAt) D.pendingOpen = null;
+    }
     if (D.post) { h += postCard(); setTimeout(mountPreview, 0); }
     var all = D.data.posts, t = today();
     h += '<div class="tabs" role="group" aria-label="Show">' + FILTERS.map(function (f) { return '<button type="button" data-act="dvpfilter" data-v="' + f[0] + '" aria-pressed="' + (D.filter === f[0]) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>';
@@ -123,7 +131,7 @@
     if (!locked) h += '<div class="row"><button type="button" class="btn pri" data-act="dvpsave"' + (D.saving ? ' disabled' : '') + '>' + (isNew ? 'Add post' : 'Save') + '</button>'
       + (f.id && f.status === 'draft' ? (f.confirmDel ? '<button type="button" class="btn" data-act="dvpdel" style="margin-left:auto">Yes, delete it</button>' : '<button type="button" class="btn" data-act="dvpdelask" style="margin-left:auto">Delete</button>') : '') + '</div>';
     if (f.id && !locked) h += publishBlock(f) + moves(f) + linkBlock(f);
-    if (f.id && locked) h += firstCommentBlock(f);
+    if (f.id && locked) h += numbersBlock(f) + firstCommentBlock(f);
     if (f.id) h += commentsBlock(f);
     h += '</div><div class="stack" style="gap:10px"><div class="row" style="justify-content:space-between"><b>Preview</b><div class="seg" role="group" aria-label="Preview size"><button type="button" data-act="dvpview" data-v="phone" aria-pressed="' + (D.view === 'phone') + '">Phone</button><button type="button" data-act="dvpview" data-v="desktop" aria-pressed="' + (D.view === 'desktop') + '">Desktop</button><button type="button" data-act="dvpview" data-v="both" aria-pressed="' + (D.view === 'both') + '">Both</button></div></div><div id="p_prev"></div>'
       + (f.id ? versionsBlock(f) : '') + '</div></div></div>';
@@ -131,14 +139,14 @@
   }
   function ownerNameFromSel(f) { var v = f.sel || ''; if (v.indexOf('c:') === 0) return clientName(v.slice(2)); if (v.indexOf('f:') === 0) return v.slice(2); return ''; }
   function moves(f) {
-    var nx = NEXT[f.status] || [], h = '<div><div class="eyebrow" style="margin-bottom:6px">Next step</div>';
+    var nx = nextFor(f), own = !f.client_id, h = '<div><div class="eyebrow" style="margin-bottom:6px">Next step</div>';
     if (nx.some(function (n) { return n[0] === 'published'; })) h += '<label class="f">Live LinkedIn link (needed to mark published)<input id="p_url" type="url" value="' + esc(f.url || '') + '" placeholder="https://www.linkedin.com/posts/..."></label>';
-    if (f.status === 'review') {
+    if (f.status === 'review' && !own) {
       h += D.approving ? '<div class="stack" style="gap:8px;margin:8px 0"><label class="f">How did the client approve? (call, message)<input id="p_note" maxlength="300" placeholder="Said yes on the Thursday call" autocomplete="off"></label><div class="row"><button type="button" class="btn pri" data-act="dvpapprove"' + (D.saving ? ' disabled' : '') + '>Log approval of draft ' + esc(String(f.version)) + '</button><button type="button" class="btn" data-act="dvpapprcancel">Cancel</button></div></div>'
         : '<div class="row" style="flex-wrap:wrap"><button type="button" class="btn pri" data-act="dvpapprask">Client approved</button>';
     } else h += '<div class="row" style="flex-wrap:wrap">';
-    if (!(f.status === 'review' && D.approving)) h += nx.filter(function (n) { return n[0] !== 'approved'; }).map(function (n) { return '<button type="button" class="btn' + (n[2] && f.status !== 'review' ? ' pri' : '') + '" data-act="dvpmove" data-to="' + n[0] + '"' + (D.saving ? ' disabled' : '') + '>' + esc(n[1]) + '</button>'; }).join('') + '</div>';
-    return h + '<div class="sm mut" style="margin-top:6px">Nothing can be scheduled or published until the client has approved the current draft. Saving new text makes a new draft and clears the approval.</div></div>';
+    if (!(f.status === 'review' && D.approving && !own)) h += nx.filter(function (n) { return n[0] !== 'approved'; }).map(function (n) { return '<button type="button" class="btn' + (n[2] && (own || f.status !== 'review') ? ' pri' : '') + '" data-act="dvpmove" data-to="' + n[0] + '"' + (D.saving ? ' disabled' : '') + '>' + esc(n[1]) + '</button>'; }).join('') + '</div>';
+    return h + '<div class="sm mut" style="margin-top:6px">' + (own ? 'Our own posts need no approval: schedule it or mark it published when it is live.' : 'Nothing can be scheduled or published until the client has approved the current draft. Saving new text makes a new draft and clears the approval.') + '</div></div>';
   }
 
   /* ---- Comments with set times (1.9.5) ---- */
@@ -205,7 +213,7 @@
   /* ---- Publish now (1.9.4): one press puts an approved post on the right LinkedIn ---- */
   function pubKey(f) { return f.id + ':' + f.status + ':' + f.version; }
   function publishBlock(f) {
-    if (f.status !== 'approved' && f.status !== 'scheduled') return '';
+    if (f.client_id ? (f.status !== 'approved' && f.status !== 'scheduled') : f.status === 'published') return '';
     var P = D.pub;
     if (!P || P.key !== pubKey(f)) {
       var key = pubKey(f); D.pub = { key: key, info: null };
@@ -264,7 +272,7 @@
   /* ---- approval link and comments (1.8.4) ---- */
   function untilText(iso) { try { return new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
   function linkBlock(f) {
-    if (!f.id || f.status !== 'review') return '';
+    if (!f.id || f.status !== 'review' || !f.client_id) return '';
     var h = '<div><div class="eyebrow" style="margin-bottom:6px">Approval link</div>';
     if (D.newLink && D.newLink.id === f.id) {
       h += '<label class="f">Send this to the client. It works for 24 hours, until ' + esc(untilText(D.newLink.expires_at)) + '<input id="p_link" readonly value="' + esc(D.newLink.url) + '"></label><div class="row" style="margin-top:8px"><button type="button" class="btn pri" data-act="dvpcopylink">Copy link</button><button type="button" class="btn" data-act="dvpunlink">Stop sharing</button></div>'
@@ -374,8 +382,57 @@
   U.acts.dvpfilter = function (el) { D.filter = el.getAttribute('data-v'); U.render(); };
   U.acts.dvpview = function (el) { if (!window.UNSFeed) return; D.view = window.UNSFeed.pickSize(el.getAttribute('data-v'), D.view); window.UNSFeed.saveSize(store(), VIEWKEY, D.view); U.render(); };
   U.acts.dvpnew = function () { D.post = { id: null, title: '', body: '', sel: '', owner: ME.name || 'Tabish', scheduled_date: '', post_time: '', tz: '', first_comment: '', post_type: 'text', status: 'draft', version: 1, src: 'client' }; D.cmp = null; D.approving = false; U.render(); window.scrollTo(0, 0); };
+  /* 1.9.7: other screens (Calendar, Analytics) open a post here: U.openPost(id) */
+  U.openPost = function (id) { D.pendingOpen = id; D.pendingAt = Date.now(); D.post = null; D.at = 0; U.go('posts'); load(true); window.scrollTo(0, 0); };
+
+  /* ---- Numbers (1.9.7): one gate. Type them, or upload LinkedIn's export file and every number is read from it. ---- */
+  var NB_TYPED = [['impressions', 'Impressions'], ['reactions', 'Reactions'], ['comments', 'Comments'], ['reposts', 'Reposts'], ['saves', 'Saves']];
+  var NB_FILE = [['members_reached', 'Members reached'], ['video_views', 'Video views'], ['watch_seconds', 'Watch time'], ['profile_views', 'Profile viewers'], ['followers_gained', 'Followers gained'], ['link_clicks', 'Link clicks'], ['sends', 'Sends']];
+  function fmtNum(n) { return n == null ? '' : Number(n).toLocaleString('en-US'); }
+  function watchText(s) { if (s == null) return ''; var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + 'h ' : '') + (h || m ? m + 'm ' : '') + x + 's'; }
+  function numbersBlock(f) {
+    var n = f.numbers || null, due = !n && f.published_at && Date.now() - Date.parse(f.published_at) > 864e5;
+    var h = '<div class="card tight stack" style="gap:10px' + (due ? ';border-color:var(--warn,#d97706)' : '') + '"><div class="row" style="justify-content:space-between"><div class="eyebrow">Numbers</div>'
+      + (n ? pill(n.source === 'file' ? 'From the LinkedIn file' : 'Typed in', 'good') : pill(due ? 'Add numbers' : 'No numbers yet', due ? 'warn' : 'mut')) + '</div>';
+    var two = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';
+    h += '<div style="' + two + '">' + NB_TYPED.map(function (k) { return '<label class="f">' + k[1] + '<input id="nb_' + k[0] + '" type="number" min="0" step="1" inputmode="numeric" value="' + esc(n && n[k[0]] != null ? String(n[k[0]]) : '') + '"></label>'; }).join('') + '</div>'
+      + '<div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn pri sm" data-act="dvnbsave"' + (D.saving ? ' disabled' : '') + '>Save numbers</button>'
+      + '<span class="sm mut">or</span><button type="button" class="btn sm" data-act="dvnbpick"' + (D.saving ? ' disabled' : '') + '>Upload LinkedIn file</button><input id="nb_file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden data-change="dvnbfile"></div>'
+      + '<div class="sm mut">The file fills in everything. On LinkedIn open the post, press View analytics, then Export.</div>';
+    if (n && NB_FILE.some(function (k) { return n[k[0]] != null; })) {
+      h += '<div style="' + two + '">' + NB_FILE.filter(function (k) { return n[k[0]] != null; }).map(function (k) { return '<div class="card tight" style="padding:8px 10px"><div class="sm mut">' + esc(k[1]) + '</div><b>' + esc(k[0] === 'watch_seconds' ? watchText(n[k[0]]) : fmtNum(n[k[0]])) + '</b></div>'; }).join('') + '</div>';
+    }
+    if (n && n.viewers && n.viewers.length) {
+      h += '<div><div class="sm mut" style="margin-bottom:4px">Who saw it</div><div class="stack" style="gap:2px">' + n.viewers.slice(0, 12).map(function (v) { return '<div class="row sm" style="justify-content:space-between"><span><span class="mut">' + esc(v.cat) + ':</span> ' + esc(v.value) + '</span><b>' + esc(String(v.pct)) + '%</b></div>'; }).join('') + '</div></div>';
+    }
+    return h + '</div>';
+  }
+  U.acts.dvnbsave = function () {
+    if (D.saving || !D.post) return; var id = D.post.id, n = D.post.numbers || {}, b = { profile_views: n.profile_views, dms: n.dms };
+    NB_TYPED.forEach(function (k) { b[k[0]] = val('nb_' + k[0]).trim(); });
+    D.saving = true;
+    api('PUT', '/posts/' + id + '/stats', b).then(function () { D.saving = false; U.toast('Numbers saved.'); return loadVersions(id); }).catch(fail);
+  };
+  U.acts.dvnbpick = function () { var i = document.getElementById('nb_file'); if (i) i.click(); };
+  function fileBase64(file) {
+    return new Promise(function (ok, no) {
+      var r = new FileReader(); r.onerror = function () { no(new Error('Could not read that file.')); };
+      r.onload = function () { var b = new Uint8Array(r.result), s = ''; for (var i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); ok(btoa(s)); };
+      r.readAsArrayBuffer(file);
+    });
+  }
+  U.fileBase64 = fileBase64;
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || t.id !== 'nb_file' || !D.post || !t.files || !t.files[0]) return;
+    var id = D.post.id, file = t.files[0]; t.value = '';
+    if (file.size > 60000) { U.toast('<b>Not read.</b> This file is too big for a post analytics export.'); return; }
+    D.saving = true; U.render();
+    fileBase64(file).then(function (b64) { return api('POST', '/posts/' + id + '/stats/file', { file: b64 }); })
+      .then(function () { D.saving = false; U.toast('Numbers read from the LinkedIn file.'); return loadVersions(id); }).catch(fail);
+  });
+
   function openPost(p) { D.post = Object.assign({}, p, { versions: null }); D.cmp = null; D.approving = false; }
-  function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; D.post.files = r.files || []; D.post.comment_plan = r.comment_plan || []; D.cp = null; U.render(); } }).catch(function () {}); }
+  function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; D.post.files = r.files || []; D.post.comment_plan = r.comment_plan || []; D.post.numbers = r.numbers || null; D.cp = null; U.render(); } }).catch(function () {}); }
   U.acts.dvpopen = function (el) { var id = el.getAttribute('data-id'), p = D.data.posts.filter(function (x) { return x.id === id; })[0]; if (!p) return; openPost(p); U.render(); window.scrollTo(0, 0); loadVersions(id); };
   U.acts.dvpclose = function () { D.post = null; D.cmp = null; D.approving = false; U.render(); };
   /* keep the live preview and the counter in step with what is typed, without redrawing the form */

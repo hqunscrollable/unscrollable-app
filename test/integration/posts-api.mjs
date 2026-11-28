@@ -82,7 +82,7 @@ for (const [u, name] of [['http://www.linkedin.com/posts/x', 'http link'], ['htt
 r = await move(id, 'published'); ok('published needs a link', r.s === 400);
 r = await move(id, 'published', { url: 'https://www.linkedin.com/posts/live-1' }); ok('scheduled to published with a link', r.s === 200, r);
 p = await get(id); ok('published post keeps its link and has a published time', p.status === 'published' && p.url === 'https://www.linkedin.com/posts/live-1' && !!p.published_at);
-r = await call(tab, 'GET', '/calendar?from=' + D(1) + '&to=' + D(4)); ok('published post leaves the calendar', !r.j.items.some(i => i.kind === 'post' && i.ref === id));
+r = await call(tab, 'GET', '/calendar?from=' + D(1) + '&to=' + D(4)); ok('1.9.7: a published post stays on the calendar, marked live', r.j.items.some(i => i.kind === 'post' && i.ref === id && i.status === 'published'));
 for (const [b, name] of [[{ body: 'sneaky' }, 'text'], [{ title: 'sneaky' }, 'title'], [{ post_time: '11:00' }, 'time'], [{ for_founder: 'Ali' }, 'owner']]) { r = await call(tab, 'PATCH', '/posts/' + id, b); ok('published post is locked for ' + name, r.s === 409); }
 r = await move(id, 'draft'); ok('published cannot go back', r.s === 409);
 r = await call(tab, 'POST', '/posts/' + id + '/approve', { note: 'Approve a published post' }); ok('a published post cannot be approved again', r.s === 409);

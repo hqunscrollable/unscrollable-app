@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { STAT_KEYS, cleanStats, statTotals, teamToday } from '../../src/stats.js';
 
 test('the six numbers we keep per post', () => {
-  assert.deepEqual(STAT_KEYS, ['impressions', 'reactions', 'comments', 'reposts', 'profile_views', 'dms']);
+  assert.deepEqual(STAT_KEYS, ['impressions', 'reactions', 'comments', 'reposts', 'saves', 'profile_views', 'dms']);
 });
 test('cleanStats: whole numbers and digit strings are kept, blanks become empty', () => {
   const r = cleanStats({ impressions: 1200, reactions: '45', comments: '', reposts: null, profile_views: 0 });
-  assert.deepEqual(r.v, { impressions: 1200, reactions: 45, comments: null, reposts: null, profile_views: 0, dms: null });
+  assert.deepEqual(r.v, { impressions: 1200, reactions: 45, comments: null, reposts: null, saves: null, profile_views: 0, dms: null });
 });
 test('cleanStats: at least one number', () => {
   assert.ok(cleanStats({}).err);

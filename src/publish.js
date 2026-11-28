@@ -32,8 +32,10 @@ export function publishTarget(post) {
 /** Why this post cannot go out now, in plain words, or null when it can. */
 export function publishProblem({ post, conn, images = [], pdfs = [], now = Date.now(), retryUnsure = false }) {
   if (post.status === 'published') return 'This post is already live.';
-  if (post.status !== 'approved' && post.status !== 'scheduled') return 'Only an approved post can go out.';
-  if (post.approved_version == null || post.approved_version !== post.version) return 'This draft has not been approved yet.';
+  if (post.client_id || !post.for_founder) {   // 1.9.6: only client posts need the client's yes
+    if (post.status !== 'approved' && post.status !== 'scheduled') return 'Only an approved post can go out.';
+    if (post.approved_version == null || post.approved_version !== post.version) return 'This draft has not been approved yet.';
+  }
   if (post.li_started_at && ms(post.li_started_at) > now - CLAIM_MINUTES * 60000) return 'This post is already going out. Wait a minute.';
   if (post.li_unsure && retryUnsure !== true) return 'We could not tell if the last try went out. Check LinkedIn first.';
   if (!conn) return 'This LinkedIn is not connected.';

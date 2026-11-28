@@ -13,11 +13,24 @@ const MOVES = {
   scheduled: ['published', 'approved'],
   published: []
 };
-export const canMove = (from, to) => typeof from === 'string' && typeof to === 'string' && Object.prototype.hasOwnProperty.call(MOVES, from) && MOVES[from].includes(to);
+// 1.9.6: our own posts (a founder's, not a client's) need nobody's yes, so they skip review and approval.
+const OWN_MOVES = {
+  draft: ['scheduled', 'published'],
+  review: ['draft', 'scheduled', 'published'],
+  feedback: ['draft', 'scheduled', 'published'],
+  approved: ['draft', 'scheduled', 'published'],
+  scheduled: ['published', 'draft'],
+  published: []
+};
+export const canMove = (from, to, opt) => {
+  const M = opt && opt.own === true ? OWN_MOVES : MOVES;
+  return typeof from === 'string' && typeof to === 'string' && Object.prototype.hasOwnProperty.call(M, from) && M[from].includes(to);
+};
 
 /** What editing the text does. Published posts are locked. Changing text that was in review, approved or scheduled sends it back to draft. */
-export function editEffect(status, bodyChanged) {
+export function editEffect(status, bodyChanged, opt) {
   if (status === 'published') return { allowed: false, status };
+  if (opt && opt.own === true) return { allowed: true, status };   // 1.9.6: nobody approved our own post, so an edit changes nothing
   if (bodyChanged && (status === 'review' || status === 'approved' || status === 'scheduled')) return { allowed: true, status: 'draft' };
   return { allowed: true, status };
 }

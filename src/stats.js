@@ -1,8 +1,8 @@
 // Post numbers and team numbers (1.9.0). Pure functions, unit tested. Numbers are typed in by a founder from LinkedIn, never scraped.
 import { isRealDate, addDays } from './validate.js';
 
-export const STAT_KEYS = ['impressions', 'reactions', 'comments', 'reposts', 'profile_views', 'dms'];
-const LABEL = { impressions: 'impressions', reactions: 'reactions', comments: 'comments', reposts: 'reposts', profile_views: 'profile views', dms: 'DMs' };
+export const STAT_KEYS = ['impressions', 'reactions', 'comments', 'reposts', 'saves', 'profile_views', 'dms'];   // 1.9.7: saves
+const LABEL = { impressions: 'impressions', reactions: 'reactions', comments: 'comments', reposts: 'reposts', saves: 'saves', profile_views: 'profile views', dms: 'DMs' };
 const MAX = 1e9;
 
 /** One number: absent, null or blank -> null; a whole number from 0 to a billion (or the same written in digits) -> that number; anything else -> error. */

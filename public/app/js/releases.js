@@ -1,6 +1,16 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.7', date: '28 Nov 2026', title: 'A posts calendar, and post numbers from the LinkedIn file',
+    what: 'The Calendar now shows everyone\'s posts, live and planned. Tap a day to log a post that is already on LinkedIn or schedule new ones. Each live post has one place for its numbers: type them, or upload the LinkedIn export and every number is read from it.',
+    does: 'Each person has a colour on the month, clients are grey. Tap a day, then Log a past post (paste the link, or log it straight from the LinkedIn file) or Schedule a post, and add as many as you like on one day. Open a live post: the Numbers box takes impressions, reactions, comments, reposts and saves, or the LinkedIn file, which also brings members reached, video views, watch time, profile viewers, followers gained, link clicks and who saw it. A post live for a day with no numbers puts one reminder in the Inbox.',
+    friction: 'No more typing numbers off a screenshot, and no more guessing who posted what on which day.',
+    where: 'Calendar: tap a day. Posts: open a live post, the Numbers box. Analytics: Post results, the File button.' },
+  { v: '1.9.6', date: '28 Nov 2026', title: 'Our own posts skip approval',
+    what: 'Posts for Tabish, Ali and Mehak no longer need an approval step. Client posts still do.',
+    does: 'Open one of our own drafts: Next step offers Mark scheduled and Mark published straight away, and Publish now works on it. Editing a scheduled post of ours keeps it scheduled.',
+    friction: 'No more approving our own posts to ourselves.',
+    where: 'Posts: open any of our own posts, the Next step box.' },
   { v: '1.9.5', date: '28 Nov 2026', title: 'Comments with set times, and reminders when each is due',
     what: 'Plan up to five comments for a post, each a set number of minutes after it goes live, and mark one to pin. The app reminds the right person when each one is due.',
     does: 'In the post editor, the Comments block holds each comment, its minutes after live and Pin this one. The client sees them on the approval link and approves them with the post. Once the post is live, the app checks every 5 minutes: for our own posts you get an Inbox line and a Discord alert; for client posts the client sees Comments to post now on her door, with Copy, Done and Done and pinned, and you get a copy. Anything still open 30 minutes later gets one more nudge. LinkedIn does not let apps post or pin comments yet, so the comment itself is still posted by hand.',

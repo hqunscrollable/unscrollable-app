@@ -134,3 +134,9 @@ Tests and security (failing test first)
 - Founders only in the app; contractors, Claude tokens, missing x-uns and bad origin refused. HTML in comment text shown as text everywhere, including Discord.
 
 Needs from Tabish: nothing new. No LinkedIn change, no secrets.
+
+## Phase 5d: Own posts, posts calendar and post numbers (28 Nov 2026, builds 1.9.6 and 1.9.7)
+- 1.9.6: our own posts (Tabish, Ali, Mehak) skip approval. Client posts keep it.
+- 1.9.7: the Calendar shows everyone's posts with a colour per person and our events, no Show checkboxes. Tap a day to log a past post (link or the LinkedIn export file) or schedule several posts that day.
+- 1.9.7: one Numbers box per live post: typed (impressions, reactions, comments, reposts, saves) or read from the LinkedIn single post analytics export (all of those plus reach, video, profile, followers, link clicks, sends, who saw it). A reminder 24 hours after going live. Migration 0023.
+- Next, 1.9.8: post editor upgrade (Bold, Italic, Underline, Strikethrough, lists, counts, feed-style preview with Like, Comment, Repost, Send), our own build, inspired by the linkedinpreview.com page Tabish shared.
