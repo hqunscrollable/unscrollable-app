@@ -1,10 +1,10 @@
 {
   "updated": "2026-11-28",
-  "live": "1.9.11",
+  "live": "1.9.12",
   "built": "1.9.12",
   "next": "2.0.0",
   "pending_on_pc": [
-    "Reload the Save to UNS button: in chrome://extensions press Remove on Save to UNS, then Load unpacked and pick D:\\Unscrollable\\unscrollable-app\\extension (from then on a code change only needs the reload arrow). Refresh LinkedIn and press Save to UNS on a post",
+    "Reload the Save to UNS button: in chrome://extensions press Remove on Save to UNS, then Load unpacked and pick D:\\Unscrollable\\unscrollable-app\\extension (after that, updates only need the reload arrow). Paste the key again. Then on LinkedIn press Inspiration or Save to UNS under a post and tell Claude what it says",
     "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
     "Live check of 1.9.9: open a draft, select a few words and press B, then check the preview and the count on your phone",
     "Live check of 1.9.8: open your 29 Oct post, set its type and add its visual, pick Hit, OK or Miss with a note, then look at Analytics, What worked",
@@ -18,7 +18,7 @@
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.11 is live. Built: 1.9.12 Inspiration (posts we like from anyone, saved with the button) with 1.9.11.1 (the button fixed for LinkedIn's new feed).",
+  "right_now": "1.9.12 is live (28 Nov 2026, version 5c419f20), with 1.9.11.1: Inspiration (posts we like from anyone, saved with the Chrome button) and the button fixed for LinkedIn's new feed.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -360,15 +360,15 @@
     },
     {
       "name": "Save to UNS works on LinkedIn's new feed (Nov 2026)",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.9.11.1",
-      "note": "LinkedIn's new feed has no post id in its tags (a data-linkedin-activity-urn tag seen there comes from another extension Tabish uses). The id sits in the card's own page data, for example reactionState-urn:li:activity:<id>; page.js (runs in the page) reads it and marks the card. Text from the new expandable text box, author from the last named profile link before the text, the button on its own line under Like, Comment, Repost. Checked read-only on Tabish's real feed in his Chrome: ids found for every post (all matching), full text present, post images found. The full save has not been pressed on the real page yet."
+      "note": "LinkedIn's new feed has no post id in its tags (a data-linkedin-activity-urn tag seen there comes from another extension Tabish uses). The id sits in the card's own page data, for example reactionState-urn:li:activity:<id>; page.js (runs in the page) reads it and marks the card. Text from the new expandable text box, author from the last named profile link before the text, the button on its own line under Like, Comment, Repost. Checked read-only on Tabish's real feed in his Chrome: ids found for every post (all matching), full text present, post images found. The full save has not been pressed on the real page yet. Live since 28 Nov 2026 (version 5c419f20)."
     },
     {
       "name": "Inspiration: posts we like from anyone on LinkedIn, saved with the button, tagged, and used to start drafts",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.9.12",
-      "note": "The Chrome button has two parts: Inspiration (any post we like) and Save to UNS (ours or a client's). A post by someone who is not us or a client goes to Inspiration on its own, with an It is ours option. The Inspiration screen (Delivery menu) lists each idea with its image, author, date, text, a tag (Hook, Format, Topic, Visual) and why we liked it (both save on their own); filters by tag and by who saved it; Use this starts an empty draft for one of us or a client, linked to the idea, and the idea shows how often it was used. Kept apart: never on a client door, never in our numbers. Founders only. Migration 0026. Button version 1.1.0: reload it in chrome://extensions."
+      "note": "The Chrome button has two parts: Inspiration (any post we like) and Save to UNS (ours or a client's). A post by someone who is not us or a client goes to Inspiration on its own, with an It is ours option. The Inspiration screen (Delivery menu) lists each idea with its image, author, date, text, a tag (Hook, Format, Topic, Visual) and why we liked it (both save on their own); filters by tag and by who saved it; Use this starts an empty draft for one of us or a client, linked to the idea, and the idea shows how often it was used. Kept apart: never on a client door, never in our numbers. Founders only. Migration 0026. Button version 1.1.0: reload it in chrome://extensions. Live since 28 Nov 2026 (version 5c419f20)."
     }
   ],
   "risks": [
@@ -382,6 +382,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.11.1 and 1.9.12 live (28 Nov 2026): migration 0026 applied, version 5c419f20",
     "1.9.12 built (28 Nov 2026): Inspiration. Migration 0026",
     "1.9.11.1 built (28 Nov 2026): Save to UNS fixed for LinkedIn's new feed. Not deployed",
     "1.9.11 live (28 Nov 2026): no migration, version 2e91a407",
