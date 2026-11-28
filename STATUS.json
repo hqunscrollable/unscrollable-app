@@ -1,10 +1,10 @@
 {
   "updated": "2026-11-28",
-  "live": "1.9.12",
+  "live": "1.9.12.1",
   "built": "1.9.12.2",
   "next": "2.0.0",
   "pending_on_pc": [
-    "Deploy 1.9.12.1 (Claude can do it when you say): no database change, just npx wrangler deploy. The button itself does not change",
+    "Deploy 1.9.12.2 (Claude can do it when you say): no database change, just npx wrangler deploy. Then download the button again from My account and press reload on Save to UNS in chrome://extensions",
     "Reload the Save to UNS button: in chrome://extensions press Remove on Save to UNS, then Load unpacked and pick D:\\Unscrollable\\unscrollable-app\\extension (after that, updates only need the reload arrow). Paste the key again. Then on LinkedIn press Inspiration or Save to UNS under a post and tell Claude what it says",
     "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
     "Live check of 1.9.9: open a draft, select a few words and press B, then check the preview and the count on your phone",
@@ -19,7 +19,7 @@
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.12 is live. Built, not deployed: 1.9.12.1, Save to UNS never makes a copy of a post published with Publish now (LinkedIn gives one post two ids), the LinkedIn export file is accepted for such posts, and live posts can be removed from UNS. The copy PO-0010 was deleted from the live app on 28 Nov with Tabish's yes.",
+  "right_now": "1.9.12.1 is live (28 Nov 2026, version 3f71d86b): Save to UNS never copies a post published with Publish now, and live posts can be removed from UNS. Built, not deployed: 1.9.12.2, Inspiration first in the button picker. Then reload the button in chrome://extensions.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -373,9 +373,9 @@
     },
     {
       "name": "One post, two LinkedIn ids: no copies, and Remove from UNS for live posts",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.9.12.1",
-      "note": "Found when Save to UNS made PO-0010, a copy of PO-0006 \"Satire\" (published with Publish now). LinkedIn gives one post a share id (what Publish now gets back) and an activity id (what the feed shows), seconds apart. The app now treats two ids made within 2 minutes as the same post, for the same person or client when known: Save to UNS fills in what is missing and says Already in UNS; Log a past post refuses the copy; the LinkedIn export file is accepted. Live posts can be removed from UNS (founders, a confirm step; numbers, drafts, plan and comments go with it; LinkedIn keeps the post). PO-0010 deleted from the live database on 28 Nov 2026 after a backup, with Tabish's yes. No database change. Tested: unit and the two ids and delete API checks."
+      "note": "Found when Save to UNS made PO-0010, a copy of PO-0006 \"Satire\" (published with Publish now). LinkedIn gives one post a share id (what Publish now gets back) and an activity id (what the feed shows), seconds apart. The app now treats two ids made within 2 minutes as the same post, for the same person or client when known: Save to UNS fills in what is missing and says Already in UNS; Log a past post refuses the copy; the LinkedIn export file is accepted. Live posts can be removed from UNS (founders, a confirm step; numbers, drafts, plan and comments go with it; LinkedIn keeps the post). PO-0010 deleted from the live database on 28 Nov 2026 after a backup, with Tabish's yes. No database change. Tested: unit and the two ids and delete API checks. Live since 28 Nov 2026 (version 3f71d86b)."
     },
     {
       "name": "Inspiration is always a choice in the Save to UNS \"whose post\" picker",
@@ -395,6 +395,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.12.1 live (28 Nov 2026): deployed from a clean checkout of fe4eeec, no migration, version 3f71d86b. 1.9.12.2 built, not deployed",
     "1.9.12.2 built (28 Nov 2026): Inspiration first in the button picker. Button 1.1.1. Not deployed",
     "1.9.12.1 built (28 Nov 2026): no copies from LinkedIn's two ids; Remove from UNS for live posts. PO-0010 deleted from live. Not deployed",
     "1.9.11.1 and 1.9.12 live (28 Nov 2026): migration 0026 applied, version 5c419f20",
