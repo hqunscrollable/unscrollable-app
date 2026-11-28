@@ -11,6 +11,8 @@ import { computeAnalytics, mondayOf, FOUNDERS } from './analytics.js';
 import { cleanStats, statTotals, teamToday, STAT_KEYS } from './stats.js';
 import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.js';
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
+import { newType, liveEditProblem } from './delivery.js';
+import { cleanTakeaway, typeResults } from './stats.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
 import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
@@ -771,7 +773,7 @@ async function analyticsAll(env, url) {
   const out = computeAnalytics({ today, owner, leads: ld.results, leadEvents: le.results, tasks: tk.results, clients: cl.results, events: ev.results, posts: po.results, inbox: ib.results, audits: au.results, templates: tp.results });
   // 1.9.0: post results (the old Stats screen, now real) and the team's Watchlist comments (moved off the Leads screen)
   const [pr, cn, wc, tg] = await Promise.all([
-    env.DB.prepare("SELECT p.id, p.ref_no, p.title, p.body, p.owner, p.for_founder, p.client_id, p.published_at, p.url, s.impressions, s.reactions, s.comments, s.reposts, s.saves, s.profile_views, s.dms, s.updated_at AS stats_at FROM posts p LEFT JOIN post_stats s ON s.post_id = p.id WHERE p.status = 'published' ORDER BY p.published_at DESC LIMIT 500").all(),
+    env.DB.prepare("SELECT p.id, p.ref_no, p.title, p.body, p.owner, p.for_founder, p.client_id, p.published_at, p.url, p.post_type, p.verdict, p.takeaway, s.impressions, s.reactions, s.comments, s.reposts, s.saves, s.profile_views, s.dms, s.updated_at AS stats_at FROM posts p LEFT JOIN post_stats s ON s.post_id = p.id WHERE p.status = 'published' ORDER BY p.published_at DESC LIMIT 500").all(),
     env.DB.prepare('SELECT id, name FROM clients').all(),
     env.DB.prepare('SELECT day, by FROM watch_comments WHERE day >= ?').bind(addDay(today, -6)).all(),
     env.DB.prepare("SELECT value FROM app_settings WHERE key = 'watch_target'").first()
@@ -779,8 +781,9 @@ async function analyticsAll(env, url) {
   const cname = new Map(cn.results.map((c) => [c.id, c.name]));
   const whoOf = (x) => x.client_id ? (cname.get(x.client_id) || 'Client') : (x.for_founder || x.owner);
   const mineP = pr.results.filter((x) => owner === 'All' || (x.client_id ? x.owner === owner : (x.for_founder || x.owner) === owner));
-  const posts = mineP.map((x) => ({ id: x.id, ref: refLabel(x.ref_no), title: x.title, label: postLabel(x.body), who: whoOf(x), client: !!x.client_id, published_at: x.published_at, url: x.url, numbers: x.stats_at ? numbersOf(x) : null, stats_at: x.stats_at || null }));
-  out.results = { totals: statTotals(posts.filter((x) => x.numbers).map((x) => x.numbers)), posts };
+  const posts = mineP.map((x) => ({ id: x.id, ref: refLabel(x.ref_no), title: x.title, label: postLabel(x.body), who: whoOf(x), client: !!x.client_id, published_at: x.published_at, url: x.url, numbers: x.stats_at ? numbersOf(x) : null, type: newType(x.post_type), verdict: x.verdict || null, takeaway: x.takeaway || null, stats_at: x.stats_at || null }));
+  out.results = { totals: statTotals(posts.filter((x) => x.numbers).map((x) => x.numbers)), posts,
+    by_type: typeResults(mineP.map((x) => ({ post_type: x.post_type, verdict: x.verdict, ...(x.stats_at ? { impressions: x.impressions, reactions: x.reactions, comments: x.comments, reposts: x.reposts, saves: x.saves } : {}) }))) };   // 1.9.8: what worked
   out.team = teamToday({ comments: wc.results, owners: FOUNDERS, today, target: +(tg && tg.value) || 25 });
   return json(out);
 }
@@ -835,8 +838,8 @@ async function whoseFields(env, b) {
 async function insertLogged(env, user, w, { url, date, time, tz, title, body, publishedAt }) {
   const pid = id('po_'), t = nowIso(), ids = postIdsOf(url);
   const r = await env.DB.batch([
-    env.DB.prepare('INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,scheduled_date,post_time,tz,post_type,version,ref_no,url,published_at,numbers_nudged_at,created_by,created_at,updated_at) '
-      + "SELECT ?,?,?,?,?,'published',?,?,?,?,'text',1,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM posts WHERE " + ids.map(() => LI_MATCH).join(' OR ') + ')')
+    env.DB.prepare('INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,scheduled_date,post_time,tz,post_type,version,ref_no,url,published_at,numbers_nudged_at,created_by,created_at,updated_at,logged) '
+      + "SELECT ?,?,?,?,?,'published',?,?,?,?,'text',1,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?,?,?,?,1 WHERE NOT EXISTS (SELECT 1 FROM posts WHERE " + ids.map(() => LI_MATCH).join(' OR ') + ')')
       .bind(pid, w.client_id, w.for_founder, title, body, ownerOf(user), date, time, tz, url, publishedAt, 'logged', ownerOf(user), t, t, ...ids),
     env.DB.prepare("INSERT INTO post_versions(post_id,n,body,at,by,source) SELECT ?, 1, ?, ?, ?, 'us' WHERE EXISTS (SELECT 1 FROM posts WHERE id = ?)").bind(pid, body, t, ownerOf(user), pid)
   ]);
@@ -957,7 +960,7 @@ async function deliveryAll(env) {
 function safeList(s) { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; } }
 
 // ----- posts
-const postOut = (p) => ({ ...p, ref: refLabel(p.ref_no) });
+const postOut = (p) => ({ ...p, ref: refLabel(p.ref_no), post_type: newType(p.post_type), logged: p.logged === 1 || p.logged === true });
 function fldFounder(b) {
   if (!('for_founder' in b)) return { has: false };
   if (b.for_founder === null || b.for_founder === '') return { has: true, v: null };
@@ -1025,12 +1028,42 @@ async function postCompare(env, pid, url) {
   if (!x || !y) return bad('That draft was not found.', 404);
   return json({ from: +a, to: +c, ops: wordDiff(x.body, y.body) });
 }
+// 1.9.8: a live post can still be finished: its type, title, text and who wrote it. The text changes in place, no new draft.
+async function postLiveUpdate(env, user, cur, b) {
+  const problem = liveEditProblem(b); if (problem) return bad(problem, 409);
+  const title = fld(b, 'title', 160), body = fld(b, 'body', 3000, false), ty = fldType(b), ow = fldOwner(b);
+  const err = firstErr(title, body, ty, ow); if (err) return bad(err);
+  if (title.has && !title.v) return bad('Title needed.');
+  const set = [], vals = [], t = nowIso();
+  if (title.has) { set.push('title = ?'); vals.push(title.v); }
+  if (body.has) { set.push('body = ?'); vals.push(body.v); }
+  if (ty.has) { set.push('post_type = ?'); vals.push(ty.v); }
+  if (ow.has) { set.push('owner = ?'); vals.push(ow.v); }
+  if (!set.length) return bad('Nothing to change.');
+  set.push('updated_at = ?'); vals.push(t);
+  const stmts = [env.DB.prepare('UPDATE posts SET ' + set.join(', ') + " WHERE id = ? AND status = 'published'").bind(...vals, cur.id)];
+  if (body.has) stmts.push(env.DB.prepare('UPDATE post_versions SET body = ? WHERE post_id = ? AND n = ?').bind(body.v, cur.id, cur.version));
+  await env.DB.batch(stmts);
+  await log(env, user.login_id, 'post_live_edit', 'post', cur.id, Object.keys(b).join(','));
+  return json({ ok: true });
+}
+async function postTakeaway(env, user, pid, req) {
+  const b = await readJson(req);
+  const post = await env.DB.prepare('SELECT id, status FROM posts WHERE id = ?').bind(pid).first();
+  if (!post) return bad('Not found.', 404);
+  if (post.status !== 'published') return bad('Add the takeaway once the post is live.', 409);
+  const r = cleanTakeaway(b); if (r.err) return bad(r.err);
+  const t = nowIso(), set = r.v.verdict || r.v.note;
+  await env.DB.prepare('UPDATE posts SET verdict = ?, takeaway = ?, takeaway_by = ?, takeaway_at = ? WHERE id = ?').bind(r.v.verdict, r.v.note, set ? ownerOf(user) : null, set ? t : null, pid).run();
+  await log(env, user.login_id, 'post_takeaway', 'post', pid, r.v.verdict || 'cleared');
+  return json({ ok: true, verdict: r.v.verdict, takeaway: r.v.note });
+}
 const OWN_NO_APPROVAL = 'Our own posts need no approval. Schedule or publish it straight away.';
 async function postUpdate(env, user, ctx, pid, req) {
   const b = await readJson(req);
   const cur = await env.DB.prepare('SELECT * FROM posts WHERE id = ?').bind(pid).first();
   if (!cur) return bad('Not found.', 404);
-  if (cur.status === 'published') return bad('A published post is locked.', 409);
+  if (cur.status === 'published') return postLiveUpdate(env, user, cur, b);
   // 1.9.4: while Publish now is sending this post, nothing may change it (text, status, a hand-pasted link).
   if (cur.li_started_at && Date.parse(cur.li_started_at) > Date.now() - CLAIM_MINUTES * 60000) return bad('This post is going out to LinkedIn right now. Wait a minute.', 409);
   const title = fld(b, 'title', 160), body = fld(b, 'body', 3000, false), ow = fldOwner(b), sd = fldDate(b, 'scheduled_date'), url = fld(b, 'url', 300), fc = fld(b, 'first_comment', 1250, false);
@@ -1497,7 +1530,7 @@ async function postCommentUpdate(env, pid, cid, req) {
 
 // ---------- post files: images and PDFs (1.8.5) ----------
 const FILE_COLS = 'id, kind, mime, size, name, w, h, position';
-const canChangeFiles = (status) => status === 'draft' || status === 'feedback';
+const canChangeFiles = (status) => status === 'draft' || status === 'feedback' || status === 'published';   // 1.9.8: live posts can get their visual after the fact
 async function filesOf(env, pid, version) {
   return (await env.DB.prepare('SELECT ' + FILE_COLS + ' FROM post_files WHERE post_id = ? AND version = ? ORDER BY position, created_at').bind(pid, version).all()).results;
 }
@@ -1539,7 +1572,7 @@ async function fileUpload(env, user, pid, req) {
     WHERE (SELECT COUNT(*) FROM post_files WHERE post_id = ? AND version = ? AND kind = 'pdf') = 0
       AND (? = 'image' OR (SELECT COUNT(*) FROM post_files WHERE post_id = ? AND version = ?) = 0)
       AND (SELECT COUNT(*) FROM post_files WHERE post_id = ? AND version = ?) < ?
-      AND (SELECT status FROM posts WHERE id = ?) IN ('draft','feedback') AND (SELECT version FROM posts WHERE id = ?) = ?`)
+      AND (SELECT status FROM posts WHERE id = ?) IN ('draft','feedback','published') AND (SELECT version FROM posts WHERE id = ?) = ?`)
     .bind(fid, pid, v, kind, mime, buf.length, name, key, w, h, pid, v, ownerOf(user), t, pid, v, kind, pid, v, pid, v, MAX_IMAGES, pid, pid, v).run();
   if (!ins.meta || ins.meta.changes < 1) { await env.FILES.delete(key); return bad('That file does not fit on this post (one PDF, or up to 20 images).', 409); }
   await log(env, user.login_id, 'post_file_added', 'post', pid, kind + ' ' + name);
@@ -2685,6 +2718,7 @@ async function route(req, env, ctx) {
     if ((m = api.match(/^\/posts\/([\w]+)\/comments\/([\w]+)$/)) && method === 'PATCH') return postCommentUpdate(env, m[1], m[2], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/approve$/)) && method === 'POST') return postApprove(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/stats$/)) && method === 'PUT') return postStatsSave(env, user, m[1], req);
+    if ((m = api.match(/^\/posts\/([\w]+)\/takeaway$/)) && method === 'PUT') return postTakeaway(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/publish$/))) {
       if (method === 'GET') return publishInfo(env, user, m[1]);
       if (method === 'POST') return postPublish(env, user, ctx, m[1], req);

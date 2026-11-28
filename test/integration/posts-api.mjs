@@ -17,10 +17,10 @@ r = await call(tab, 'POST', '/posts', { title: '', body: 'x', client_id: cid });
 for (const f of ['Tabish', 'Ali', 'Mehak']) { r = await call(tab, 'POST', '/posts', { title: 'Own ' + f, body: 'x', for_founder: f }); ok('each founder has their own posts: ' + f, r.s === 200); const p = await get(r.j.id); ok('founder post is saved with that founder and no client', p.for_founder === f && !p.client_id, p); await call(tab, 'DELETE', '/posts/' + r.j.id); }
 
 // ---- create from the client's draft
-r = await call(tab, 'POST', '/posts', { title: '  Press release  ', body: 'Client words here', client_id: cid, source: 'client', scheduled_date: D(3), post_time: '09:30', tz: 'Europe/Copenhagen', first_comment: 'Playbook link below', post_type: 'pdf' }); const id = r.j.id;
+r = await call(tab, 'POST', '/posts', { title: '  Press release  ', body: 'Client words here', client_id: cid, source: 'client', scheduled_date: D(3), post_time: '09:30', tz: 'Europe/Copenhagen', first_comment: 'Playbook link below', post_type: 'carousel' }); const id = r.j.id;
 ok('post created with a reference', r.s === 200 && /^po_/.test(id) && /^PO-\d{4,}$/.test(r.j.ref), r);
 let p = await get(id);
-ok('saved after reload: client, title, time, zone, first comment, type, version 1', p && p.client_id === cid && !p.for_founder && p.title === 'Press release' && p.post_time === '09:30' && p.tz === 'Europe/Copenhagen' && p.first_comment === 'Playbook link below' && p.post_type === 'pdf' && p.version === 1 && p.status === 'draft' && p.ref === r.j.ref, p);
+ok('saved after reload: client, title, time, zone, first comment, type, version 1', p && p.client_id === cid && !p.for_founder && p.title === 'Press release' && p.post_time === '09:30' && p.tz === 'Europe/Copenhagen' && p.first_comment === 'Playbook link below' && p.post_type === 'carousel' && p.version === 1 && p.status === 'draft' && p.ref === r.j.ref, p);
 r = await call(tab, 'GET', '/posts/' + id); ok('Draft 1 is labelled from the client', r.j.versions.length === 1 && r.j.versions[0].source === 'client' && r.j.versions[0].body === 'Client words here', r.j);
 ok('the post carries its reference in the single post view too', r.j.post.ref === p.ref);
 const r2 = await call(tab, 'POST', '/posts', { title: 'Second', body: 'x', client_id: cid }); const id2 = r2.j.id; const n1 = +p.ref.slice(3), n2 = +r2.j.ref.slice(3);
@@ -32,7 +32,7 @@ r = await call(tab, 'POST', '/posts', { title: 'Default source', body: 'x', clie
 r = await call(tab, 'POST', '/posts', { title: 'Own default', body: 'x', for_founder: 'Mehak' }); q = await call(tab, 'GET', '/posts/' + r.j.id); ok('for a founder post, Draft 1 defaults to us', q.j.versions[0].source === 'us'); await call(tab, 'DELETE', '/posts/' + r.j.id);
 
 // ---- validation of the new fields
-for (const [k, v, name] of [['post_time', '25:00', 'bad time'], ['post_time', '9:30', 'time without a leading zero'], ['tz', 'Mars/Base', 'unknown time zone'], ['tz', 'Asia/Karachi; DROP TABLE posts', 'injected time zone'], ['post_type', 'video', 'unknown type'], ['source', 'robot', 'unknown source'], ['scheduled_date', '2026-02-31', 'impossible date']]) {
+for (const [k, v, name] of [['post_time', '25:00', 'bad time'], ['post_time', '9:30', 'time without a leading zero'], ['tz', 'Mars/Base', 'unknown time zone'], ['tz', 'Asia/Karachi; DROP TABLE posts', 'injected time zone'], ['post_type', 'reel', 'unknown type'], ['source', 'robot', 'unknown source'], ['scheduled_date', '2026-02-31', 'impossible date']]) {
   r = await call(tab, 'POST', '/posts', { title: 'x', body: 'x', client_id: cid, [k]: v }); ok(name + ' refused', r.s === 400, r);
 }
 r = await call(tab, 'POST', '/posts', { title: 'x', body: 'b'.repeat(20000), client_id: cid, first_comment: 'c'.repeat(5000) }); const bigId = r.j.id; p = await get(bigId);
@@ -83,7 +83,8 @@ r = await move(id, 'published'); ok('published needs a link', r.s === 400);
 r = await move(id, 'published', { url: 'https://www.linkedin.com/posts/live-1' }); ok('scheduled to published with a link', r.s === 200, r);
 p = await get(id); ok('published post keeps its link and has a published time', p.status === 'published' && p.url === 'https://www.linkedin.com/posts/live-1' && !!p.published_at);
 r = await call(tab, 'GET', '/calendar?from=' + D(1) + '&to=' + D(4)); ok('1.9.7: a published post stays on the calendar, marked live', r.j.items.some(i => i.kind === 'post' && i.ref === id && i.status === 'published'));
-for (const [b, name] of [[{ body: 'sneaky' }, 'text'], [{ title: 'sneaky' }, 'title'], [{ post_time: '11:00' }, 'time'], [{ for_founder: 'Ali' }, 'owner']]) { r = await call(tab, 'PATCH', '/posts/' + id, b); ok('published post is locked for ' + name, r.s === 409); }
+for (const [b, name] of [[{ post_time: '11:00' }, 'time'], [{ for_founder: 'Ali' }, 'owner'], [{ url: 'https://www.linkedin.com/posts/other' }, 'link']]) { r = await call(tab, 'PATCH', '/posts/' + id, b); ok('published post is locked for ' + name, r.s === 409); }
+r = await call(tab, 'PATCH', '/posts/' + id, { title: 'Finished after', body: 'Words added after' }); ok('1.9.8: a published post still takes its title and text', r.s === 200, r);
 r = await move(id, 'draft'); ok('published cannot go back', r.s === 409);
 r = await call(tab, 'POST', '/posts/' + id + '/approve', { note: 'Approve a published post' }); ok('a published post cannot be approved again', r.s === 409);
 r = await call(tab, 'DELETE', '/posts/' + id); ok('published post cannot be deleted', r.s === 409);

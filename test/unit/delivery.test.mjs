@@ -54,7 +54,7 @@ test('template and inbox kinds', () => {
   assert.deepEqual(INBOX_KINDS, ['reply', 'feedback', 'approved', 'note']);
 });
 
-test('post types', () => assert.deepEqual(POST_TYPES, ['text', 'image', 'pdf', 'carousel', 'link']));
+test('post types (1.9.8: seven types)', () => assert.deepEqual(POST_TYPES, ['text', 'link', 'static', 'motion', 'gif', 'video', 'carousel']));
 test('refLabel pads to four digits', () => {
   assert.equal(refLabel(42), 'PO-0042'); assert.equal(refLabel(1), 'PO-0001'); assert.equal(refLabel(12345), 'PO-12345');
   for (const v of [0, -1, null, undefined, 'x', 1.5]) assert.equal(refLabel(v), 'PO-????', String(v));

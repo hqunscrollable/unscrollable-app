@@ -58,7 +58,8 @@
 
   /* ---------- POSTS (1.8.3: client first) ---------- */
   var ZONES = [['', 'App time (Karachi)'], ['Europe/Copenhagen', 'Copenhagen'], ['Europe/London', 'London'], ['America/New_York', 'New York'], ['America/Los_Angeles', 'Los Angeles'], ['Asia/Dubai', 'Dubai'], ['Asia/Karachi', 'Karachi'], ['Asia/Kolkata', 'India'], ['Australia/Sydney', 'Sydney'], ['UTC', 'UTC']];
-  var PTYPES = [['text', 'Text only'], ['image', 'Image'], ['pdf', 'PDF'], ['carousel', 'Carousel (PDF)'], ['link', 'Link']];
+  /* 1.9.8: the seven post types we compare in Analytics. A video post keeps a cover screenshot, not the video. */
+  var PTYPES = [['text', 'Single text post'], ['link', 'Single text post with link'], ['static', 'Static visual'], ['motion', 'Motion infographic'], ['gif', 'GIF'], ['video', 'Video (add a cover screenshot)'], ['carousel', 'Carousel']];
   var FILTERS = [['all', 'All'], ['us', 'Needs us'], ['client', 'Waiting on client'], ['ready', 'Approved'], ['live', 'Published']];
   /* preview size: phone first (most people read LinkedIn on a phone), remembered on this device (1.9.1.2) */
   var VIEWKEY = 'uns_postview';
@@ -115,23 +116,23 @@
     var f = D.post, locked = f.status === 'published', isNew = !f.id, name = isNew ? ownerNameFromSel(f) : ownerName(f);
     var h = '<div class="card stack" style="gap:12px"><div class="row" style="justify-content:space-between;gap:8px"><div><div class="row" style="gap:8px">' + (f.id ? pill(refOf(f), 'mut') + pill('Draft ' + f.version, '') : '') + '<h2 class="priv">' + esc(f.id ? (f.title || 'Post') : 'New post') + '</h2></div>'
       + (f.id ? '<div class="sm mut" style="margin-top:4px">' + esc(name) + ' · ' + pill(lab(ST, f.status), tone(f.status)) + '</div>' : '') + '</div><button type="button" class="btn sm" data-act="dvpclose">Close</button></div>';
-    if (locked) h += '<div class="banner">Published, so it is locked.' + (f.url ? ' <a href="' + esc(f.url) + '" target="_blank" rel="noopener noreferrer">Open the live post</a>' : '') + '</div>';
+    if (locked) h += '<div class="banner">Live. Its link, date and time stay as they went out. You can still set its type, add its visual and text, its numbers and your takeaway: changes save on their own.' + (f.url ? ' <a href="' + esc(f.url) + '" target="_blank" rel="noopener noreferrer">Open the live post</a>' : '') + ' <span class="sm mut" id="p_saved" aria-live="polite"></span></div>';
     else if (f.approved_version) h += '<div class="banner">Approved for draft ' + esc(String(f.approved_version)) + (f.approved_by ? (/\(approval link\)$/.test(f.approved_by) ? ' · approved on the link by ' + esc(f.approved_by.replace(/ \(approval link\)$/, '')) : ' · logged by ' + esc(f.approved_by) + (f.approved_note ? ' · ' + esc(f.approved_note) : '')) : '') + '.</div>';
-    var dis = locked ? ' disabled' : '';
+    var dis = locked ? ' disabled' : '', liveDis = '';   /* 1.9.8: on a live post only type, title, text and writer stay open */
     h += '<div class="dv-split"><div class="stack" style="gap:10px"><div class="dv-form"><div class="w"><label class="f">Whose post<select id="p_owner"' + dis + '>' + ownerOpts(f.id ? ownerVal(f) : (f.sel || '')) + '</select></label></div>'
-      + '<div class="w">' + inp('Title (for us, not shown on LinkedIn)', 'p_title', f.title, 'maxlength="160" autocomplete="off"' + dis) + '</div>'
-      + '<div class="w"><label class="f">Post text<textarea id="p_body" rows="10" maxlength="3000" data-input="dvcount"' + dis + '>' + esc(f.body || '') + '</textarea></label><div class="sm mut" id="p_count">' + String((f.body || '').length) + ' of 3,000 characters</div></div>'
-      + '<label class="f">Post type<select id="p_type"' + dis + '>' + opts(PTYPES, f.post_type || 'text') + '</select></label><label class="f">Who writes it<select id="p_writer"' + dis + '>' + opts(PEOPLE, f.owner || ME.name) + '</select></label>'
+      + '<div class="w">' + inp('Title (for us, not shown on LinkedIn)', 'p_title', f.title, 'maxlength="160" autocomplete="off"' + liveDis) + '</div>'
+      + '<div class="w"><label class="f">Post text<textarea id="p_body" rows="10" maxlength="3000" data-input="dvcount"' + liveDis + '>' + esc(f.body || '') + '</textarea></label><div class="sm mut" id="p_count">' + String((f.body || '').length) + ' of 3,000 characters</div></div>'
+      + '<label class="f">Post type<select id="p_type"' + liveDis + '>' + opts(PTYPES, f.post_type || 'text') + '</select></label><label class="f">Who writes it<select id="p_writer"' + liveDis + '>' + opts(PEOPLE, f.owner || ME.name) + '</select></label>'
       + inp('Publish date', 'p_date', f.scheduled_date, 'type="date"' + dis) + inp('Time', 'p_time', f.post_time, 'type="time"' + dis)
       + '<label class="f w">Time zone<select id="p_tz"' + dis + '>' + opts(ZONES, f.tz || '') + '</select></label>'
       + (isNew ? '<div class="w"><label class="f">First comment (optional: you paste it under the post once it is live)<textarea id="p_fc" rows="2" maxlength="1250"' + dis + '>' + esc(f.first_comment || '') + '</textarea></label></div>' : '') + '</div>'
       + filesBlock(f)
-      + (isNew ? '' : planBlock(f))
+      + (isNew || f.logged ? '' : planBlock(f))   /* 1.9.8: a post logged after the fact has no comment plan */
       + (isNew ? '<label class="cl-chk" id="p_srcrow" style="' + ((f.sel || '').indexOf('c:') === 0 ? '' : 'display:none') + '"><input type="checkbox" id="p_src" checked> <span>This is the client\'s own draft (kept as Draft 1, never edited)</span></label>' : '');
     if (!locked) h += '<div class="row"><button type="button" class="btn pri" data-act="dvpsave"' + (D.saving ? ' disabled' : '') + '>' + (isNew ? 'Add post' : 'Save') + '</button>'
       + (f.id && f.status === 'draft' ? (f.confirmDel ? '<button type="button" class="btn" data-act="dvpdel" style="margin-left:auto">Yes, delete it</button>' : '<button type="button" class="btn" data-act="dvpdelask" style="margin-left:auto">Delete</button>') : '') + '</div>';
     if (f.id && !locked) h += publishBlock(f) + moves(f) + linkBlock(f);
-    if (f.id && locked) h += numbersBlock(f) + firstCommentBlock(f);
+    if (f.id && locked) h += numbersBlock(f) + takeawayBlock(f) + (f.logged ? '' : firstCommentBlock(f));
     if (f.id) h += commentsBlock(f);
     h += '</div><div class="stack" style="gap:10px"><div class="row" style="justify-content:space-between"><b>Preview</b><div class="seg" role="group" aria-label="Preview size"><button type="button" data-act="dvpview" data-v="phone" aria-pressed="' + (D.view === 'phone') + '">Phone</button><button type="button" data-act="dvpview" data-v="desktop" aria-pressed="' + (D.view === 'desktop') + '">Desktop</button><button type="button" data-act="dvpview" data-v="both" aria-pressed="' + (D.view === 'both') + '">Both</button></div></div><div id="p_prev"></div>'
       + (f.id ? versionsBlock(f) : '') + '</div></div></div>';
@@ -336,11 +337,11 @@
   }
   function filesBlock(f) {
     if (!f.id) return '<div class="sm mut">Save the post first, then add images or a PDF.</div>';
-    var fs = f.files || [], can = f.status === 'draft' || f.status === 'feedback';
+    var fs = f.files || [], can = f.status === 'draft' || f.status === 'feedback' || f.status === 'published';
     var h = '<div><div class="row" style="justify-content:space-between"><div class="eyebrow">Images or PDF</div>' + (can ? '<button type="button" class="btn sm" data-act="dvfpick"' + (D.uploading ? ' disabled' : '') + '>Add images or PDF</button>' : '') + '</div>'
       + '<input type="file" id="p_files" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" multiple style="display:none">';
     if (D.uploading) h += '<div class="sm mut" style="margin:6px 0">' + esc(D.uploading) + '</div>';
-    if (!fs.length) h += '<div class="sm mut" style="margin-top:6px">' + (can ? 'Up to 20 images, or one PDF for a carousel. 15 MB each.' : 'No images or PDF on this draft.') + '</div>';
+    if (!fs.length) h += '<div class="sm mut" style="margin-top:6px">' + (can ? (f.status === 'published' ? 'Add the visual that went out: images, a GIF, a carousel PDF, or a cover screenshot for a video.' : 'Up to 20 images, or one PDF for a carousel. 15 MB each.') : 'No images or PDF on this draft.') + '</div>';
     else h += '<div class="dv-files">' + fs.map(function (x, i) {
       var thumb = x.kind === 'image' ? '<img src="' + esc(fileUrl(x)) + '" alt="" loading="lazy">' : '<span class="dv-pdf">PDF</span>';
       return '<div class="dv-file">' + thumb + '<div class="mn"><div class="t" style="overflow-wrap:anywhere">' + esc(x.name) + '</div><div class="sm mut">' + esc(Math.max(1, Math.round(x.size / 1024)) + ' KB') + '</div></div>'
@@ -396,8 +397,7 @@
       + (n ? pill(n.source === 'file' ? 'From the LinkedIn file' : 'Typed in', 'good') : pill(due ? 'Add numbers' : 'No numbers yet', due ? 'warn' : 'mut')) + '</div>';
     var two = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';
     h += '<div style="' + two + '">' + NB_TYPED.map(function (k) { return '<label class="f">' + k[1] + '<input id="nb_' + k[0] + '" type="number" min="0" step="1" inputmode="numeric" value="' + esc(n && n[k[0]] != null ? String(n[k[0]]) : '') + '"></label>'; }).join('') + '</div>'
-      + '<div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn pri sm" data-act="dvnbsave"' + (D.saving ? ' disabled' : '') + '>Save numbers</button>'
-      + '<span class="sm mut">or</span><button type="button" class="btn sm" data-act="dvnbpick"' + (D.saving ? ' disabled' : '') + '>Upload LinkedIn file</button><input id="nb_file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden data-change="dvnbfile"></div>'
+      + '<div class="row" style="flex-wrap:wrap;gap:8px"><span class="sm mut">Typed numbers save on their own. Or</span><button type="button" class="btn sm" data-act="dvnbpick"' + (D.saving ? ' disabled' : '') + '>Upload LinkedIn file</button><input id="nb_file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden data-change="dvnbfile"></div>'
       + '<div class="sm mut">The file fills in everything. On LinkedIn open the post, press View analytics, then Export.</div>';
     if (n && NB_FILE.some(function (k) { return n[k[0]] != null; })) {
       h += '<div style="' + two + '">' + NB_FILE.filter(function (k) { return n[k[0]] != null; }).map(function (k) { return '<div class="card tight" style="padding:8px 10px"><div class="sm mut">' + esc(k[1]) + '</div><b>' + esc(k[0] === 'watch_seconds' ? watchText(n[k[0]]) : fmtNum(n[k[0]])) + '</b></div>'; }).join('') + '</div>';
@@ -413,6 +413,60 @@
     D.saving = true;
     api('PUT', '/posts/' + id + '/stats', b).then(function () { D.saving = false; U.toast('Numbers saved.'); return loadVersions(id); }).catch(fail);
   };
+  /* ---- 1.9.8: the takeaway, and saving live posts on their own ---- */
+  var VERD = [['hit', 'Hit'], ['ok', 'OK'], ['miss', 'Miss']];
+  function takeawayBlock(f) {
+    var v = f.verdict || '';
+    return '<div class="card tight stack" style="gap:8px"><div class="row" style="justify-content:space-between"><div class="eyebrow">Takeaway</div>' + (f.takeaway_by ? '<span class="sm mut">by ' + esc(f.takeaway_by) + '</span>' : '') + '</div>'
+      + '<div class="sm mut">After the numbers are in: did it hit or miss, and what do we do next? For us only, the client never sees it.</div>'
+      + '<div class="seg" role="group" aria-label="Hit or miss">' + VERD.map(function (x) { return '<button type="button" data-act="dvverd" data-v="' + x[0] + '" aria-pressed="' + (v === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>'
+      + '<label class="f">What to do next<textarea id="tk_note" rows="3" maxlength="500" placeholder="The hook worked. Do a part two next week.">' + esc(f.takeaway || '') + '</textarea></label></div>';
+  }
+  var timers = {};
+  function later(key, ms, fn) { clearTimeout(timers[key]); timers[key] = setTimeout(fn, ms); }
+  function savedNote(txt) { var s = document.getElementById('p_saved'); if (s) s.textContent = txt; }
+  function saveTakeaway(id) {
+    var f = D.post; if (!f || f.id !== id) return;
+    savedNote('Saving...');
+    api('PUT', '/posts/' + id + '/takeaway', { verdict: f.verdict || null, note: f.takeaway || '' })
+      .then(function (r) { if (D.post && D.post.id === id) { D.post.takeaway_by = (r.verdict || r.takeaway) ? (ME.name || D.post.takeaway_by) : null; } savedNote('Saved.'); })
+      .catch(function (e) { savedNote(''); U.toast('<b>Not saved.</b> ' + esc(e.message)); });
+  }
+  U.acts.dvverd = function (el) {
+    var f = D.post; if (!f) return; var v = el.getAttribute('data-v'); f.verdict = f.verdict === v ? null : v;
+    var n = document.getElementById('tk_note'); if (n) f.takeaway = n.value;
+    [].forEach.call(document.querySelectorAll('[data-act=dvverd]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === f.verdict)); });
+    saveTakeaway(f.id);
+  };
+  function saveLive(id) {
+    var f = D.post; if (!f || f.id !== id || f.status !== 'published') return;
+    var b = {}, now = { title: val('p_title').trim(), body: val('p_body'), post_type: val('p_type'), owner: val('p_writer') }, last = f.liveSaved || {};
+    Object.keys(now).forEach(function (k) { if (now[k] !== (k in last ? last[k] : f['_' + k + '0'])) b[k] = now[k]; });
+    if (!b.title && 'title' in b) { savedNote('A title is needed.'); return; }
+    if (!Object.keys(b).length) return;
+    savedNote('Saving...');
+    api('PATCH', '/posts/' + id, b).then(function () { f.liveSaved = Object.assign({}, last, b); Object.keys(b).forEach(function (k) { f[k] = b[k]; }); savedNote('Saved.'); })
+      .catch(function (e) { savedNote(''); U.toast('<b>Not saved.</b> ' + esc(e.message)); });
+  }
+  function saveNumbers(id) {
+    var f = D.post; if (!f || f.id !== id) return; var n = f.numbers || {}, b = { profile_views: n.profile_views, dms: n.dms }, any = false;
+    NB_TYPED.forEach(function (k) { b[k[0]] = val('nb_' + k[0]).trim(); if (b[k[0]] !== '') any = true; });
+    if (!any) return;
+    savedNote('Saving...');
+    api('PUT', '/posts/' + id + '/stats', b).then(function () { f.numbers = Object.assign({}, n, { source: 'typed' }); NB_TYPED.forEach(function (k) { f.numbers[k[0]] = b[k[0]] === '' ? null : +b[k[0]]; }); savedNote('Saved.'); })
+      .catch(function (e) { savedNote(''); U.toast('<b>Not saved.</b> ' + esc(e.message)); });
+  }
+  document.addEventListener('input', function (e) {
+    var el = e.target, f = D.post; if (!el || !el.id || !f || !f.id || f.status !== 'published') return;
+    if (/^p_(title|body|type|writer)$/.test(el.id)) later('live', 900, function () { saveLive(f.id); });
+    else if (el.id === 'tk_note') { f.takeaway = el.value; later('tk', 900, function () { saveTakeaway(f.id); }); }
+    else if (/^nb_(impressions|reactions|comments|reposts|saves)$/.test(el.id)) later('nb', 900, function () { saveNumbers(f.id); });
+  });
+  document.addEventListener('change', function (e) {   /* selects fire change, not always input */
+    var el = e.target, f = D.post; if (!el || !f || !f.id || f.status !== 'published') return;
+    if (el.id === 'p_type' || el.id === 'p_writer') later('live', 50, function () { saveLive(f.id); });
+  });
+
   U.acts.dvnbpick = function () { var i = document.getElementById('nb_file'); if (i) i.click(); };
   function fileBase64(file) {
     return new Promise(function (ok, no) {
@@ -431,7 +485,7 @@
       .then(function () { D.saving = false; U.toast('Numbers read from the LinkedIn file.'); return loadVersions(id); }).catch(fail);
   });
 
-  function openPost(p) { D.post = Object.assign({}, p, { versions: null }); D.cmp = null; D.approving = false; }
+  function openPost(p) { D.post = Object.assign({}, p, { versions: null, _title0: p.title, _body0: p.body, _post_type0: p.post_type || 'text', _owner0: p.owner, liveSaved: null }); D.cmp = null; D.approving = false; }
   function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; D.post.files = r.files || []; D.post.comment_plan = r.comment_plan || []; D.post.numbers = r.numbers || null; D.cp = null; U.render(); } }).catch(function () {}); }
   U.acts.dvpopen = function (el) { var id = el.getAttribute('data-id'), p = D.data.posts.filter(function (x) { return x.id === id; })[0]; if (!p) return; openPost(p); U.render(); window.scrollTo(0, 0); loadVersions(id); };
   U.acts.dvpclose = function () { D.post = null; D.cmp = null; D.approving = false; U.render(); };

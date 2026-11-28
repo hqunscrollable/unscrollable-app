@@ -140,3 +140,9 @@ Needs from Tabish: nothing new. No LinkedIn change, no secrets.
 - 1.9.7: the Calendar shows everyone's posts with a colour per person and our events, no Show checkboxes. Tap a day to log a past post (link or the LinkedIn export file) or schedule several posts that day.
 - 1.9.7: one Numbers box per live post: typed (impressions, reactions, comments, reposts, saves) or read from the LinkedIn single post analytics export (all of those plus reach, video, profile, followers, link clicks, sends, who saw it). A reminder 24 hours after going live. Migration 0023.
 - Next, 1.9.8: post editor upgrade (Bold, Italic, Underline, Strikethrough, lists, counts, feed-style preview with Like, Comment, Repost, Send), our own build, inspired by the linkedinpreview.com page Tabish shared.
+
+## Phase 5e: Finish live posts and what worked (28 Nov 2026, build 1.9.8)
+- Seven post types (video keeps a cover screenshot and the LinkedIn link). A live post keeps its link, date, time and owner; type, title, text, visuals, numbers and takeaway can be added after, saving on their own.
+- Takeaway: Hit, OK or Miss and what to do next, ours only. No comment plan on logged posts.
+- Analytics: What worked, by post type. Migration 0024.
+- The editor upgrade (bold, italic, feed icons) moves to 1.9.9.

@@ -156,17 +156,33 @@
       + ppl.map(function (o) { var b = T.by[o] || { today: 0, last7: 0 }; return tile(o, num(b.today) + '/' + num(T.target), num(b.last7) + ' in the last 7 days', b.today >= T.target ? '' : '').replace('nm-t', 'card tile nm-t'); }).join('')
       + (N.owner === 'All' ? tile('Team today', num(T.today_total), 'Comments by all three', '').replace('nm-t', 'card tile nm-t') : '') + '</div></section>';
   }
+  /* 1.9.8: what worked, by post type. Averages over posts with numbers; the best engagement first. */
+  var TYPE_NAME = { text: 'Single text', link: 'Text with link', static: 'Static visual', motion: 'Motion infographic', gif: 'GIF', video: 'Video', carousel: 'Carousel' };
+  var VERDICT = { hit: ['Hit', 'good'], ok: ['OK', ''], miss: ['Miss', 'warn'] };
+  function workedTable(rows) {
+    if (!rows.length) return '';
+    var best = rows[0] && rows[0].engagement_rate != null ? rows[0].type : null;
+    var h = '<h3 style="margin:8px 0 0">What worked, by post type</h3><div class="sm mut">Averages for posts with numbers. Best engagement first. Hit and Miss come from the takeaway on each post.</div>'
+      + '<div class="scroll"><table class="nm-tb"><thead><tr><th>Type</th><th class="n">Posts</th><th class="n">Impressions</th><th class="n">Reactions</th><th class="n">Comments</th><th class="n">Saves</th><th class="n">Engagement</th><th class="n">Hit / Miss</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      h += '<tr' + (r.type === best ? ' style="background:var(--tint)"' : '') + '><td><b>' + esc(r.label) + '</b>' + (r.type === best ? ' ' + U.pill('Best', 'good') : '') + '</td><td class="n">' + num(r.posts) + (r.with_numbers < r.posts ? '<div class="sm mut">' + num(r.with_numbers) + ' with numbers</div>' : '') + '</td>'
+        + '<td class="n">' + fmtN(r.avg_impressions) + '</td><td class="n">' + fmtN(r.avg_reactions) + '</td><td class="n">' + fmtN(r.avg_comments) + '</td><td class="n">' + fmtN(r.avg_saves) + '</td>'
+        + '<td class="n">' + (r.engagement_rate == null ? '-' : r.engagement_rate + '%') + '</td><td class="n">' + num(r.hits) + ' / ' + num(r.misses) + '</td></tr>';
+    });
+    return h + '</tbody></table></div><h3 style="margin:12px 0 0">Every post</h3>';
+  }
   function resultsSection(d) {
     var R = d.results; if (!R) return '';
     var t = R.totals, open = N.statOpen;
     var h = '<section class="card stack" style="gap:8px"><h2>Post results</h2><div class="sm mut">Numbers for live posts, typed in or read from the LinkedIn export file. Clients see their own on the client door.</div>'
       + '<div class="tday-tiles">' + [tile('Impressions', fmtN(t.impressions), 'From ' + num(t.posts) + ' post' + (t.posts === 1 ? '' : 's') + ' with numbers', ''), tile('Reactions', fmtN(t.reactions), fmtN(t.comments) + ' comments, ' + fmtN(t.reposts) + ' reposts', ''),
         tile('Engagement', t.engagement_rate == null ? 'none yet' : t.engagement_rate + '%', 'Reactions, comments, reposts per impression', ''), tile('Profile views and DMs', fmtN(t.profile_views) + ' / ' + fmtN(t.dms), 'What turns into leads', '')].map(function (x) { return x.replace('nm-t', 'card tile nm-t'); }).join('') + '</div>';
+    h += workedTable(R.by_type || []);
     if (!R.posts.length) return h + '<div class="empty">No live posts yet. When a post is marked Published in Posts, it shows here for its numbers.</div></section>';
-    h += '<div class="scroll"><table class="nm-tb"><thead><tr><th>Post</th><th>Whose</th>' + KEYS.map(function (k) { return '<th class="n">' + k[1] + '</th>'; }).join('') + '<th></th></tr></thead><tbody>';
+    h += '<div class="scroll"><table class="nm-tb"><thead><tr><th>Post</th><th>Whose</th><th>Type</th><th>Takeaway</th>' + KEYS.map(function (k) { return '<th class="n">' + k[1] + '</th>'; }).join('') + '<th></th></tr></thead><tbody>';
     R.posts.slice(0, 100).forEach(function (p) {
       var nb = p.numbers || {};
-      h += '<tr><td style="min-width:180px"><b>' + esc(p.ref) + '</b> ' + esc(p.label) + (p.url ? ' <a href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer" class="sm">open</a>' : '') + '</td><td>' + esc(p.who) + '</td>';
+      h += '<tr><td style="min-width:180px"><b>' + esc(p.ref) + '</b> ' + esc(p.label) + (p.url ? ' <a href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer" class="sm">open</a>' : '') + '</td><td>' + esc(p.who) + '</td><td class="sm">' + esc(TYPE_NAME[p.type] || '') + '</td><td class="sm" style="min-width:140px">' + (p.verdict ? U.pill(VERDICT[p.verdict][0], VERDICT[p.verdict][1]) + ' ' : '') + esc(p.takeaway || '') + '</td>';
       if (open === p.id) {
         h += KEYS.map(function (k) { return '<td class="n"><input id="ps_' + k[0] + '" type="number" min="0" step="1" inputmode="numeric" style="width:84px" aria-label="' + k[1] + '" value="' + (nb[k[0]] == null ? '' : esc(String(nb[k[0]]))) + '"></td>'; }).join('')
           + '<td><div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="btn pri sm" data-act="anstatsave" data-id="' + esc(p.id) + '">Save</button><button type="button" class="btn sm" data-act="anstat" data-id="">Cancel</button></div></td></tr>';

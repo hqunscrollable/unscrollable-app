@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.8', date: '28 Nov 2026', title: 'Finish a live post, and see which post types work',
+    what: 'A live post can still get its post type, visual, text and numbers after the fact, and the person who posted adds a takeaway: Hit, OK or Miss, and what to do next. Analytics now compares post types.',
+    does: 'Seven post types: Single text post, with link, Static visual, Motion infographic, GIF, Video (add a cover screenshot) and Carousel. Open a live post: change its type, add its visual and text, type its numbers and pick Hit, OK or Miss with a note. It all saves on its own. Posts you logged after the fact no longer show the comment plan. Analytics, Post results: What worked, by post type, best engagement first, with hits and misses.',
+    friction: 'No more guessing which formats work. No more locked posts with no visual or text.',
+    where: 'Posts: open a live post. Analytics: Post results, What worked.' },
   { v: '1.9.7', date: '28 Nov 2026', title: 'A posts calendar, and post numbers from the LinkedIn file',
     what: 'The Calendar now shows everyone\'s posts, live and planned. Tap a day to log a post that is already on LinkedIn or schedule new ones. Each live post has one place for its numbers: type them, or upload the LinkedIn export and every number is read from it.',
     does: 'Each person has a colour on the month, clients are grey. Tap a day, then Log a past post (paste the link, or log it straight from the LinkedIn file) or Schedule a post, and add as many as you like on one day. Open a live post: the Numbers box takes impressions, reactions, comments, reposts and saves, or the LinkedIn file, which also brings members reached, video views, watch time, profile viewers, followers gained, link clicks and who saw it. A post live for a day with no numbers puts one reminder in the Inbox.',
