@@ -1,11 +1,11 @@
 {
   "updated": "2026-11-28",
-  "live": "1.9.8",
+  "live": "1.9.9",
   "built": "1.9.9",
   "next": "2.0.0",
   "pending_on_pc": [
-    "Deploy 1.9.9 (Claude can do it when you say): no database change, just npx wrangler deploy",
     "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
+    "Live check of 1.9.9: open a draft, select a few words and press B, then check the preview and the count on your phone",
     "Live check of 1.9.8: open your 29 Oct post, set its type and add its visual, pick Hit, OK or Miss with a note, then look at Analytics, What worked",
     "Live check of 1.9.6 and 1.9.7: in Calendar tap yesterday, log your 27 Nov post from the LinkedIn export file, then open it and check the Numbers box",
     "After 1.9.4 is live: one real test post. Pick a post on your own LinkedIn, approve it, press Publish now, check it on LinkedIn, then delete it there if it was only a test. Only with your OK",
@@ -17,7 +17,7 @@
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.8 is live. Built, not deployed: 1.9.9, the post editor upgrade (Bold, Italic, Underline, Strikethrough, lists, word count, a preview with Like, Comment, Repost and Send icons and the post numbers).",
+  "right_now": "1.9.9 is live (28 Nov 2026, version b4e98cca): the post editor formatting bar (Bold, Italic, Underline, Strikethrough, lists), word count, and a feed preview with Like, Comment, Repost and Send icons. Next: one real Publish now test post with your OK, then Phase 4.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -335,9 +335,9 @@
     },
     {
       "name": "Post editor upgrade: Bold, Italic, Underline, Strikethrough, bullet and numbered lists, word count, and a feed preview with Like, Comment, Repost and Send icons",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.9.9",
-      "note": "A formatting bar above the post text. LinkedIn has no bold or italic, so the app swaps in Unicode look-alike letters, like the tools people use; press a button again to take it off. Lists go line by line. The count shows characters of 3,000 and words, and warns that styled letters and emoji count as two. The preview card has our own line icons for Like, Comment, Repost and Send, and a reactions, comments and reposts line once the post has numbers; it is still built with DOM calls only. Styled letters reach LinkedIn unchanged through Publish now. Screen readers and LinkedIn search read styled letters poorly, so they suit a few words. No database change. Our own build, inspired by the linkedinpreview.com page Tabish shared, no code copied."
+      "note": "A formatting bar above the post text. LinkedIn has no bold or italic, so the app swaps in Unicode look-alike letters, like the tools people use; press a button again to take it off. Lists go line by line. The count shows characters of 3,000 and words, and warns that styled letters and emoji count as two. The preview card has our own line icons for Like, Comment, Repost and Send, and a reactions, comments and reposts line once the post has numbers; it is still built with DOM calls only. Styled letters reach LinkedIn unchanged through Publish now. Screen readers and LinkedIn search read styled letters poorly, so they suit a few words. No database change. Our own build, inspired by the linkedinpreview.com page Tabish shared, no code copied. Live since 28 Nov 2026 (version b4e98cca)."
     }
   ],
   "risks": [
@@ -351,6 +351,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.9 live (28 Nov 2026): no migration, version b4e98cca",
     "1.9.9 built (28 Nov 2026): post editor formatting bar, word count, feed preview icons and counts. No migration. Not deployed",
     "1.9.8 live (28 Nov 2026): migration 0024 applied, version 403ef212",
     "1.9.8 built (28 Nov 2026): seven post types, finishing live posts with auto save, takeaway, What worked by post type. Migration 0024. Not deployed",
