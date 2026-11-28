@@ -146,3 +146,7 @@ Needs from Tabish: nothing new. No LinkedIn change, no secrets.
 - Takeaway: Hit, OK or Miss and what to do next, ours only. No comment plan on logged posts.
 - Analytics: What worked, by post type. Migration 0024.
 - The editor upgrade (bold, italic, feed icons) moves to 1.9.9.
+
+## Phase 5f: Post editor upgrade (28 Nov 2026, build 1.9.9)
+- Formatting bar: Bold, Italic, Underline, Strikethrough (Unicode look-alikes, public/app/js/fmt.js), bullet and numbered lists, word count.
+- Feed preview: our own Like, Comment, Repost and Send icons, and the reactions and comments line from the post numbers. No database change.

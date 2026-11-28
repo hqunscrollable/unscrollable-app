@@ -14,7 +14,7 @@ function node(tag) {
   n.querySelector = () => null; n.classList = { add() {}, remove() {} };
   return n;
 }
-const doc = { createElement: node, createTextNode: (t) => ({ text: t }), head: node('head'), querySelectorAll: () => [] };
+const doc = { createElement: node, createElementNS: (ns, tag) => node(tag), createTextNode: (t) => ({ text: t }), head: node('head'), querySelectorAll: () => [] };   // createElementNS: 1.9.9 icons
 const ctx = { window: { addEventListener() {} }, document: doc, requestAnimationFrame() {} };
 runInNewContext(rd('public/app/js/feed.js'), ctx);
 const F = ctx.window.UNSFeed;
@@ -108,4 +108,22 @@ test('pair: HTML typed in a name or the post stays plain text', () => {
 test('the editor no longer carries the old 210 character preview', () => {
   const d = rd('public/app/js/delivery.js');
   assert.ok(!/FOLD\s*=\s*210/.test(d)); assert.ok(!/function preview\(/.test(d));
+});
+
+// 1.9.9: the action bar has our own icons, and the counts line shows only when the post has numbers.
+const findAll = (n, pred, out = []) => { if (!n || typeof n !== 'object') return out; if (pred(n)) out.push(n); (n.children || []).forEach((c) => findAll(c, pred, out)); return out; };
+test('the action bar shows Like, Comment, Repost and Send with an icon each', () => {
+  const c = F.card({ name: 'Tabish', body: 'Hi', files: [], urlOf: () => '', size: 'desktop' });
+  const bar = findAll(c, (n) => n.className === 'uf-bar')[0];
+  assert.equal(bar.children.length, 4);
+  assert.deepEqual(bar.children.map((s) => s.children[1].text), ['Like', 'Comment', 'Repost', 'Send']);
+  assert.ok(bar.children.every((s) => s.children[0].tagName === 'SVG'));
+});
+test('the counts line shows reactions, comments and reposts only when there are some', () => {
+  const none = F.card({ name: 'T', body: 'x', files: [], urlOf: () => '' });
+  assert.equal(findAll(none, (n) => n.className === 'uf-cnt').length, 0);
+  const c = F.card({ name: 'T', body: 'x', files: [], urlOf: () => '', counts: { reactions: 1234, comments: 1, reposts: 3 } });
+  const row = findAll(c, (n) => n.className === 'uf-cnt')[0];
+  assert.equal(row.children[0].children[1].text, '1,234');
+  assert.equal(row.children[1].textContent, '1 comment · 3 reposts');
 });

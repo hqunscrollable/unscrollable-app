@@ -1,9 +1,10 @@
 {
   "updated": "2026-11-28",
   "live": "1.9.8",
-  "built": "1.9.8",
-  "next": "1.9.9",
+  "built": "1.9.9",
+  "next": "2.0.0",
   "pending_on_pc": [
+    "Deploy 1.9.9 (Claude can do it when you say): no database change, just npx wrangler deploy",
     "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
     "Live check of 1.9.8: open your 29 Oct post, set its type and add its visual, pick Hit, OK or Miss with a note, then look at Analytics, What worked",
     "Live check of 1.9.6 and 1.9.7: in Calendar tap yesterday, log your 27 Nov post from the LinkedIn export file, then open it and check the Numbers box",
@@ -16,7 +17,7 @@
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.8 is live (28 Nov 2026, version 403ef212): seven post types, finishing live posts with auto save, the Hit, OK or Miss takeaway, and What worked by post type in Analytics. Next: 1.9.9 post editor upgrade.",
+  "right_now": "1.9.8 is live. Built, not deployed: 1.9.9, the post editor upgrade (Bold, Italic, Underline, Strikethrough, lists, word count, a preview with Like, Comment, Repost and Send icons and the post numbers).",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -26,9 +27,9 @@
     "Set next action dates on the 34 new leads; confirm which founders got a request"
   ],
   "next_three": [
-    "1.9.9: post editor upgrade: Bold, Italic, Underline, Strikethrough and lists in the post text, character and word count, and a feed-style preview with Like, Comment, Repost and Send",
+    "One real Publish now test post on your own LinkedIn, with your OK",
     "Phase 4: Agreements and Business (needs who sees money screens)",
-    "One real Publish now test post on your own LinkedIn, with your OK"
+    "Phone view for wide Analytics tables (What worked and Every post scroll sideways on a phone)"
   ],
   "phases": [
     {
@@ -331,6 +332,12 @@
       "state": "Deployed",
       "ver": "1.9.8",
       "note": "Post types: Single text post, Single text post with link, Static visual, Motion infographic, GIF, Video (a cover screenshot and the LinkedIn link, no video file), Carousel. Old types moved over (image to Static visual, PDF to Carousel). A live post keeps its link, date, time and owner, but its type, title, text, visuals, numbers and takeaway can still be added, and they save on their own. Posts logged after the fact have no comment plan. The takeaway is ours only, never on the client door. Analytics: What worked, by post type, best engagement first, with hits and misses; every post shows its type and takeaway. Migration 0024. Drafts keep the Save button, because each save of a draft makes a new draft for the client. Tested: unit tests and the live posts API checks. Live since 28 Nov 2026 (version 403ef212)."
+    },
+    {
+      "name": "Post editor upgrade: Bold, Italic, Underline, Strikethrough, bullet and numbered lists, word count, and a feed preview with Like, Comment, Repost and Send icons",
+      "state": "Built",
+      "ver": "1.9.9",
+      "note": "A formatting bar above the post text. LinkedIn has no bold or italic, so the app swaps in Unicode look-alike letters, like the tools people use; press a button again to take it off. Lists go line by line. The count shows characters of 3,000 and words, and warns that styled letters and emoji count as two. The preview card has our own line icons for Like, Comment, Repost and Send, and a reactions, comments and reposts line once the post has numbers; it is still built with DOM calls only. Styled letters reach LinkedIn unchanged through Publish now. Screen readers and LinkedIn search read styled letters poorly, so they suit a few words. No database change. Our own build, inspired by the linkedinpreview.com page Tabish shared, no code copied."
     }
   ],
   "risks": [
@@ -344,6 +351,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.9 built (28 Nov 2026): post editor formatting bar, word count, feed preview icons and counts. No migration. Not deployed",
     "1.9.8 live (28 Nov 2026): migration 0024 applied, version 403ef212",
     "1.9.8 built (28 Nov 2026): seven post types, finishing live posts with auto save, takeaway, What worked by post type. Migration 0024. Not deployed",
     "1.9.6 and 1.9.7 live (28 Nov 2026): migration 0023 applied, version 7c4d7cd2",

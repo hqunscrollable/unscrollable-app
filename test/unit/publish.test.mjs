@@ -107,3 +107,10 @@ test('readUpload: an upload address only on LinkedIn (or the test API), and a re
     assert.equal(readUpload(v, api), null, JSON.stringify(v));
   }
 });
+
+// 1.9.9: styled Unicode letters from the formatting bar go to LinkedIn exactly as typed; only LinkedIn's reserved characters are escaped.
+test('styled letters and lists pass through littleText untouched', () => {
+  const t = '𝗕𝗼𝗹𝗱 and 𝘪𝘵𝘢𝘭𝘪𝘤 a̲b̶\n• one\n1. two';
+  assert.equal(littleText(t), t);
+  assert.equal(littleText('𝗛𝗶 (x)'), '𝗛𝗶 '+String.fromCharCode(92)+'(x'+String.fromCharCode(92)+')');
+});

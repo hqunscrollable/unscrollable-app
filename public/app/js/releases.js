@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.9', date: '28 Nov 2026', title: 'Bold, italic and lists in the post editor, and a truer preview',
+    what: 'The post text now has a formatting bar: Bold, Italic, Underline, Strikethrough, bullet lists and numbered lists. The preview card shows the Like, Comment, Repost and Send icons, and the reactions and comments once a post has numbers.',
+    does: 'Select some words and press B, I, U or S; press it again to take it off. Put the cursor in some lines and press List or 1. List. The count under the text shows characters and words. LinkedIn has no real bold, so the app uses look-alike letters: they count as two characters, and screen readers read them poorly, so keep them to a few words.',
+    friction: 'No more jumping to another website to bold a hook, and no more guessing how the post will look in the feed.',
+    where: 'Posts: open a post, the bar above Post text. The preview is on the right, or below on a phone.' },
   { v: '1.9.8', date: '28 Nov 2026', title: 'Finish a live post, and see which post types work',
     what: 'A live post can still get its post type, visual, text and numbers after the fact, and the person who posted adds a takeaway: Hit, OK or Miss, and what to do next. Analytics now compares post types.',
     does: 'Seven post types: Single text post, with link, Static visual, Motion infographic, GIF, Video (add a cover screenshot) and Carousel. Open a live post: change its type, add its visual and text, type its numbers and pick Hit, OK or Miss with a note. It all saves on its own. Posts you logged after the fact no longer show the comment plan. Analytics, Post results: What worked, by post type, best engagement first, with hits and misses.',

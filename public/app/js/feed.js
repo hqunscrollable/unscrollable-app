@@ -24,7 +24,9 @@
     + '.uf-page{flex:0 0 100%;scroll-snap-align:start;display:grid;place-items:center;background:#f3f2ef;min-height:120px}.uf-page img{width:100%;height:auto;object-fit:contain}'
     + '.uf-doc{position:relative}.uf-arr{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:20px;line-height:36px;cursor:pointer}.uf-arr.l{left:8px}.uf-arr.r{right:8px}'
     + '.uf-note{padding:24px 16px;color:#666;font-size:13px;text-align:center}'
-    + '.uf-bar{display:flex;justify-content:space-around;padding:4px 8px;color:#666;font-weight:600;font-size:14px}.uf-bar span{padding:10px 8px}'
+    + '.uf-bar{display:flex;justify-content:space-around;padding:4px 8px;color:#666;font-weight:600;font-size:14px;border-top:1px solid #e8e8e8}.uf-bar span{padding:10px 8px;display:flex;align-items:center;gap:6px}.uf-bar svg{width:20px;height:20px;flex:0 0 20px}'
+    + '.uf-card.phone .uf-bar span{flex-direction:column;gap:2px;font-size:12px;padding:8px 4px}'
+    + '.uf-cnt{display:flex;justify-content:space-between;align-items:center;padding:6px 16px;color:#666;font-size:12px}.uf-cnt .uf-r{display:flex;align-items:center;gap:4px}.uf-cnt i{display:inline-block;width:16px;height:16px;border-radius:50%;background:#378fe9;border:1px solid #fff}'
     + '.uf-fc{display:flex;gap:8px;padding:4px 16px 14px}.uf-fc .uf-av{width:32px;height:32px;flex:0 0 32px;font-size:13px}.uf-fcb{background:#f2f2f2;border-radius:0 8px 8px 8px;padding:8px 12px;flex:1 1 auto;min-width:0}.uf-fcb .uf-tx{font-size:13px;line-height:18px}';
   document.head.appendChild(css);
 
@@ -141,7 +143,16 @@
     return box;
   }
 
-  /* opts: name, sub, body, marks (array of quotes), textId, files [{id,kind,w,h,name}], urlOf(file), firstComment, size ('desktop' or 'phone') */
+  /* 1.9.9: simple line icons we drew ourselves (thumb, speech bubble, two arrows, paper plane), built with DOM calls */
+  var ICONS = [['Like', 'M7 10v10H4V10h3zm2 10V10l4-7c1.2 0 2 .9 2 2v4h4.5c1.1 0 1.9 1 1.7 2.1l-1.4 7.2c-.2.9-1 1.7-2 1.7H9z'],
+    ['Comment', 'M4 5h16v11H9l-5 4V5z'], ['Repost', 'M7 7h10l-3-3M17 17H7l3 3M17 7v6M7 17v-6'], ['Send', 'M3 11l18-8-6 18-3-8-9-2zM12 13l9-10']];
+  function icon(d) {
+    var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.8'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('stroke-linecap', 'round');
+    p.setAttribute('d', d); s.appendChild(p); return s;
+  }
+  function fmtNum(v) { return Number(v).toLocaleString('en-US'); }
+  /* opts: name, sub, body, marks (array of quotes), textId, files [{id,kind,w,h,name}], urlOf(file), firstComment, size ('desktop' or 'phone'), counts {reactions, comments, reposts} */
   function card(opts) {
     var c = el('div', 'uf-card ' + (opts.size === 'phone' ? 'phone' : 'desktop'));
     var hd = el('div', 'uf-hd'), who = el('div');
@@ -154,7 +165,16 @@
     var pdf = files.filter(function (f) { return f.kind === 'pdf'; })[0], ims = files.filter(function (f) { return f.kind === 'image'; });
     if (pdf) c.appendChild(pdfDoc(pdf, opts.urlOf(pdf)));
     else if (ims.length) c.appendChild(images(ims, opts.urlOf));
-    var bar = el('div', 'uf-bar'); ['Like', 'Comment', 'Repost', 'Send'].forEach(function (t) { bar.appendChild(el('span', '', t)); }); c.appendChild(bar);
+    /* 1.9.9: the reactions and comments line, from the post's numbers when it has them */
+    var n = opts.counts || null;
+    if (n && (n.reactions || n.comments || n.reposts)) {
+      var cnt = el('div', 'uf-cnt'), l = el('span', 'uf-r'), parts = [];
+      if (n.reactions) { l.appendChild(document.createElement('i')); l.appendChild(document.createTextNode(fmtNum(n.reactions))); }
+      if (n.comments) parts.push(fmtNum(n.comments) + (n.comments === 1 ? ' comment' : ' comments'));
+      if (n.reposts) parts.push(fmtNum(n.reposts) + (n.reposts === 1 ? ' repost' : ' reposts'));
+      cnt.appendChild(l); cnt.appendChild(el('span', '', parts.join(' · '))); c.appendChild(cnt);
+    }
+    var bar = el('div', 'uf-bar'); ICONS.forEach(function (x) { var s = el('span'); s.appendChild(icon(x[1])); s.appendChild(document.createTextNode(x[0])); bar.appendChild(s); }); c.appendChild(bar);
     if (opts.firstComment) {
       var fc = el('div', 'uf-fc'), b = el('div', 'uf-fcb');
       fc.appendChild(el('div', 'uf-av', initial(opts.name)));

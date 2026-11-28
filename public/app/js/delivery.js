@@ -121,7 +121,7 @@
     var dis = locked ? ' disabled' : '', liveDis = '';   /* 1.9.8: on a live post only type, title, text and writer stay open */
     h += '<div class="dv-split"><div class="stack" style="gap:10px"><div class="dv-form"><div class="w"><label class="f">Whose post<select id="p_owner"' + dis + '>' + ownerOpts(f.id ? ownerVal(f) : (f.sel || '')) + '</select></label></div>'
       + '<div class="w">' + inp('Title (for us, not shown on LinkedIn)', 'p_title', f.title, 'maxlength="160" autocomplete="off"' + liveDis) + '</div>'
-      + '<div class="w"><label class="f">Post text<textarea id="p_body" rows="10" maxlength="3000" data-input="dvcount"' + liveDis + '>' + esc(f.body || '') + '</textarea></label><div class="sm mut" id="p_count">' + String((f.body || '').length) + ' of 3,000 characters</div></div>'
+      + '<div class="w">' + fmtBar(locked ? '' : liveDis) + '<label class="f">Post text<textarea id="p_body" rows="10" maxlength="3000" data-input="dvcount"' + liveDis + '>' + esc(f.body || '') + '</textarea></label><div class="sm mut" id="p_count">' + countText(f.body || '') + '</div></div>'
       + '<label class="f">Post type<select id="p_type"' + liveDis + '>' + opts(PTYPES, f.post_type || 'text') + '</select></label><label class="f">Who writes it<select id="p_writer"' + liveDis + '>' + opts(PEOPLE, f.owner || ME.name) + '</select></label>'
       + inp('Publish date', 'p_date', f.scheduled_date, 'type="date"' + dis) + inp('Time', 'p_time', f.post_time, 'type="time"' + dis)
       + '<label class="f w">Time zone<select id="p_tz"' + dis + '>' + opts(ZONES, f.tz || '') + '</select></label>'
@@ -327,12 +327,32 @@
   /* ---- the feed preview and files (1.8.5) ---- */
   function fileUrl(f) { return '/app/api/posts/' + D.post.id + '/files/' + f.id; }
   function openQuotes(f) { return (f.comments || []).filter(function (c) { return !c.parent_id && c.quote && !c.resolved; }).map(function (c) { return c.quote; }); }
+  /* ---- 1.9.9: formatting toolbar and counts. LinkedIn has no bold or italic, so fmt.js swaps in Unicode look-alike letters. ---- */
+  var FMT = [['bold', '<b>B</b>', 'Bold'], ['italic', '<i>I</i>', 'Italic'], ['underline', '<u>U</u>', 'Underline'], ['strike', '<s>S</s>', 'Strikethrough'], ['bullet', '&bull; List', 'Bullet list'], ['number', '1. List', 'Numbered list']];
+  function fmtBar(dis) {
+    if (!window.UNSFmt) return '';
+    return '<div class="row" role="toolbar" aria-label="Format the post text" style="gap:4px;flex-wrap:wrap;margin-bottom:6px">' + FMT.map(function (x) { return '<button type="button" class="btn sm" data-act="dvfmt" data-k="' + x[0] + '" title="' + x[2] + '" aria-label="' + x[2] + '"' + dis + ' style="min-width:40px">' + x[1] + '</button>'; }).join('')
+      + '<span class="sm mut" style="align-self:center;margin-left:4px">Select words, then press a button. Press it again to undo.</span></div>';
+  }
+  function countText(body) {
+    var s = body || '', u = window.UNSFmt ? window.UNSFmt.counts(s) : { chars: s.length, words: 0 };
+    return s.length.toLocaleString('en-US') + ' of 3,000 characters · ' + u.words + (u.words === 1 ? ' word' : ' words') + (u.chars < s.length ? ' · styled letters and emoji count as two' : '');
+  }
+  U.acts.dvfmt = function (el) {
+    var ta = document.getElementById('p_body'), F = window.UNSFmt; if (!ta || ta.disabled || !F) return;
+    var k = el.getAttribute('data-k'), a = ta.selectionStart, b = ta.selectionEnd, isList = k === 'bullet' || k === 'number';
+    if (!isList && a === b) { U.toast('Select the words to style first.'); ta.focus(); return; }
+    var r = isList ? F.list(ta.value, a, b, k) : F.style(ta.value, a, b, k);
+    if (r.text.length > 3000) { U.toast('That would go over 3,000 characters.'); return; }
+    ta.value = r.text; ta.focus(); ta.setSelectionRange(r.start, r.end);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));   /* updates the preview, the count and, on a live post, saves */
+  };
   function mountPreview() {
     var box = document.getElementById('p_prev'), f = D.post; if (!box || !f || !window.UNSFeed) return;
     var nm = f.id ? ownerName(f) : ownerNameFromSel(f);
     D.prevKey = nm + '|' + (f.first_comment || '') + '|' + D.view;
     box.textContent = '';
-    var o = { name: nm, sub: 'Now', body: f.body || '', marks: openQuotes(f), files: f.id ? (f.files || []) : [], urlOf: fileUrl, firstComment: f.first_comment || '', size: D.view };
+    var o = { name: nm, sub: 'Now', body: f.body || '', marks: openQuotes(f), files: f.id ? (f.files || []) : [], urlOf: fileUrl, firstComment: f.first_comment || '', size: D.view, counts: f.numbers || null };
     box.appendChild(D.view === 'both' ? window.UNSFeed.pair(o) : window.UNSFeed.card(o));
   }
   function filesBlock(f) {
@@ -497,7 +517,7 @@
     var sel0 = val('p_owner'); f.sel = sel0;
     var sr = document.getElementById('p_srcrow'); if (sr) sr.style.display = sel0.indexOf('c:') === 0 ? '' : 'none';
     if (f.id) { if (sel0.indexOf('c:') === 0) { f.client_id = sel0.slice(2); f.for_founder = null; } else if (sel0.indexOf('f:') === 0) { f.for_founder = sel0.slice(2); f.client_id = null; } }
-    var c = document.getElementById('p_count'); if (c) c.textContent = f.body.length + ' of 3,000 characters';
+    var c = document.getElementById('p_count'); if (c) c.textContent = countText(f.body);
     var s = val('p_owner'); var nm = f.id ? ownerName(f) : (s.indexOf('c:') === 0 ? clientName(s.slice(2)) : s.indexOf('f:') === 0 ? s.slice(2) : '');
     var key = nm + '|' + (f.first_comment || '') + '|' + D.view;
     if (key !== D.prevKey) mountPreview(); else if (window.UNSFeed) [].forEach.call(document.querySelectorAll('#p_prev .uf-card'), function (c) { window.UNSFeed.setText(c, f.body, openQuotes(f)); });
