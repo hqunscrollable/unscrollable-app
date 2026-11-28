@@ -56,7 +56,7 @@ test('the button is wired safely', () => {
 test('the download in the app holds exactly the button files', () => {
   const z = readFileSync(new URL('../../public/app/save-to-uns.zip', import.meta.url));
   for (const f of ['manifest.json', 'extract.js', 'content.js', 'content.css', 'background.js', 'options.html', 'options.js']) {
-    const body = readFileSync(new URL('../../extension/' + f, import.meta.url));
+    const body = Buffer.from(readFileSync(new URL('../../extension/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'));   // line endings fixed, like the pack script
     assert.ok(z.includes(Buffer.from('save-to-uns/' + f)), f + ' is in the zip');
     assert.ok(z.includes(body), f + ' in the zip is the current one (run node scripts/pack-extension.mjs)');
   }

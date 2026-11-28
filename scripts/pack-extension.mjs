@@ -11,7 +11,7 @@ const locals = [], centrals = []; let off = 0;
 // a fixed date (1 Jan 2026) so the zip only changes when a file changes
 const DOS_TIME = 0, DOS_DATE = ((2026 - 1980) << 9) | (1 << 5) | 1;
 for (const f of FILES) {
-  const body = readFileSync(join(root, 'extension', f)), name = Buffer.from('save-to-uns/' + f), crc = crc32(body);
+  const body = Buffer.from(readFileSync(join(root, 'extension', f), 'utf8').replace(/\r\n/g, '\n')), name = Buffer.from('save-to-uns/' + f), crc = crc32(body);   // line endings fixed, so Git settings never change the zip
   const lh = Buffer.alloc(30);
   lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(10, 4); lh.writeUInt16LE(0, 6); lh.writeUInt16LE(0, 8); lh.writeUInt16LE(DOS_TIME, 10); lh.writeUInt16LE(DOS_DATE, 12);
   lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(body.length, 18); lh.writeUInt32LE(body.length, 22); lh.writeUInt16LE(name.length, 26); lh.writeUInt16LE(0, 28);
