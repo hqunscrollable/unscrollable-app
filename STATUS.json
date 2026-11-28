@@ -1,10 +1,10 @@
 {
   "updated": "2026-11-28",
-  "live": "1.9.12.1",
+  "live": "1.9.12.2",
   "built": "1.9.12.2",
   "next": "2.0.0",
   "pending_on_pc": [
-    "Deploy 1.9.12.2 (Claude can do it when you say): no database change, just npx wrangler deploy. Then download the button again from My account and press reload on Save to UNS in chrome://extensions",
+    "Update the Save to UNS button: My account, Download the button, unzip over the old folder, then reload Save to UNS in chrome://extensions (button 1.1.1)",
     "Reload the Save to UNS button: in chrome://extensions press Remove on Save to UNS, then Load unpacked and pick D:\\Unscrollable\\unscrollable-app\\extension (after that, updates only need the reload arrow). Paste the key again. Then on LinkedIn press Inspiration or Save to UNS under a post and tell Claude what it says",
     "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
     "Live check of 1.9.9: open a draft, select a few words and press B, then check the preview and the count on your phone",
@@ -19,7 +19,7 @@
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.12.1 is live (28 Nov 2026, version 3f71d86b): Save to UNS never copies a post published with Publish now, and live posts can be removed from UNS. Built, not deployed: 1.9.12.2, Inspiration first in the button picker. Then reload the button in chrome://extensions.",
+  "right_now": "1.9.12.2 is live (28 Nov 2026, version 10d0567a): Inspiration first in the Save to UNS picker, on top of 1.9.12.1 (no copies from LinkedIn two ids, Remove from UNS). Next: the trap layer phase (its own session), then Phase 4.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -379,9 +379,9 @@
     },
     {
       "name": "Inspiration is always a choice in the Save to UNS \"whose post\" picker",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.9.12.2",
-      "note": "Tabish asked for it: the picker now starts with Inspiration, then the founders and clients. Button version 1.1.1 (reload it in chrome://extensions). No server or database change. Ships with 1.9.12.1."
+      "note": "Tabish asked for it: the picker now starts with Inspiration, then the founders and clients. Button version 1.1.1 (reload it in chrome://extensions). No server or database change. Ships with 1.9.12.1. Live since 28 Nov 2026 (version 10d0567a)."
     }
   ],
   "risks": [
@@ -395,6 +395,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.12.2 live (28 Nov 2026): no migration, version 10d0567a",
     "1.9.12.1 live (28 Nov 2026): deployed from a clean checkout of fe4eeec, no migration, version 3f71d86b. 1.9.12.2 built, not deployed",
     "1.9.12.2 built (28 Nov 2026): Inspiration first in the button picker. Button 1.1.1. Not deployed",
     "1.9.12.1 built (28 Nov 2026): no copies from LinkedIn's two ids; Remove from UNS for live posts. PO-0010 deleted from live. Not deployed",
