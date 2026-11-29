@@ -76,3 +76,19 @@ test('doorView: nothing internal leaks', () => {
   assert.equal(view.name, 'Katarzyna');
   assert.equal(view.company, 'Hired Abroad');
 });
+
+// 1.9.13: her calendar never shows the words of a draft we are still writing; her own idea shows as hers.
+test('a draft on her calendar: her idea says so, our unsent edits stay hidden', () => {
+  const client = { id: 'c1' };
+  const v = doorView({ client, today: '2026-11-29', events: [], stats: [], posts: [
+    { id: 'a', client_id: 'c1', status: 'draft', scheduled_date: '2026-12-02', body: 'Her own words here', suggested: 1, version: 1 },
+    { id: 'b', client_id: 'c1', status: 'draft', scheduled_date: '2026-12-03', body: 'Our secret edit', suggested: 1, version: 2 },
+    { id: 'c', client_id: 'c1', status: 'feedback', scheduled_date: '2026-12-04', body: 'Another unsent edit', version: 3 },
+    { id: 'd', client_id: 'c1', status: 'scheduled', scheduled_date: '2026-12-05', body: 'Approved words', version: 2 }] });
+  const lab = (id) => v.calendar.find((x) => x.id === id).label;
+  assert.match(lab('a'), /^Your idea, we are on it/);
+  assert.equal(lab('b'), 'Being written');
+  assert.equal(lab('c'), 'Being written');
+  assert.ok(!JSON.stringify(v.calendar).includes('secret') && !JSON.stringify(v.calendar).includes('unsent'));
+  assert.equal(lab('d'), 'Approved words');
+});

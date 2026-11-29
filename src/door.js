@@ -38,7 +38,9 @@ export function doorView({ client, posts, stats, events, today }) {
     .map((p) => ({ ...base(p), published_at: p.published_at || null, url: p.url || null, numbers: numbersOf(st.get(p.id)) }));
 
   const cal = [];
-  for (const p of mine) if (p.status !== 'published' && isRealDate(p.scheduled_date) && p.scheduled_date >= today) cal.push({ date: p.scheduled_date, time: p.post_time || null, kind: 'post', label: postLabel(p.body), id: p.id });
+  // 1.9.13: a draft we are still writing never shows its words; her own idea (her Draft 1) shows as hers.
+  const calLabel = (p) => p.status === 'draft' || p.status === 'feedback' ? (p.suggested && p.version === 1 ? 'Your idea, we are on it: ' + postLabel(p.body) : 'Being written') : postLabel(p.body);
+  for (const p of mine) if (p.status !== 'published' && isRealDate(p.scheduled_date) && p.scheduled_date >= today) cal.push({ date: p.scheduled_date, time: p.post_time || null, kind: 'post', label: calLabel(p), id: p.id });
   for (const e of Array.isArray(events) ? events : []) if (e && e.client_id === client.id && e.visible_to_client && isRealDate(e.date) && e.date >= today) cal.push({ date: e.date, time: e.start_time || null, kind: e.kind === 'call' || e.kind === 'meeting' ? e.kind : 'event', label: String(e.title || '').slice(0, 160) });
   if (isRealDate(client.next_checkin) && client.next_checkin >= today) cal.push({ date: client.next_checkin, time: null, kind: 'checkin', label: 'Check-in with us' });
   if (isRealDate(client.pilot_end) && client.pilot_end >= today) cal.push({ date: client.pilot_end, time: null, kind: 'pilot_end', label: 'Pilot ends' });

@@ -105,7 +105,7 @@
       + '<div class="cl-rail">' + STAGES.map(function (s, i) { return '<span class="' + (i === si ? 'on' : i < si ? 'done' : '') + '">' + s[1] + '</span>'; }).join('') + '</div>'
       + (next ? '<div class="row"><button type="button" class="btn sm" data-act="clstage" data-id="' + esc(c.id) + '" data-v="' + next[0] + '">Move to ' + next[1] + '</button></div>' : '')
       + '<div><div class="mut sm" style="margin-bottom:6px">Last 7 days of contact</div><div class="cl-week">' + wk + '</div></div></div>';
-    h += doorCard(c) + liCard(c);
+    h += signinCard(c) + doorCard(c) + liCard(c);
     h += '<div class="card"><h3 style="margin-bottom:6px">Checklist</h3>' + CHECKS.map(function (t, i) { return '<label class="cl-chk"><input type="checkbox" data-act="clchk" data-id="' + esc(c.id) + '" data-i="' + i + '"' + (ck[i] ? ' checked' : '') + '> ' + esc(t) + '</label>'; }).join('') + '</div>';
     h += '<div class="card"><h3 style="margin-bottom:8px">Plan and terms</h3><div class="cl-form">'
       + '<label class="f">Terms<select id="cd_terms_status">' + opts(TERMS, c.terms_status) + '</select></label>'
@@ -127,6 +127,29 @@
       + '</div><div class="row" style="margin-top:10px"><button type="button" class="btn sm" data-act="cltask" data-id="' + esc(c.id) + '">Add task</button></div></div>';
     h += '<div class="card"><h3 style="margin-bottom:8px">History</h3>' + (evs.length ? evs.map(function (e) { return '<div class="cl-ev"><span>' + esc(e.detail || e.kind) + '</span><span class="mut">' + esc(e.by || '') + ' · ' + esc(String(e.at).slice(0, 10)) + '</span></div>'; }).join('') : '<div class="empty">Nothing yet.</div>') + '</div>';
     return h;
+  }
+
+  /* 1.9.13: the client's own sign-in. She sets her password with a 7 day setup link and stays signed in on her phone. */
+  var SETUP = {};
+  function waLink(text) { return 'https://wa.me/?text=' + encodeURIComponent(text); }
+  function signinCard(c) {
+    var s = c.signin, link = SETUP[c.id], first = String(c.name || '').split(' ')[0];
+    var state = !s ? ['No sign-in yet', 'mut'] : !s.active ? ['Switched off', 'mut'] : s.waiting ? ['Waiting for her password', 'warn'] : ['On', 'good'];
+    var h = '<div class="card stack" style="gap:10px"><div class="row" style="justify-content:space-between"><h3>Her sign-in</h3>' + pill(state[0], state[1]) + '</div>'
+      + '<div class="sm mut">' + esc(first) + ' signs in on the normal sign-in page and stays signed in on her phone. She sees only her own space: posts for her yes, her calendar where she can suggest posts, what went live, her numbers and her LinkedIn.</div>';
+    if (s) h += '<div class="sm">Sign-in ID: <b>' + esc(s.login_id) + '</b>' + (s.email ? ' · ' + esc(s.email) : '') + (s.last_seen ? ' · last in ' + esc(fmt(String(s.last_seen).slice(0, 10))) : '') + '</div>';
+    if (link) {
+      var full = location.origin + link, msg = 'Hi ' + first + ', here is your Unscrollable sign-in. Your sign-in ID is ' + (s ? s.login_id : '') + '. Set your password here (the link works for 7 days): ' + full;
+      h += '<label class="f">Setup link, shown only now. Send it to ' + esc(first) + '.<input id="su_url" readonly value="' + esc(full) + '"></label>'
+        + '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri sm" data-act="clsucopy">Copy link</button><a class="btn sm" href="' + esc(waLink(msg)) + '" target="_blank" rel="noopener noreferrer">Send by WhatsApp</a></div>';
+    }
+    if (!s) h += '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="flex:1;min-width:140px">Sign-in ID<input id="su_id_' + esc(c.id) + '" maxlength="30" autocapitalize="none" placeholder="' + esc(first.toLowerCase()) + '"></label>'
+      + '<label class="f" style="flex:1;min-width:160px">Her email (optional, for approval links)<input id="su_em_' + esc(c.id) + '" type="email" maxlength="160"></label>'
+      + '<button type="button" class="btn pri sm" data-act="clsumake" data-id="' + esc(c.id) + '">Give her a sign-in</button></div>';
+    else h += '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn sm' + (s.active ? '' : ' pri') + '" data-act="clsulink" data-id="' + esc(c.id) + '">' + (s.active ? 'New setup link' : 'Switch back on') + '</button>'
+      + (s.active ? '<button type="button" class="btn sm" data-act="clsuoff" data-id="' + esc(c.id) + '">Switch off</button>' : '') + '</div>'
+      + '<div class="sm mut">A new setup link signs her out and lets her set a new password.</div>';
+    return h + '</div>';
   }
 
   /* Client door (1.9.0): one private link per client. The link is shown once, right after it is made; only a hash is kept. */
@@ -179,6 +202,21 @@
   A.cltouch = function (el) {
     api('POST', '/clients/' + el.getAttribute('data-id') + '/touch', {}).then(load).then(function () { U.toast('Logged. Ball is with them.'); }).catch(fail);
   };
+  A.clsumake = function (el) {
+    var id = el.getAttribute('data-id'), li = document.getElementById('su_id_' + id), em = document.getElementById('su_em_' + id);
+    api('POST', '/clients/' + id + '/signin', { login_id: li ? li.value : '', email: em ? em.value : '' }).then(function (r) { SETUP[id] = r.path; return load(); }).then(function () { U.toast('Sign-in made. Send her the setup link.'); }).catch(fail);
+  };
+  A.clsulink = function (el) {
+    var id = el.getAttribute('data-id');
+    if (!confirm('Make a new setup link? She is signed out and sets a new password with it.')) return;
+    api('POST', '/clients/' + id + '/signin/link', {}).then(function (r) { SETUP[id] = r.path; return load(); }).then(function () { U.toast('New setup link made. Send it to her.'); }).catch(fail);
+  };
+  A.clsuoff = function (el) {
+    var id = el.getAttribute('data-id');
+    if (!confirm('Switch her sign-in off? She is signed out at once.')) return;
+    api('POST', '/clients/' + id + '/signin/off', {}).then(function () { delete SETUP[id]; return load(); }).then(function () { U.toast('Her sign-in is off.'); }).catch(fail);
+  };
+  A.clsucopy = function () { var i = document.getElementById('su_url'); if (!i) return; i.select(); (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function () { U.toast('Copied.'); }, function () { document.execCommand('copy'); U.toast('Copied.'); }); };
   A.cldoor = function (el) {
     var id = el.getAttribute('data-id'), c = get(id);
     if (c && c.door && c.door.active && !confirm('Make a new link? The old link stops working at once.')) return;

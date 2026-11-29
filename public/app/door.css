@@ -31,3 +31,12 @@ button.agenda:hover .dmain b{color:var(--brand)}
 @media(max-width:420px){.hello h1{font-size:26px}.tile b{font-size:20px}}
 /* 1.9.5: comments to post now */
 .row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row-btns button{flex:0 0 auto}
+
+/* 1.9.13: a month to tap on her calendar, and the suggest form */
+.month{margin:12px 0 4px}.mnav{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.mnav button{min-width:40px;min-height:36px}
+.mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.mh{font-size:11px;font-weight:700;color:var(--mute,#666);text-align:center;padding:2px 0}
+.md{min-height:40px;border-radius:10px;border:1px solid var(--line,#e3e3ea);background:var(--card,#fff);font:inherit;font-weight:600;position:relative;padding:0;cursor:pointer}
+.md.out{border:0;background:none}.md:disabled{opacity:.35;cursor:default}.md.today{border-color:var(--brand,#4a5bd6);color:var(--brand,#4a5bd6)}
+.md.sel{background:var(--brand,#4a5bd6);color:#fff;border-color:var(--brand,#4a5bd6)}.md.has::after{content:'';position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--brand,#4a5bd6)}.md.sel.has::after{background:#fff}
+.suggest{margin:12px 0;padding:14px;border-radius:14px;background:var(--bg);color:inherit;border:1px solid var(--line)}.suggest h3{margin:0 0 8px;font-size:16px}.suggest textarea{width:100%;box-sizing:border-box}.suggest .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}.suggest label{font-size:13px;display:flex;flex-direction:column;gap:4px}
+h3.sub{font-size:14px;margin:16px 0 6px}

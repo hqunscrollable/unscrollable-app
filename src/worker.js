@@ -13,6 +13,7 @@ import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem } from './delivery.js';
 import { cleanSave, guessWhose, isSaveKey, idTimes, isTwin } from './savepost.js';
+import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, SUGGEST_PER_DAY } from './clientspace.js';
 import { cleanInspEdit } from './inspiration.js';
 import { cleanTakeaway, typeResults } from './stats.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
@@ -99,7 +100,7 @@ async function sessionUser(env, req) {
   if (!tok || tok.length < 40) return null;
   const h = await sha256hex(tok);
   const row = await env.DB.prepare(
-    `SELECT u.id, u.login_id, u.name, u.role, u.is_dev, u.active, c.totp_enabled, c.must_reset
+    `SELECT u.id, u.login_id, u.name, u.role, u.is_dev, u.active, u.client_id, c.totp_enabled, c.must_reset
      FROM sessions s JOIN users u ON u.id = s.user_id JOIN credentials c ON c.user_id = u.id
      WHERE s.token_hash = ? AND s.expires_at > ?`).bind(h, nowIso()).first();
   if (!row || !row.active || row.must_reset) return null;
@@ -107,11 +108,13 @@ async function sessionUser(env, req) {
 }
 async function startSession(env, req, userId) {
   const tok = randomHex(32);
-  const exp = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString();
+  const who = await env.DB.prepare('SELECT role FROM users WHERE id = ?').bind(userId).first();
+  const days = who && who.role === 'client' ? 90 : SESSION_DAYS;   // 1.9.13: a client stays signed in on her phone
+  const exp = new Date(Date.now() + days * 864e5).toISOString();
   await env.DB.prepare('INSERT INTO sessions(token_hash,user_id,expires_at,ua) VALUES (?,?,?,?)')
     .bind(await sha256hex(tok), userId, exp, (req.headers.get('user-agent') || '').slice(0, 120)).run();
   await env.DB.prepare('UPDATE users SET last_seen = ? WHERE id = ?').bind(nowIso(), userId).run();
-  return `${COOKIE}=${tok}; Path=/app; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`;
+  return `${COOKIE}=${tok}; Path=/app; HttpOnly; Secure; SameSite=Lax; Max-Age=${days * 86400}`;
 }
 // Sliding session: every time the app opens, the session gets 30 more days, but never more than 90 days after sign-in.
 const SESSION_CAP_DAYS = 90;
@@ -119,11 +122,11 @@ async function renewSession(env, req) {
   const tok = cookieOf(req, COOKIE);
   if (!tok || tok.length < 40) return null;
   const h = await sha256hex(tok);
-  const row = await env.DB.prepare('SELECT created_at FROM sessions WHERE token_hash = ?').bind(h).first();
+  const row = await env.DB.prepare('SELECT s.created_at, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?').bind(h).first();
   if (!row) return null;
   let t0 = Date.parse(String(row.created_at || '').replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(row.created_at || '')) ? '' : 'Z'));
   if (!Number.isFinite(t0)) t0 = Date.now();
-  const end = Math.min(Date.now() + SESSION_DAYS * 864e5, t0 + SESSION_CAP_DAYS * 864e5);
+  const end = sessionEnd({ role: row.role, createdMs: t0, nowMs: Date.now() });   // founders: 30 days, at most 90; a client: 90 more each visit
   const left = Math.floor((end - Date.now()) / 1000);
   if (left < 3600) return null;
   await env.DB.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').bind(new Date(end).toISOString(), h).run();
@@ -599,7 +602,9 @@ async function clientsAll(env) {
   const door = new Map();
   for (const d of dr) if (!door.has(d.client_id) || (!d.revoked && door.get(d.client_id).revoked)) door.set(d.client_id, d);
   const doorOf = (cid) => { const d = door.get(cid); return d ? { active: !d.revoked, created_at: d.created_at, opened: d.opened, last_opened_at: d.last_opened_at } : null; };
-  return json({ clients: c.results.map((x) => ({ ...x, door: doorOf(x.id) })), events: e.results.map(x => x.kind === 'touch' ? { ...x, day: todayStr(new Date(x.at)) } : x), tasks: t.results });
+  const su = (await env.DB.prepare("SELECT u.client_id, u.login_id, u.active, u.last_seen, u.email, c.must_reset FROM users u JOIN credentials c ON c.user_id = u.id WHERE u.role = 'client' AND u.client_id IS NOT NULL").all()).results;
+  const signinOf = (cid) => { const s = su.find((x) => x.client_id === cid); return s ? { login_id: s.login_id, active: !!s.active, waiting: !!s.must_reset, last_seen: s.last_seen || null, email: s.email || null } : null; };
+  return json({ clients: c.results.map((x) => ({ ...x, door: doorOf(x.id), signin: signinOf(x.id) })), events: e.results.map(x => x.kind === 'touch' ? { ...x, day: todayStr(new Date(x.at)) } : x), tasks: t.results });
 }
 async function clientCreate(env, user, req) {
   const b = await readJson(req);
@@ -1115,6 +1120,142 @@ async function inspUse(env, user, iid, req) {
   return json({ id: pid });
 }
 
+// ---------- 1.9.13: a client's own sign-in and space ----------
+// A founder gives a client a sign-in (role client, tied to one client). She sets her own password with a 7 day setup link,
+// signs in, and lands in her space: the same space as the private link, every query tied to her client_id.
+const SETUP_DAYS = 7;
+async function newSetupLink(env, uid) {
+  const tok = randomHex(24);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL').bind(nowIso(), uid),
+    env.DB.prepare('INSERT INTO reset_tokens(token_hash,user_id,expires_at) VALUES (?,?,?)').bind(await sha256hex(tok), uid, new Date(Date.now() + SETUP_DAYS * 864e5).toISOString())
+  ]);
+  return '/app/reset.html#' + tok;
+}
+async function clientSigninCreate(env, user, cid, req) {
+  const b = await readJson(req);
+  const c = await env.DB.prepare('SELECT id, name FROM clients WHERE id = ?').bind(cid).first();
+  if (!c) return bad('Not found.', 404);
+  const loginId = typeof b.login_id === 'string' ? b.login_id.trim().toLowerCase() : '';
+  if (!/^[a-z0-9._-]{3,30}$/.test(loginId)) return bad('Sign-in ID: 3 to 30 letters, numbers, dot, dash or underscore.');
+  const email = typeof b.email === 'string' && b.email.trim() ? b.email.trim().slice(0, 160) : null;
+  if (email && !emailOk(email)) return bad('That email does not look right.');
+  if (await env.DB.prepare("SELECT id FROM users WHERE role = 'client' AND client_id = ?").bind(cid).first()) return bad('She already has a sign-in. Make a new setup link instead.', 409);
+  const uid = id('u_'), salt = newSalt();
+  try {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO users(id,login_id,name,role,is_dev,client_id,email) VALUES (?,?,?,'client',0,?,?)").bind(uid, loginId, str(c.name, 60), cid, email),
+      env.DB.prepare('INSERT INTO credentials(user_id,password_hash,salt,iterations,must_reset) VALUES (?,?,?,?,1)').bind(uid, await hashPassword(randomHex(32), salt), salt, ITERATIONS)
+    ]);
+  } catch (e) {
+    if (String(e).includes('UNIQUE')) return bad('That sign-in ID is taken.', 409);
+    throw e;
+  }
+  const path = await newSetupLink(env, uid);
+  await log(env, user.login_id, 'client_signin_created', 'client', cid, loginId);
+  return json({ login_id: loginId, path, expires_days: SETUP_DAYS });
+}
+async function clientSigninOff(env, user, cid) {
+  const u = await env.DB.prepare("SELECT id FROM users WHERE role = 'client' AND client_id = ?").bind(cid).first();
+  if (!u) return bad('Not found.', 404);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET active = 0 WHERE id = ?').bind(u.id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
+    env.DB.prepare('UPDATE reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL').bind(nowIso(), u.id)
+  ]);
+  await log(env, user.login_id, 'client_signin_off', 'client', cid);
+  return json({ ok: true });
+}
+/** A new setup link: she sets a new password with it (the old one stops), and a switched-off sign-in comes back on. */
+async function clientSigninLink(env, user, cid) {
+  const u = await env.DB.prepare("SELECT id, login_id FROM users WHERE role = 'client' AND client_id = ?").bind(cid).first();
+  if (!u) return bad('Not found.', 404);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET active = 1 WHERE id = ?').bind(u.id),
+    env.DB.prepare('UPDATE credentials SET must_reset = 1 WHERE user_id = ?').bind(u.id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id)
+  ]);
+  const path = await newSetupLink(env, u.id);
+  await log(env, user.login_id, 'client_signin_link', 'client', cid);
+  return json({ login_id: u.login_id, path, expires_days: SETUP_DAYS });
+}
+/** She suggests a post on a day of her calendar: her Draft 1, in her own words. */
+async function doorSuggest(env, ctx, req) {
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const b = await readJson(req);
+  const c = cleanSuggestion(b, todayStr()); if (c.err) return bad(c.err);
+  const since = new Date(Date.now() - 864e5).toISOString();
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM posts WHERE client_id = ? AND suggested = 1 AND created_at > ?').bind(x.client.id, since).first();
+  if (n && n.n >= SUGGEST_PER_DAY) return bad('That is a lot of ideas for one day. Send the rest tomorrow, or message us.', 429);
+  const pid = id('po_'), t = nowIso(), title = suggestTitle(c.v.text, c.v.date);
+  const owner = OWNERS.includes(x.client.owner) ? x.client.owner : OWNERS[0], by = 'client: ' + str(x.client.name, 60);
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,scheduled_date,post_time,tz,post_type,version,ref_no,created_by,created_at,updated_at,suggested) VALUES (?,?,NULL,?,?,'draft',?,?,?,NULL,'text',1,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?,1)")
+      .bind(pid, x.client.id, title, c.v.text, owner, c.v.date, c.v.time, by, t, t),
+    env.DB.prepare("INSERT INTO post_versions(post_id,n,body,at,by,source) VALUES (?,1,?,?,?,'client')").bind(pid, c.v.text, t, by)
+  ]);
+  const row = await env.DB.prepare('SELECT ref_no FROM posts WHERE id = ?').bind(pid).first();
+  const msg = refLabel(row && row.ref_no) + ' "' + title + '": ' + x.client.name + ' suggested a post for ' + c.v.date + '.';
+  await env.DB.prepare("INSERT INTO inbox_items(id,kind,text,post_id,client_id,read,created_by,created_at) VALUES (?,'note',?,?,?,0,NULL,?)").bind(id('ib_'), str(msg, 1000), pid, x.client.id, t).run();
+  if (ctx) ctx.waitUntil(notify(env, 'alerts', msg));
+  await log(env, by, 'post_suggested', 'post', pid, c.v.date);
+  return json({ id: pid });
+}
+/** A photo for her own idea, until we start editing it. */
+async function doorSuggestFile(env, req, pid) {
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const post = typeof pid === 'string' && pid.length < 40 ? await env.DB.prepare('SELECT id, suggested, status, version FROM posts WHERE id = ? AND client_id = ?').bind(pid, x.client.id).first() : null;
+  if (!post) return bad('Not found.', 404);
+  if (!post.suggested) return bad('You can add photos to your own ideas.', 403);
+  if (post.status !== 'draft' || post.version !== 1) return bad('We have started on this one. Send the photo to us instead.', 409);
+  return fileUpload(env, { login_id: 'client: ' + x.client.name, name: x.client.name }, pid, req);
+}
+/** Email an approval link to the client's sign-in email. Only a live link of this very post can be sent. */
+async function postLinkEmail(env, user, pid, req) {
+  const b = await readJson(req);
+  const post = await env.DB.prepare('SELECT id, title, client_id FROM posts WHERE id = ?').bind(pid).first();
+  if (!post) return bad('Not found.', 404);
+  if (!post.client_id) return bad('Our own posts need no approval.', 409);
+  const m = /\/app\/r\/(pl_[0-9a-f]{64})$/.exec(typeof b.url === 'string' ? b.url : '');
+  if (!m) return bad('That is not an approval link.');
+  const lk = await env.DB.prepare('SELECT id FROM post_links WHERE token_hash = ? AND post_id = ? AND revoked = 0 AND expires_at > ?').bind(await sha256hex(m[1]), pid, nowIso()).first();
+  if (!lk) return bad('That link is not live any more. Make a new one.', 409);
+  const u = await env.DB.prepare("SELECT email FROM users WHERE role = 'client' AND client_id = ? AND active = 1").bind(post.client_id).first();
+  if (!u || !u.email) return bad('No email on file for this client. Add it when you give her a sign-in, or send the link by WhatsApp.', 409);
+  const c = await env.DB.prepare('SELECT name FROM clients WHERE id = ?').bind(post.client_id).first();
+  const safeUrl = new URL(req.url).origin + '/app/r/' + m[1];   // always our own address, whatever was sent
+  try { await sendMail(env, { to: u.email, subject: 'A post is ready for your yes', text: approvalMessage({ client: c && c.name, url: safeUrl, title: post.title }) }); }
+  catch { return bad('The email could not be sent right now. Send the link by WhatsApp instead.', 503); }
+  await log(env, user.login_id, 'post_link_emailed', 'post', pid);
+  return json({ ok: true });
+}
+/** Every 5 minutes: an approved scheduled client post whose time has come goes out on her LinkedIn, through Publish now. */
+const AUTO_USER = { id: 'auto', login_id: 'auto-publish', name: 'Auto publish', role: 'founder' };
+async function publishTick(env, ctx, now = Date.now()) {
+  const rows = (await env.DB.prepare("SELECT p.*, c.name AS client_name FROM posts p JOIN clients c ON c.id = p.client_id WHERE p.status = 'scheduled' AND p.approved_version = p.version AND p.auto_tries < 3 LIMIT 50").all()).results;
+  for (const p of rows) {
+    const d = dueToPublish(p, now);
+    const ref = refLabel(p.ref_no) + ' "' + p.title + '"';
+    const note = (text) => env.DB.prepare("INSERT INTO inbox_items(id,kind,text,post_id,client_id,read,created_by,created_at) VALUES (?,'note',?,?,?,0,NULL,?)").bind(id('ib_'), str(text, 1000), p.id, p.client_id, new Date(now).toISOString()).run();
+    if (!d.due) {
+      if (d.why === 'too_late') {   // more than a day late: never post it by surprise, ask a person once
+        const c = await env.DB.prepare('UPDATE posts SET auto_tries = 3 WHERE id = ? AND auto_tries < 3').bind(p.id).run();
+        if (c.meta && c.meta.changes) await note(ref + ' missed its time by more than a day, so it did not go out by itself. Publish it by hand or change its time.');
+      }
+      continue;
+    }
+    const claim = await env.DB.prepare('UPDATE posts SET auto_tries = auto_tries + 1 WHERE id = ? AND auto_tries = ?').bind(p.id, p.auto_tries || 0).run();
+    if (!claim.meta || claim.meta.changes < 1) continue;   // another run took it
+    const res = await postPublish(env, AUTO_USER, ctx, p.id, new Request('https://internal/publish', { method: 'POST', body: '{}' }));
+    let j = {}; try { j = await res.json(); } catch { /* no body */ }
+    if (res.status === 200) await note(ref + ' went out on ' + p.client_name + '\'s LinkedIn by itself at its time.');
+    else if (res.status !== 409 || !/already going out|already live/i.test(j.error || '')) {
+      await note(ref + ' could not go out by itself (try ' + ((p.auto_tries || 0) + 1) + ' of 3): ' + (j.error || 'LinkedIn said no') + ' It stays scheduled.');
+      if (ctx) ctx.waitUntil(notify(env, 'alerts', ref + ' could not go out by itself: ' + (j.error || 'LinkedIn said no')));
+    }
+  }
+}
+
 // ---------- delivery: posts, templates, inbox, audits (1.8.2) ----------
 // Strict text: absent -> not set, null -> empty, a string -> cut to length, anything else is refused (a list or object must never be stored).
 function fld(b, k, n, trim = true) {
@@ -1519,10 +1660,12 @@ async function reviewView(env, req, token) {
   if (GONE[x.state]) return gone(x.state);
   const { link, post, state } = x;
   await env.DB.prepare('UPDATE post_links SET opened = opened + 1, last_opened_at = ? WHERE id = ?').bind(nowIso(), link.id).run();
+  const viewer = await sessionUser(env, req).catch(() => null);   // 1.9.13: signed in as this post's client: open it in her space
+  const space = viewer && viewer.role === 'client' && viewer.client_id && viewer.client_id === post.client_id ? '/app/c/#post=' + post.id : null;
   const cm = await env.DB.prepare('SELECT id, parent_id, version, quote, text, by_name, side, resolved, created_at FROM post_comments WHERE post_id = ? ORDER BY created_at, rowid LIMIT 200').bind(post.id).all();
   const viaLink = typeof post.approved_by === 'string' && post.approved_by.endsWith('(approval link)');
   return noIndex(json({
-    state, ref: refLabel(post.ref_no), draft: link.version, who: await personName(env, post), type: post.post_type || 'text',
+    state, space, ref: refLabel(post.ref_no), draft: link.version, who: await personName(env, post), type: post.post_type || 'text',
     planned: post.scheduled_date ? { date: post.scheduled_date, time: post.post_time || null, tz: post.tz || null } : null,
     body: post.body, first_comment: post.first_comment || null, expires_at: link.expires_at,
     files: (await filesOf(env, post.id, link.version)).map((f) => ({ id: f.id, kind: f.kind, mime: f.mime, name: f.name, w: f.w, h: f.h })),
@@ -1591,10 +1734,17 @@ async function reviewComment(env, ctx, req, token) {
 // Every query below is tied to the door's client_id, so one client can never reach another client's posts, files or dates.
 async function doorLoad(env, req) {
   const tk = req.headers.get('x-door') || '';
+  if (!tk) {   // 1.9.13: no link: her own sign-in, tied to her client
+    const u = await sessionUser(env, req);
+    if (!u || u.role !== 'client' || !u.client_id) return { res: noIndex(bad('Sign in first.', 401)) };
+    const client = await env.DB.prepare('SELECT id, name, company, owner, next_checkin, pilot_end FROM clients WHERE id = ?').bind(u.client_id).first();
+    if (!client) return { res: noIndex(bad('Sign in first.', 401)) };
+    return { door: null, user: u, client };
+  }
   if (!isDoorToken(tk)) return { res: await reviewFail(env, req) };
   const d = await env.DB.prepare('SELECT * FROM client_doors WHERE token_hash = ? AND revoked = 0').bind(await sha256hex(tk)).first();
   if (!d) return { res: await reviewFail(env, req) };
-  const client = await env.DB.prepare('SELECT id, name, company, next_checkin, pilot_end FROM clients WHERE id = ?').bind(d.client_id).first();
+  const client = await env.DB.prepare('SELECT id, name, company, owner, next_checkin, pilot_end FROM clients WHERE id = ?').bind(d.client_id).first();
   if (!client) return { res: noIndex(bad('This link is not valid.', 404)) };
   return { door: d, client };
 }
@@ -1602,13 +1752,14 @@ async function doorView_(env, req) {
   const x = await doorLoad(env, req); if (x.res) return x.res;
   const cid = x.client.id, today = todayStr();
   const [po, st, ev] = await Promise.all([
-    env.DB.prepare('SELECT id, client_id, ref_no, status, version, body, scheduled_date, post_time, tz, url, published_at FROM posts WHERE client_id = ? ORDER BY updated_at DESC LIMIT 500').bind(cid).all(),
+    env.DB.prepare('SELECT id, client_id, ref_no, status, version, body, scheduled_date, post_time, tz, url, published_at, suggested FROM posts WHERE client_id = ? ORDER BY updated_at DESC LIMIT 500').bind(cid).all(),
     env.DB.prepare('SELECT s.* FROM post_stats s JOIN posts p ON p.id = s.post_id WHERE p.client_id = ?').bind(cid).all(),
     env.DB.prepare('SELECT id, client_id, visible_to_client, date, start_time, title, kind FROM events WHERE client_id = ? AND visible_to_client = 1 AND date >= ? ORDER BY date LIMIT 200').bind(cid, today).all()
   ]);
-  await env.DB.prepare('UPDATE client_doors SET opened = opened + 1, last_opened_at = ? WHERE id = ?').bind(nowIso(), x.door.id).run();
+  if (x.door) await env.DB.prepare('UPDATE client_doors SET opened = opened + 1, last_opened_at = ? WHERE id = ?').bind(nowIso(), x.door.id).run();
   const li = connectionStatus(await liRow(env, 'client', cid));
-  return noIndex(json({ ...doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today }), linkedin: li, comments_due: await doorCommentsDue(env, cid) }));
+  const ck = x.user ? await renewSession(env, req).catch(() => null) : null;   // her visit keeps her signed in
+  return noIndex(json({ ...doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today }), linkedin: li, comments_due: await doorCommentsDue(env, cid), signed_in: !!x.user }, 200, ck ? { 'set-cookie': ck } : {}));
 }
 async function doorPost(env, x, pid) {
   if (typeof pid !== 'string' || pid.length > 40) return null;
@@ -2598,13 +2749,13 @@ async function liCallback(env, req, url) {
     } else {
       who = await sessionUser(env, req);
       if (!who || who.id !== row.user_id) return expired();
-      if (row.owner_kind === 'client' && who.role !== 'founder') return expired();
+      if (row.owner_kind === 'client' && who.role !== 'founder' && !(who.role === 'client' && who.client_id === row.owner_id)) return expired();
       if (row.owner_kind === 'user' && row.owner_id !== who.id) return expired();
     }
   }
   const used = await env.DB.prepare('UPDATE linkedin_states SET used_at = ? WHERE state_hash = ? AND used_at IS NULL').bind(nowIso(), row.state_hash).run();
   if (!(used.meta && used.meta.changes > 0)) return expired();
-  const back = (code) => goTo(url, purpose === 'signin' ? '/app/login.html#li=' + code : row.door_id ? '/app/c/#li=' + code : '/app/?li=' + code + (row.owner_kind === 'client' ? '#clients' : '#account'), [clear]);
+  const back = (code) => goTo(url, purpose === 'signin' ? '/app/login.html#li=' + code : row.door_id || (who && who.role === 'client') ? '/app/c/#li=' + code : '/app/?li=' + code + (row.owner_kind === 'client' ? '#clients' : '#account'), [clear]);
   const code = q.get('code') || '';
   if (q.get('error') || !code) return back('cancel');
   if (code.length > 2000) return back('failed');
@@ -2742,7 +2893,7 @@ async function liClientStart(env, user, req, url, cid) {
 }
 async function doorLinkedIn(env, req, ctx, url, what) {
   const x = await doorLoad(env, req); if (x.res) return x.res;
-  if (what === 'connect') return noIndex(await liStart(env, req, url, 'connect', { ownerKind: 'client', ownerId: x.client.id, doorId: x.door.id }));
+  if (what === 'connect') return noIndex(await liStart(env, req, url, 'connect', x.door ? { ownerKind: 'client', ownerId: x.client.id, doorId: x.door.id } : { ownerKind: 'client', ownerId: x.client.id, userId: x.user.id }));
   return noIndex(await liDisconnect(env, ctx, 'client', x.client.id, 'client door'));
 }
 
@@ -2831,6 +2982,8 @@ async function route(req, env, ctx) {
       if ((m0 = api.match(/^\/door\/posts\/([^/]+)\/(approve|changes|comments)$/)) && method === 'POST') return doorAnswer(env, ctx, req, m0[1], m0[2]);
       if ((m0 = api.match(/^\/door\/linkedin\/(connect|disconnect)$/)) && method === 'POST') return doorLinkedIn(env, req, ctx, url, m0[1]);
       if ((m0 = api.match(/^\/door\/comments\/([^/]+)\/done$/)) && method === 'POST') return doorCommentDone(env, req, m0[1]);
+      if (api === '/door/suggest' && method === 'POST') return doorSuggest(env, ctx, req);
+      if ((m0 = api.match(/^\/door\/posts\/([^/]+)\/files$/)) && method === 'POST') return doorSuggestFile(env, req, m0[1]);
       return noIndex(bad('Not found.', 404));
     }
     // The client approval page. No sign-in: the long random link token is the credential.
@@ -2906,6 +3059,9 @@ async function route(req, env, ctx) {
     if (api === '/clients' && method === 'POST') return clientCreate(env, user, req);
     if ((m = api.match(/^\/clients\/([\w]+)$/)) && method === 'PATCH') return clientUpdate(env, user, m[1], req);
     if ((m = api.match(/^\/clients\/([\w]+)\/touch$/)) && method === 'POST') return clientTouch(env, user, m[1], req);
+    if ((m = api.match(/^\/clients\/([\w]+)\/signin$/)) && method === 'POST') return clientSigninCreate(env, user, m[1], req);
+    if ((m = api.match(/^\/clients\/([\w]+)\/signin\/off$/)) && method === 'POST') return clientSigninOff(env, user, m[1]);
+    if ((m = api.match(/^\/clients\/([\w]+)\/signin\/link$/)) && method === 'POST') return clientSigninLink(env, user, m[1]);
     if (api === '/linkedin/clients' && method === 'GET') return liClients(env);
     if ((m = api.match(/^\/linkedin\/clients\/([\w]+)\/connect$/)) && method === 'POST') return liClientStart(env, user, req, url, m[1]);
     if ((m = api.match(/^\/linkedin\/clients\/([\w]+)$/)) && method === 'DELETE') return liDisconnect(env, ctx, 'client', m[1], user.login_id);
@@ -2935,6 +3091,7 @@ async function route(req, env, ctx) {
     }
     if ((m = api.match(/^\/posts\/([\w]+)\/compare$/)) && method === 'GET') return postCompare(env, m[1], url);
     if ((m = api.match(/^\/posts\/([\w]+)\/link$/)) && method === 'POST') return postLinkCreate(env, user, m[1], url.origin);
+    if ((m = api.match(/^\/posts\/([\w]+)\/link\/email$/)) && method === 'POST') return postLinkEmail(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/link\/revoke$/)) && method === 'POST') return postLinkRevoke(env, user, m[1]);
     if ((m = api.match(/^\/posts\/([\w]+)\/comments$/)) && method === 'POST') return postCommentCreate(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/comments\/([\w]+)$/)) && method === 'PATCH') return postCommentUpdate(env, m[1], m[2], req);
@@ -3077,6 +3234,7 @@ export default {
     if (event.cron === '*/5 * * * *') {   // 1.9.5: comment reminders only
       try { await commentsTick(env); } catch (e) { await notify(env, 'errors', `Comment reminders error: ${String(e && e.message || e).slice(0, 200)}`); }
       try { await numbersTick(env); } catch (e) { await notify(env, 'errors', `Numbers reminders error: ${String(e && e.message || e).slice(0, 200)}`); }
+      try { await publishTick(env, ctx); } catch (e) { await notify(env, 'errors', `Scheduled posting error: ${String(e && e.message || e).slice(0, 200)}`); }
       return;
     }
     try {

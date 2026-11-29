@@ -125,7 +125,7 @@
   });
 
   function load() {
-    return api('GET', '').then(function (d) { D = d; view(); }).catch(function (e) {
+    return api('GET', '').then(function (d) { if (d.space && /^\/app\/c\/#post=po_[0-9a-f]+$/.test(d.space)) { location.replace(d.space); return; } D = d; view(); })   /* 1.9.13: signed in as this client: open it in her space */.catch(function (e) {
       if (e.status === 410) message(e.state === 'expired' ? 'This link has expired' : e.state === 'revoked' ? 'This link was switched off' : 'There is a newer draft', e.message);
       else if (e.status === 429) message('Too many tries', e.message);
       else if (e.status === 404) message('This link is not valid', 'Check that you copied the whole link, or ask us to send it again.');

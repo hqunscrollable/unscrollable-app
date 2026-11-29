@@ -81,9 +81,9 @@ r = await call(tab, 'GET', '/posts/' + pOther); ok('the other client\'s post is 
 
 // ---- bad tokens and headers
 for (const bad of [null, '', 'cd_xyz', 'cd_' + 'a'.repeat(64), 'pl_' + 'a'.repeat(64), "cd_' OR 1=1 --", 'x'.repeat(5000)]) {
-  r = await call('', 'GET', '/door', undefined, bad === null ? {} : { 'x-door': bad }); ok('door with token ' + JSON.stringify(bad).slice(0, 16) + ' is not found', r.s === 404, r.s);
+  r = await call('', 'GET', '/door', undefined, bad === null ? {} : { 'x-door': bad }); ok('door with token ' + JSON.stringify(bad).slice(0, 16) + ' opens nothing', (bad === null || bad === '' ? r.s === 401 : r.s === 404) && !r.j.waiting && !r.j.calendar, r.s);   // 1.9.13: no link at all means "sign in first"
 }
-r = await call(tab, 'GET', '/door'); ok('a founder session alone does not open a door', r.s === 404, r.s);
+r = await call(tab, 'GET', '/door'); ok('a founder session alone does not open a door', (r.s === 401 || r.s === 404) && !r.j.waiting && !r.j.calendar, r.s);   // only a client's own sign-in opens her space
 r = await door(t1, 'POST', '/posts/' + pWait + '/comments', { text: 'hi' }, { 'x-uns': null }); ok('door write with no x-uns header is 403', r.s === 403, r.s);
 r = await door(t1, 'POST', '/posts/' + pWait + '/comments', { text: 'hi' }, { origin: 'https://evil.example' }); ok('door write from a foreign origin is 403', r.s === 403, r.s);
 r = await call('', 'POST', '/door/posts/' + pWait + '/comments', undefined, { 'x-door': t1 }, 'x'.repeat(150000)); ok('a 150 KB body is 413', r.s === 413, r.s);

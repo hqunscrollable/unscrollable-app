@@ -21,8 +21,13 @@
       document.body.appendChild(s);
     });
   }
-  Promise.all([get('/app/api/me'), get('/app/api/data')]).then(function (r) {
-    window.UNS_ME = r[0]; window.UNS_DATA = r[1];
+  /* 1.9.13: who it is first, so a client goes to her own space instead of the founders app */
+  get('/app/api/me').then(function (me) {
+    window.UNS_ME = me;
+    if (me && me.role === 'client') { location.replace('/app/c/'); throw new Error('auth'); }
+    return get('/app/api/data');
+  }).then(function (data) {
+    window.UNS_DATA = data;
     return load(0);
   }).then(function () {
     window.U.start();
@@ -30,6 +35,7 @@
   }).catch(function (e) {
     if (e && e.message === 'auth') return;
     if (e instanceof TypeError || !navigator.onLine) { document.getElementById('main').innerHTML = '<div class="banner warn">No connection right now, so the app cannot load. You are still signed in.</div><p><button type="button" class="btn" id="retry">Try again</button></p>'; document.getElementById('retry').onclick = function () { location.reload(); }; return; }
+    if (e && e.message === 'noaccess' && window.UNS_ME && window.UNS_ME.role === 'client') { location.replace('/app/c/'); return; }   /* 1.9.13: a client's home is her space */
     if (e && e.message === 'noaccess') { document.getElementById('main').innerHTML = '<div class="banner">You are signed in, but this account has no screens in the app yet. Tabish will tell you when your access is ready.</div><p><button type="button" class="btn" data-act="signout" id="so">Sign out</button></p>'; document.getElementById('so').onclick = function () { fetch('/app/api/logout', { method: 'POST', credentials: 'same-origin', headers: { 'x-uns': '1' } }).then(function () { location.replace('/app/login.html'); }); }; return; }
     document.getElementById('main').innerHTML = '<div class="banner warn">The app could not start. Reload the page. If it keeps happening, tell Tabish.</div>';
   });

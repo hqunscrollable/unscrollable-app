@@ -1,8 +1,10 @@
-/* The client door (1.9.0). One private link per client, no sign-in.
+/* The client door (1.9.0), and since 1.9.13 a client's own space when she signs in. One private link per client, or her own sign-in.
    The token sits after the # in the link, so it is never sent to the server in a page address or a referrer. It goes in the x-door header.
    Everything from the server is added with textContent, never as HTML. Images and PDFs are fetched with the header and shown as data. */
 (function () {
-  var token = String(location.hash || '').slice(1);
+  var token = String(location.hash || '').slice(1), openAfter = '';
+  /* 1.9.13: #post=<id> opens one post (an approval link opened while she is signed in) */
+  var pm = /^post=(po_[0-9a-f]{6,32})$/.exec(token); if (pm) { openAfter = pm[1]; token = ''; }
   /* LinkedIn (1.9.3): LinkedIn sends the client back to /app/c/#li=<word>, without the door code.
      So before leaving we keep the code in this tab only (sessionStorage), and put it back here. */
   var liBack = '';
@@ -14,6 +16,8 @@
   }
   var app = document.getElementById('app');
   var D = null, P = null, busy = false, quote = '', open = '', size = window.innerWidth < 600 ? 'phone' : 'desktop', fileData = {};
+  var monthAt = null, suggestDay = '';   /* 1.9.13: the month she is looking at, and the day she is suggesting a post for */
+  function heads(json) { var h = { 'x-uns': '1' }; if (json) h['content-type'] = 'application/json'; if (token) h['x-door'] = token; return h; }
 
   function el(tag, attrs, kids) {
     var n = document.createElement(tag);
@@ -22,13 +26,13 @@
     return n;
   }
   function api(method, path, body) {
-    return fetch('/app/api/door' + path, { method: method, headers: { 'content-type': 'application/json', 'x-uns': '1', 'x-door': token }, body: body === undefined ? undefined : JSON.stringify(body) })
+    return fetch('/app/api/door' + path, { method: method, credentials: 'same-origin', headers: heads(true), body: body === undefined ? undefined : JSON.stringify(body) })
       .catch(function () { throw { status: 0, message: 'No connection. Check your internet and try again.' }; })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { j.status = r.status; j.message = j.error || 'Something went wrong. Try again.'; throw j; } return j; }); });
   }
   function fileAsData(f) {
     if (fileData[f.id]) return Promise.resolve(fileData[f.id]);
-    return fetch('/app/api/door/files/' + encodeURIComponent(f.id), { headers: { 'x-door': token } }).then(function (r) { if (!r.ok) throw new Error('file'); return r.blob(); })
+    return fetch('/app/api/door/files/' + encodeURIComponent(f.id), { credentials: 'same-origin', headers: heads(false) }).then(function (r) { if (!r.ok) throw new Error('file'); return r.blob(); })
       .then(function (b) { return new Promise(function (ok) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.readAsDataURL(b); }); })
       .then(function (d) { fileData[f.id] = d; return d; });
   }
@@ -61,7 +65,10 @@
         : el('p', { 'class': 'mute', text: 'Numbers appear here once your first post is live and we have added its results.' }),
       N.posts ? el('p', { 'class': 'hint', text: 'From ' + N.posts + ' live post' + (N.posts === 1 ? '' : 's') + '. Engagement is reactions, comments and reposts as a share of impressions.' }) : null]));
 
-    var cal = el('section', { 'class': 'card' }, [el('h2', { text: 'Coming up' })]);
+    var cal = el('section', { 'class': 'card' }, [el('h2', { text: 'Your calendar' }), el('p', { 'class': 'mute', text: 'Tap a day to suggest a post for it. We write it up and send it to you for your yes.' })]);
+    cal.appendChild(month());
+    if (suggestDay) cal.appendChild(suggestForm());
+    cal.appendChild(el('h3', { 'class': 'sub', text: 'Coming up' }));
     if (!D.calendar.length) cal.appendChild(el('p', { 'class': 'mute', text: 'Nothing planned yet.' }));
     var KIND = { post: 'Post', call: 'Call', meeting: 'Meeting', event: 'Date', checkin: 'Check-in', pilot_end: 'Pilot' };
     D.calendar.forEach(function (c) {
@@ -79,7 +86,56 @@
     if (D.with_us.length) app.appendChild(el('section', { 'class': 'card' }, [el('h2', { text: 'With us' }), el('p', { 'class': 'mute', text: 'We are writing or changing these. You will see them above when they are ready for you.' }),
       el('div', { 'class': 'dlist' }, D.with_us.map(function (x) { return el('div', { 'class': 'drow static' }, [el('span', { 'class': 'dmain' }, [el('b', { text: x.label }), el('small', { text: x.ref + '  ·  ' + (x.status === 'feedback' ? 'Making your changes' : 'Being written') })])]); }))]));
     app.appendChild(liCard());
-    app.appendChild(el('p', { 'class': 'foot mute', text: 'This is your private link. Please do not forward it. If you think someone else has it, tell us and we will switch it off.' }));
+    if (D.signed_in) app.appendChild(el('div', { 'class': 'foot' }, [el('p', { 'class': 'mute', text: 'You stay signed in on this device. Your space is yours only.' }), el('button', { type: 'button', on: { click: signOut } }, ['Sign out'])]));
+    else app.appendChild(el('p', { 'class': 'foot mute', text: 'This is your private link. Please do not forward it. If you think someone else has it, tell us and we will switch it off.' }));
+  }
+  /* ---------- 1.9.13: a month to tap, and suggesting a post ---------- */
+  function iso(y, m, d) { var t = new Date(Date.UTC(y, m, d, 12)); return t.toISOString().slice(0, 10); }
+  function month() {
+    var today = D.today || new Date().toISOString().slice(0, 10);
+    if (!monthAt) monthAt = { y: +today.slice(0, 4), m: +today.slice(5, 7) - 1 };
+    var y = monthAt.y, m = monthAt.m, first = new Date(Date.UTC(y, m, 1, 12)), dow = (first.getUTCDay() + 6) % 7, dim = new Date(Date.UTC(y, m + 1, 0, 12)).getUTCDate();
+    var has = {}; D.calendar.forEach(function (c) { has[c.date] = (has[c.date] || 0) + 1; });
+    var name = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    var nav = function (d) { return function () { var mm = monthAt.m + d, yy = monthAt.y; if (mm < 0) { mm = 11; yy--; } if (mm > 11) { mm = 0; yy++; } monthAt = { y: yy, m: mm }; home(); }; };
+    var grid = el('div', { 'class': 'mgrid', role: 'grid', 'aria-label': name });
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (d) { grid.appendChild(el('span', { 'class': 'mh', text: d.slice(0, 2) })); });
+    for (var i = 0; i < dow; i++) grid.appendChild(el('span', { 'class': 'md out' }));
+    for (var dn = 1; dn <= dim; dn++) (function (d) {
+      var ds = iso(y, m, d), past = ds < today;
+      var b = el('button', { type: 'button', 'class': 'md' + (ds === today ? ' today' : '') + (ds === suggestDay ? ' sel' : '') + (has[ds] ? ' has' : ''), 'aria-label': day(ds) + (has[ds] ? ', ' + has[ds] + ' planned' : '') + (past ? '' : ', suggest a post') }, [String(d)]);
+      if (past) b.setAttribute('disabled', 'disabled'); else b.addEventListener('click', function () { suggestDay = ds; home(); var f = document.getElementById('sgText'); if (f) { f.focus(); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
+      grid.appendChild(b);
+    })(dn);
+    return el('div', { 'class': 'month' }, [el('div', { 'class': 'mnav' }, [el('button', { type: 'button', 'aria-label': 'Previous month', on: { click: nav(-1) } }, ['<']), el('b', { text: name }), el('button', { type: 'button', 'aria-label': 'Next month', on: { click: nav(1) } }, ['>'])]), grid]);
+  }
+  function suggestForm() {
+    var ta = el('textarea', { id: 'sgText', rows: '6', maxlength: '3000', 'aria-label': 'Your idea', placeholder: 'Write your idea, a rough draft, or just the point you want to make. We will shape it.' });
+    var tm = el('input', { type: 'time', id: 'sgTime', 'aria-label': 'Time (optional)' });
+    var ph = el('input', { type: 'file', id: 'sgPhotos', accept: 'image/jpeg,image/png,image/gif,image/webp', multiple: 'multiple' });
+    var err = el('div', { 'class': 'err', role: 'status' });
+    return el('div', { 'class': 'suggest' }, [el('h3', { text: 'Suggest a post for ' + day(suggestDay) }), ta,
+      el('div', { 'class': 'row' }, [el('label', {}, ['Time (optional) ', tm]), el('label', {}, ['Photos (optional) ', ph])]), err,
+      el('div', { 'class': 'row', style: 'margin-top:10px' }, [el('button', { type: 'button', 'class': 'pri', on: { click: function () { suggest(ta.value, tm.value, ph.files, err); } } }, ['Send it to us']), el('button', { type: 'button', on: { click: function () { suggestDay = ''; home(); } } }, ['Cancel'])])]);
+  }
+  function suggest(text, time, files, err) {
+    if (busy) return; if (!String(text).trim()) { err.textContent = 'Write your idea first.'; return; }
+    busy = true; err.textContent = 'Sending...';
+    api('POST', '/suggest', { date: suggestDay, text: text, time: time || null }).then(function (r) {
+      var list = [].slice.call(files || []), i = 0, missed = 0;
+      return (function next() {
+        if (i >= list.length) return missed;
+        var f = list[i++];
+        return fetch('/app/api/door/posts/' + encodeURIComponent(r.id) + '/files', { method: 'POST', credentials: 'same-origin', headers: Object.assign(heads(false), { 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(f.name || 'photo') }), body: f })
+          .then(function (x) { if (!x.ok) missed++; }, function () { missed++; }).then(next);
+      })();
+    }).then(function (missed) {
+      busy = false; var d = suggestDay; suggestDay = '';
+      return load().then(function () { var c = document.querySelector('.month'); if (c) c.insertAdjacentElement('afterend', el('p', { 'class': 'lead', role: 'status', text: 'Thank you. Your idea for ' + day(d) + ' is with us.' + (missed ? ' One or more photos did not upload: send them to us instead.' : '') })); });
+    }).catch(function (e) { busy = false; err.textContent = e.message; });
+  }
+  function signOut() {
+    fetch('/app/api/logout', { method: 'POST', credentials: 'same-origin', headers: { 'x-uns': '1' } }).then(function () { location.replace('/app/login.html'); }, function () { location.replace('/app/login.html'); });
   }
 
   /* ---------- one post ---------- */
@@ -242,7 +298,7 @@
   function liConnect() {
     api('POST', '/linkedin/connect', {}).then(function (j) {
       if (!j.url || !/^https:\/\/www\.linkedin\.com\/|^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(j.url)) throw { message: 'Could not start LinkedIn.' };
-      try { sessionStorage.setItem('uns_door', token); } catch (e) { /* private mode: they open the link again after */ }
+      if (token) { try { sessionStorage.setItem('uns_door', token); } catch (e) { /* private mode: they open the link again after */ } }
       location.href = j.url;
     }).catch(function (e) { alert(e.message || 'Could not start LinkedIn.'); });
   }
@@ -252,12 +308,12 @@
     api('POST', '/linkedin/disconnect', {}).then(load).catch(fail);
   }
   function fail(e) {
+    if (e.status === 401 && !token) { app.textContent = ''; app.appendChild(el('div', { 'class': 'card hero' }, [el('h1', { text: 'Sign in to your space' }), el('p', { 'class': 'mute', text: 'Sign in once on this phone and you stay signed in.' }), el('p', {}, [el('a', { href: '/app/login.html', 'class': 'btnlink', text: 'Sign in' })])])); return; }
     if (e.status === 429) message('Too many tries', e.message);
     else if (e.status === 404) message('This link is not valid', 'Check that you copied the whole link, or ask us to send it again.');
     else message('We could not load this', e.message || 'Try again in a moment.');
   }
-  function load() { return api('GET', '').then(function (d) { D = d; home(); }).catch(fail); }
-  if (!token && liBack) message('Open your link again', 'LinkedIn sent you back here. Open the private link we sent you once more to see your page.');
-  else if (!token) message('This link is not complete', 'Open the full link we sent you. It ends with a long code after the # sign.');
-  else load();
+  function load() { return api('GET', '').then(function (d) { D = d; home(); if (openAfter) { var id = openAfter; openAfter = ''; try { history.replaceState(null, '', location.pathname); } catch (e) { /* old browser */ } openPost(id); } }).catch(fail); }
+  /* no link: her own sign-in (1.9.13). With neither, the server says to sign in. */
+  load();
 })();

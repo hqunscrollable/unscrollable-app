@@ -1,9 +1,10 @@
 {
   "updated": "2026-11-28",
   "live": "1.9.12.3",
-  "built": "1.9.12.3",
-  "next": "2.0.0",
+  "built": "1.9.13",
+  "next": "Phase 4",
   "pending_on_pc": [
+    "Deploy 1.9.13 (Claude does it on your yes): back up, npx wrangler d1 migrations apply uns-app --remote (migration 0027: client sign-ins, suggested posts, automatic posting), then npx wrangler deploy. Then Clients, Katarzyna, Give her a sign-in, and send her the setup link",
     "Update the Save to UNS button: My account, Download the button, unzip over the old folder, then reload Save to UNS in chrome://extensions (button 1.1.1)",
     "Reload the Save to UNS button: in chrome://extensions press Remove on Save to UNS, then Load unpacked and pick D:\\Unscrollable\\unscrollable-app\\extension (after that, updates only need the reload arrow). Paste the key again. Then on LinkedIn press Inspiration or Save to UNS under a post and tell Claude what it says",
     "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
@@ -19,7 +20,7 @@
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.12.3 is live (29 Nov 2026, version 66b292eb): a clearer Posts list with work first and one-line filters. The Microsoft post saved by mistake is in Inspiration now. Next: the trap layer phase (its own session), then Phase 4.",
+  "right_now": "1.9.12.3 is live. Built, not deployed: 1.9.13, the client space: Katarzyna signs in and stays signed in, suggests posts on her calendar, approves, connects her LinkedIn, and approved scheduled posts go out by themselves. Approval links go by WhatsApp or email and open in her space.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -388,6 +389,12 @@
       "state": "Deployed",
       "ver": "1.9.12.3",
       "note": "From a design critique (Tabish, 29 Nov: no visual tension; the filter strip wrapped on the phone). Each group says what is in it (1 to do, 3 live). Posts that need work come first by date, with a blue edge, a blue date block and a strong status pill; live posts follow newest first under a Live line, quiet, with a green Live and no pill. One plain line per post: only what helps (date and time, type unless it is a single text post, the writer when it is not the owner). The filters show how many posts each holds and stay on one line that scrolls sideways on a phone (all tab rows in the app now do this). PO-0010 (a Microsoft post Tabish saved as ours while testing the button) moved to Inspiration with its text and image on 29 Nov, after a backup. No database change. Live since 29 Nov 2026 (version 66b292eb)."
+    },
+    {
+      "name": "Client space: her own sign-in that stays signed in, suggest a post on a calendar day, approved scheduled posts go out by themselves, approval links by WhatsApp or email that open in her space",
+      "state": "Built",
+      "ver": "1.9.13",
+      "note": "Clients, a client, Her sign-in: Give her a sign-in (sign-in ID, optional email) makes a 7 day setup link to send by copy or WhatsApp; she sets her own password. A client account reaches only her space (every other route refused, tested). Her session renews 90 days each visit with no cap. Her calendar has a month to tap: Suggest a post makes her Draft 1 on that day (her words, optional time and photos, 20 a day), with an Inbox note and a Discord ping; her calendar never shows our unsent edits. LinkedIn connect works from her space. Every 5 minutes an approved, scheduled client post with a time goes out through Publish now once its time comes (never twice, never more than a day late, three tries, then a person); our own posts stay manual. Approval links: Copy, Send by WhatsApp, Send by email (to her sign-in email, always our own link address); signed in, the link opens the post in her space; the install settings ask Android to open app links in the installed app (iPhone opens Safari). Migration 0027."
     }
   ],
   "risks": [
@@ -401,6 +408,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.13 built (29 Nov 2026): client space with her own sign-in, suggest a post, automatic posting of approved scheduled posts, approval links by WhatsApp or email. Migration 0027. Not deployed",
     "1.9.12.3 live (29 Nov 2026): no migration, version 66b292eb",
     "1.9.12.3 built (29 Nov 2026): clearer Posts list, one-line filters with counts. PO-0010 moved to Inspiration",
     "1.9.12.2 live (28 Nov 2026): no migration, version 10d0567a",
