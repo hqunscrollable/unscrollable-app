@@ -5,7 +5,7 @@
 (function () {
   var W = window;
   var RECORD = ['item', 'mn', 'pitem', 'drow', 'bc', 'srow', 'uf-card', 'priv', 'cl-say', 'reply-note', 'cm', 'sel', 'q'];
-  var KEEP = ['pill', 'tk-chip', 'kind', 'eyebrow', 'seg', 'tabs', 'psteps', 'pchip', 'sub', 'empty', 'hint', 'fl', 'steps', 'cm-badge', 'ft'];
+  var KEEP = ['pill', 'tk-chip', 'kind', 'eyebrow', 'seg', 'tabs', 'psteps', 'pchip', 'sub', 'empty', 'hint', 'fl', 'steps', 'cm-badge', 'ft', 'pmorelist', 'pgh'];   // 1.9.13.1: the phone More menu is not private
   var KEEP_IN_RECORD = ['pill', 'tk-chip', 'kind'];
   var KEEP_BTN = ['btn', 'pchip', 'nm-t', 'sout', 'lnk', 'back', 'pri'];
   var has = function (n, list) { for (var i = 0; i < list.length; i++) if (n.cls.indexOf(list[i]) >= 0) return true; return false; };
@@ -111,6 +111,7 @@
     if (grp && !D.querySelector('.cm-badge')) { var bd = span('cm-badge', 'Creator mode'); bd.setAttribute('role', 'status'); grp.appendChild(bd); }
     paint();
   }
+  W.UNSCreator = { on: on, set: set };   /* 1.9.13.1: the phone's More list switches it too */
   watch();
   if (on()) all();
   ui();

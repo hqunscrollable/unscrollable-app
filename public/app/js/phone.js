@@ -10,6 +10,10 @@
   var top = document.createElement('header');
   top.id = 'mtop';
   top.innerHTML = '<span class="mmark" aria-hidden="true">' + (U.MARK || '') + '</span><b>Unscrollable</b><button type="button" class="mav" data-act="pacct" aria-label="My account">' + esc((ME && ME.name || 'U').charAt(0).toUpperCase()) + '</button>';
+  /* 1.9.13.1: creator mode on the phone. A badge in the header while it is on. */
+  var cmb = document.createElement('span'); cmb.className = 'cm-badge'; cmb.setAttribute('role', 'status'); cmb.textContent = 'Creator mode';
+  top.insertBefore(cmb, top.querySelector('.mav'));
+  A.creatorflip = function () { if (window.UNSCreator) { window.UNSCreator.set(!window.UNSCreator.on()); U.render(); } };
   /* tab bar */
   var I = {
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -66,7 +70,8 @@
         return '<button type="button" data-act="nav" data-id="' + s[0] + '"><span>' + esc(s[1]) + '</span>' + (U.isLive(s[0]) ? '' : '<span class="pill mut">Demo</span>') + '<i aria-hidden="true">&rsaquo;</i></button>';
       }).join('') + '</div>';
     });
-    h += (U.installCard ? U.installCard() : '') + '<div class="row" style="gap:8px"><button type="button" class="btn" data-act="themeflip">Light or dark</button><button type="button" class="btn" data-act="signout">Sign out</button></div></div>';
+    h += (U.installCard ? U.installCard() : '') + '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-act="themeflip">Light or dark</button><button type="button" class="btn" data-act="creatorflip" aria-pressed="' + String(!!(window.UNSCreator && window.UNSCreator.on())) + '">Creator mode: ' + (window.UNSCreator && window.UNSCreator.on() ? 'On' : 'Off') + '</button><button type="button" class="btn" data-act="signout">Sign out</button></div>'
+      + '<div class="sm mut" style="margin-top:6px">Creator mode blurs names, text, numbers, photos and the logo, so you can film or screenshot the app for content.</div></div>';
     return h;
   };
   if (mq.addEventListener) mq.addEventListener('change', function () { U.render(); });

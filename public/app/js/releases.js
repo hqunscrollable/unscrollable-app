@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.13.1', date: '29 Nov 2026', title: 'Creator mode on your phone, with the logo blurred',
+    what: 'Creator mode now has a switch on the phone, and it blurs the logo and the app name too.',
+    does: 'On your phone, open More and press Creator mode. A red badge shows at the top while it is on. Names, text, numbers, photos, the logo and the app name are blurred, while menus, buttons and status labels stay readable.',
+    friction: 'No more filming the app on your phone with real names showing, or with the logo giving the app away.',
+    where: 'Phone: More, Creator mode. Computer: the sidebar, under Appearance.' },
   { v: '1.9.13', date: '29 Nov 2026', title: 'Every client gets a space of their own',
     what: 'A client can now sign in to their own space and stay signed in. They suggest posts on their calendar, approve drafts, connect their LinkedIn, and approved posts go out by themselves at their time.',
     does: 'In Clients, open a client and press Give them a sign-in, then send them the setup link. On their calendar they tap a day and suggest a post, and it arrives in Posts as their Draft 1. You edit it and send it for their yes, by WhatsApp or email. Once they approve, set it to Scheduled with a time: if their LinkedIn is connected, it goes out by itself at that time, and you hear about it in the Inbox.',

@@ -79,3 +79,24 @@ test('wiring: every heading that shows a record (name, title, client) is marked 
   }
   assert.ok(/head\(c\.name[^;]*priv|privHead\(head\(c\.name/.test(rd('public/app/js/clients.js')), 'the client page title and company are private');
 });
+
+// 1.9.13.1: creator mode on the phone, and the logo blurred too.
+test('the phone has a creator mode switch and a badge while it is on', () => {
+  const rd2 = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
+  const phone = rd2('public/app/js/phone.js'), creator = rd2('public/app/js/creator.js');
+  assert.ok(/data-act="creatorflip"/.test(phone) && /A\.creatorflip\s*=/.test(phone), 'a switch in the More list');
+  assert.ok(/cm-badge/.test(phone), 'a badge in the phone header');
+  assert.ok(/W\.UNSCreator\s*=\s*\{[^}]*on[^}]*set/.test(creator), 'creator.js lets other screens switch it');
+});
+test('creator mode blurs the logo and the name in the phone header, the sidebar and the top bar', () => {
+  const css = readFileSync(new URL('../../public/app/app.css', import.meta.url), 'utf8');
+  const rule = /html\.creator :is\(([^)]*)\)\{filter:blur/.exec(css);
+  assert.ok(rule, 'one blur rule for the logo');
+  for (const sel of ['#mtop .mmark', '#mtop > b', '#mtop .mav', '.side .brand', '.proto .grp > b']) assert.ok(rule[1].includes(sel), sel);
+});
+test('the phone More list stays readable: menu names and group headings are not private', () => {
+  const ctx = { window: {} }; runInNewContext(readFileSync(new URL('../../public/app/js/creator.js', import.meta.url), 'utf8'), ctx);
+  const d = ctx.window.UNSCreatorRules.decide;
+  assert.equal(d([{ tag: 'span', cls: [] }, { tag: 'button', cls: [] }, { tag: 'div', cls: ['pcard', 'pmorelist'] }, { tag: 'div', cls: ['pmore'] }]), 'keep');
+  assert.equal(d([{ tag: 'b', cls: [] }, { tag: 'div', cls: ['pgh'] }, { tag: 'div', cls: ['pmore'] }]), 'keep');
+});

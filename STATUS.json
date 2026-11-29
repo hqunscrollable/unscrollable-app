@@ -1,9 +1,10 @@
 {
   "updated": "2026-11-28",
   "live": "1.9.13",
-  "built": "1.9.13",
+  "built": "1.9.13.1",
   "next": "Phase 4",
   "pending_on_pc": [
+    "Deploy 1.9.13.1 (Claude does it on your yes): no database change, just npx wrangler deploy",
     "Clients: open the client, Give them a sign-in, and send them the setup link (it works for 7 days). Ask them to connect their LinkedIn in their space, so approved scheduled posts can go out by themselves",
     "Update the Save to UNS button: My account, Download the button, unzip over the old folder, then reload Save to UNS in chrome://extensions (button 1.1.1)",
     "Reload the Save to UNS button: in chrome://extensions press Remove on Save to UNS, then Load unpacked and pick D:\\Unscrollable\\unscrollable-app\\extension (after that, updates only need the reload arrow). Paste the key again. Then on LinkedIn press Inspiration or Save to UNS under a post and tell Claude what it says",
@@ -395,6 +396,12 @@
       "state": "Deployed",
       "ver": "1.9.13",
       "note": "Clients, a client, Client sign-in: Give them a sign-in (sign-in ID, optional email) makes a 7 day setup link to send by copy or WhatsApp; the client sets their own password. A client account reaches only its own space (every other route refused, tested). The session renews 90 days on each visit, with no cap. The calendar has a month to tap: Suggest a post makes the client's Draft 1 on that day (their words, optional time and photos, 20 a day), with an Inbox note and a Discord ping; the calendar never shows our unsent edits. LinkedIn connect works from the client space. Every 5 minutes an approved, scheduled client post with a time goes out through Publish now once its time comes (never twice, never more than a day late, three tries, then a person); our own posts stay manual. Approval links: Copy, Send by WhatsApp, Send by email (to the client sign-in email, always our own link address); signed in, the link opens the post in the client space; the install settings ask Android to open app links in the installed app (iPhone opens Safari). Wording kept neutral for every client (no her or she). Migration 0027. Live since 29 Nov 2026 (version c8cd09ee), migration 0027 applied."
+    },
+    {
+      "name": "Creator mode on the phone, and the logo blurred too",
+      "state": "Built",
+      "ver": "1.9.13.1",
+      "note": "More, Creator mode: On or Off (it was only in the computer sidebar). A red Creator mode badge in the phone header while it is on. Creator mode now also blurs the logo and the app name (phone header, sidebar, top bar) and the initial badge in the phone header. The phone More menu stays readable. No database change."
     }
   ],
   "risks": [
@@ -408,6 +415,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.13.1 built (29 Nov 2026): creator mode on the phone, logo blurred. Not deployed",
     "1.9.13 live (29 Nov 2026): migration 0027 applied, version c8cd09ee",
     "1.9.13 built (29 Nov 2026): client space with her own sign-in, suggest a post, automatic posting of approved scheduled posts, approval links by WhatsApp or email. Migration 0027. Not deployed",
     "1.9.12.3 live (29 Nov 2026): no migration, version 66b292eb",
