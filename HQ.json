@@ -478,6 +478,10 @@
           "value": "Claude deploys from the PC when Tabish says yes. When other sessions are editing the folder, deploy from a clean copy of the commit (git worktree). Every commit is pushed to main"
         },
         {
+          "label": "Second Claude account (UNS delivery)",
+          "value": "when the main account hits its limit, run Claude Code in PowerShell with $env:CLAUDE_CONFIG_DIR = \"$HOME.claude-delivery\", then cd to the app folder and run claude; type /remote-control to use it from the phone. It shares only this folder (not chats, memory or skills). One account works on the folder at a time"
+        },
+        {
           "label": "Live version",
           "value": "1.9.13.1, deployed 30 Nov 2026 (creator mode on the phone, logo blurred). Before it 1.9.13 on 29 Nov (client sign-in and space, suggest a post, automatic posting of approved scheduled client posts). Launch page site 1.0.0 is live at unscrollable.studio (countdown to 20 Dec)"
         },
