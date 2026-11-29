@@ -479,7 +479,7 @@
         },
         {
           "label": "Live version",
-          "value": "1.9.12.3, deployed 29 Nov 2026 (clearer Posts list). Launch page site 1.0.0 is live at unscrollable.studio (countdown to 20 Dec)"
+          "value": "1.9.13, deployed 29 Nov 2026 (client sign-in and space, suggest a post, automatic posting of approved scheduled client posts). Launch page site 1.0.0 is live at unscrollable.studio (countdown to 20 Dec)"
         },
         {
           "label": "Built and live on 28 Nov",
@@ -499,7 +499,7 @@
         },
         {
           "label": "Database",
-          "value": "migrations up to 0026 are on the live database. Files in the private R2 bucket uns-files. Backups: node scripts/backup-db.mjs D:\\Unscrollable\\db-backups"
+          "value": "migrations up to 0027 are on the live database. Files in the private R2 bucket uns-files. Backups: node scripts/backup-db.mjs D:\\Unscrollable\\db-backups"
         },
         {
           "label": "Tests",
@@ -511,7 +511,7 @@
         },
         {
           "label": "Waiting on Tabish",
-          "value": "update the Save to UNS button in Chrome, send Katarzyna her door link"
+          "value": "update the Save to UNS button in Chrome, give each client a sign-in (Clients, Client sign-in)"
         }
       ]
     },

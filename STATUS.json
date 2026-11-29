@@ -1,10 +1,10 @@
 {
   "updated": "2026-11-28",
-  "live": "1.9.12.3",
+  "live": "1.9.13",
   "built": "1.9.13",
   "next": "Phase 4",
   "pending_on_pc": [
-    "Deploy 1.9.13 (Claude does it on your yes): back up, npx wrangler d1 migrations apply uns-app --remote (migration 0027: client sign-ins, suggested posts, automatic posting), then npx wrangler deploy. Then Clients, open the client, Give them a sign-in, and send them the setup link",
+    "Clients: open the client, Give them a sign-in, and send them the setup link (it works for 7 days). Ask them to connect their LinkedIn in their space, so approved scheduled posts can go out by themselves",
     "Update the Save to UNS button: My account, Download the button, unzip over the old folder, then reload Save to UNS in chrome://extensions (button 1.1.1)",
     "Reload the Save to UNS button: in chrome://extensions press Remove on Save to UNS, then Load unpacked and pick D:\\Unscrollable\\unscrollable-app\\extension (after that, updates only need the reload arrow). Paste the key again. Then on LinkedIn press Inspiration or Save to UNS under a post and tell Claude what it says",
     "Live checks for 1.9.1.2 and 1.9.3.1: open one post with a long first paragraph in Phone view and compare with the LinkedIn app on your phone (see more on about the same line). Then open Command center, Overview: the four Launch list tiles sit at the top",
@@ -20,7 +20,7 @@
     "Add an image or PDF to a post, send it for approval and check it on your phone (live check of 1.8.5)",
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs"
   ],
-  "right_now": "1.9.12.3 is live. Built, not deployed: 1.9.13, the client space: every client can sign in and stay signed in, suggest posts on their calendar, approve, connect their LinkedIn, and approved scheduled posts go out by themselves. Approval links go by WhatsApp or email and open in their space.",
+  "right_now": "1.9.13 is live (29 Nov 2026, version c8cd09ee): every client can have their own sign-in and space, suggest posts on their calendar, approve, connect LinkedIn, and approved scheduled client posts go out by themselves. Next: Phase 4.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -392,9 +392,9 @@
     },
     {
       "name": "Client space: every client gets their own sign-in that stays signed in, suggests posts on a calendar day, and approved scheduled posts go out by themselves; approval links by WhatsApp or email open in their space",
-      "state": "Built",
+      "state": "Deployed",
       "ver": "1.9.13",
-      "note": "Clients, a client, Client sign-in: Give them a sign-in (sign-in ID, optional email) makes a 7 day setup link to send by copy or WhatsApp; the client sets their own password. A client account reaches only its own space (every other route refused, tested). The session renews 90 days on each visit, with no cap. The calendar has a month to tap: Suggest a post makes the client's Draft 1 on that day (their words, optional time and photos, 20 a day), with an Inbox note and a Discord ping; the calendar never shows our unsent edits. LinkedIn connect works from the client space. Every 5 minutes an approved, scheduled client post with a time goes out through Publish now once its time comes (never twice, never more than a day late, three tries, then a person); our own posts stay manual. Approval links: Copy, Send by WhatsApp, Send by email (to the client sign-in email, always our own link address); signed in, the link opens the post in the client space; the install settings ask Android to open app links in the installed app (iPhone opens Safari). Wording kept neutral for every client (no her or she). Migration 0027."
+      "note": "Clients, a client, Client sign-in: Give them a sign-in (sign-in ID, optional email) makes a 7 day setup link to send by copy or WhatsApp; the client sets their own password. A client account reaches only its own space (every other route refused, tested). The session renews 90 days on each visit, with no cap. The calendar has a month to tap: Suggest a post makes the client's Draft 1 on that day (their words, optional time and photos, 20 a day), with an Inbox note and a Discord ping; the calendar never shows our unsent edits. LinkedIn connect works from the client space. Every 5 minutes an approved, scheduled client post with a time goes out through Publish now once its time comes (never twice, never more than a day late, three tries, then a person); our own posts stay manual. Approval links: Copy, Send by WhatsApp, Send by email (to the client sign-in email, always our own link address); signed in, the link opens the post in the client space; the install settings ask Android to open app links in the installed app (iPhone opens Safari). Wording kept neutral for every client (no her or she). Migration 0027. Live since 29 Nov 2026 (version c8cd09ee), migration 0027 applied."
     }
   ],
   "risks": [
@@ -408,6 +408,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.13 live (29 Nov 2026): migration 0027 applied, version c8cd09ee",
     "1.9.13 built (29 Nov 2026): client space with her own sign-in, suggest a post, automatic posting of approved scheduled posts, approval links by WhatsApp or email. Migration 0027. Not deployed",
     "1.9.12.3 live (29 Nov 2026): no migration, version 66b292eb",
     "1.9.12.3 built (29 Nov 2026): clearer Posts list, one-line filters with counts. PO-0010 moved to Inspiration",
