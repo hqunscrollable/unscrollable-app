@@ -1,11 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
-  { v: '1.9.13', date: '29 Nov 2026', title: 'A space of her own for each client',
-    what: 'A client can now sign in to her own space and stay signed in. She suggests posts on her calendar, approves drafts, connects her LinkedIn, and approved posts go out by themselves at their time.',
-    does: 'In Clients, open a client and press Give her a sign-in, then send her the setup link. On her calendar she taps a day and suggests a post, and it arrives in Posts as her Draft 1. You edit it and send it for her yes, by WhatsApp or email. Once she approves, set it to Scheduled with a time: if her LinkedIn is connected, it goes out by itself at that time, and you hear about it in the Inbox.',
+  { v: '1.9.13', date: '29 Nov 2026', title: 'Every client gets a space of their own',
+    what: 'A client can now sign in to their own space and stay signed in. They suggest posts on their calendar, approve drafts, connect their LinkedIn, and approved posts go out by themselves at their time.',
+    does: 'In Clients, open a client and press Give them a sign-in, then send them the setup link. On their calendar they tap a day and suggest a post, and it arrives in Posts as their Draft 1. You edit it and send it for their yes, by WhatsApp or email. Once they approve, set it to Scheduled with a time: if their LinkedIn is connected, it goes out by itself at that time, and you hear about it in the Inbox.',
     friction: 'No more private links to keep track of, no more chasing ideas over WhatsApp, and no more being at the keyboard at posting time.',
-    where: 'Clients: Her sign-in. Posts: the approval link buttons. Her space: unscrollable.studio/app/c/.' },
+    where: 'Clients: Client sign-in. Posts: the approval link buttons. The client space: unscrollable.studio/app/c/.' },
   { v: '1.9.12.3', date: '29 Nov 2026', title: 'A clearer Posts list',
     what: 'The Posts list now shows what needs you first, and the filters stay on one line on your phone.',
     does: 'In each group, posts that still need work come first, marked in blue with a strong status. Live posts follow, newest first, with a green Live and their date. Each post has a date block and one plain line. The filters show how many posts each holds and scroll sideways on a phone.',

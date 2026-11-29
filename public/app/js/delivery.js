@@ -329,14 +329,14 @@
   function waShare(f, url) { return 'https://wa.me/?text=' + encodeURIComponent(approvalText(f, url)); }
   U.acts.dvpmaillink = function () {
     if (D.saving || !D.post || !D.newLink) return; D.saving = true;
-    api('POST', '/posts/' + D.post.id + '/link/email', { url: D.newLink.url }).then(function () { D.saving = false; U.toast('Emailed to her.'); U.render(); }).catch(fail);
+    api('POST', '/posts/' + D.post.id + '/link/email', { url: D.newLink.url }).then(function () { D.saving = false; U.toast('Emailed to the client.'); U.render(); }).catch(fail);
   };
   function linkBlock(f) {
     if (!f.id || f.status !== 'review' || !f.client_id) return '';
     var h = '<div><div class="eyebrow" style="margin-bottom:6px">Approval link</div>';
     if (D.newLink && D.newLink.id === f.id) {
       h += '<label class="f">Send this to the client. It works for 24 hours, until ' + esc(untilText(D.newLink.expires_at)) + '<input id="p_link" readonly value="' + esc(D.newLink.url) + '"></label><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="dvpcopylink">Copy link</button><a class="btn" href="' + esc(waShare(f, D.newLink.url)) + '" target="_blank" rel="noopener noreferrer">Send by WhatsApp</a><button type="button" class="btn" data-act="dvpmaillink"' + (D.saving ? ' disabled' : '') + '>Send by email</button><button type="button" class="btn" data-act="dvpunlink">Stop sharing</button></div>'
-        + '<div class="sm mut" style="margin-top:6px">If she has the UNS app and is signed in, the link opens the post in her space.</div>'
+        + '<div class="sm mut" style="margin-top:6px">If the client has the UNS app and is signed in, the link opens the post in their space.</div>'
         + '<div class="sm mut" style="margin-top:6px">This link is shown only now. If you lose it, make a new one: the old one stops working.</div>';
     } else {
       var active = (f.links || []).some(function (l) { return l.state === 'open'; });

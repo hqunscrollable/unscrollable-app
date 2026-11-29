@@ -129,14 +129,14 @@
     return h;
   }
 
-  /* 1.9.13: the client's own sign-in. She sets her password with a 7 day setup link and stays signed in on her phone. */
+  /* 1.9.13: a client's own sign-in. They set their password with a 7 day setup link and stay signed in on their phone. */
   var SETUP = {};
   function waLink(text) { return 'https://wa.me/?text=' + encodeURIComponent(text); }
   function signinCard(c) {
     var s = c.signin, link = SETUP[c.id], first = String(c.name || '').split(' ')[0];
-    var state = !s ? ['No sign-in yet', 'mut'] : !s.active ? ['Switched off', 'mut'] : s.waiting ? ['Waiting for her password', 'warn'] : ['On', 'good'];
-    var h = '<div class="card stack" style="gap:10px"><div class="row" style="justify-content:space-between"><h3>Her sign-in</h3>' + pill(state[0], state[1]) + '</div>'
-      + '<div class="sm mut">' + esc(first) + ' signs in on the normal sign-in page and stays signed in on her phone. She sees only her own space: posts for her yes, her calendar where she can suggest posts, what went live, her numbers and her LinkedIn.</div>';
+    var state = !s ? ['No sign-in yet', 'mut'] : !s.active ? ['Switched off', 'mut'] : s.waiting ? ['Password not set yet', 'warn'] : ['On', 'good'];
+    var h = '<div class="card stack" style="gap:10px"><div class="row" style="justify-content:space-between"><h3>Client sign-in</h3>' + pill(state[0], state[1]) + '</div>'
+      + '<div class="sm mut">' + esc(first) + ' signs in on the normal sign-in page and stays signed in on their phone. They see only their own space: posts waiting for their yes, their calendar where they can suggest posts, what went live, their numbers and their LinkedIn.</div>';
     if (s) h += '<div class="sm">Sign-in ID: <b>' + esc(s.login_id) + '</b>' + (s.email ? ' · ' + esc(s.email) : '') + (s.last_seen ? ' · last in ' + esc(fmt(String(s.last_seen).slice(0, 10))) : '') + '</div>';
     if (link) {
       var full = location.origin + link, msg = 'Hi ' + first + ', here is your Unscrollable sign-in. Your sign-in ID is ' + (s ? s.login_id : '') + '. Set your password here (the link works for 7 days): ' + full;
@@ -144,11 +144,11 @@
         + '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri sm" data-act="clsucopy">Copy link</button><a class="btn sm" href="' + esc(waLink(msg)) + '" target="_blank" rel="noopener noreferrer">Send by WhatsApp</a></div>';
     }
     if (!s) h += '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="flex:1;min-width:140px">Sign-in ID<input id="su_id_' + esc(c.id) + '" maxlength="30" autocapitalize="none" placeholder="' + esc(first.toLowerCase()) + '"></label>'
-      + '<label class="f" style="flex:1;min-width:160px">Her email (optional, for approval links)<input id="su_em_' + esc(c.id) + '" type="email" maxlength="160"></label>'
-      + '<button type="button" class="btn pri sm" data-act="clsumake" data-id="' + esc(c.id) + '">Give her a sign-in</button></div>';
+      + '<label class="f" style="flex:1;min-width:160px">Email (optional, for approval links)<input id="su_em_' + esc(c.id) + '" type="email" maxlength="160"></label>'
+      + '<button type="button" class="btn pri sm" data-act="clsumake" data-id="' + esc(c.id) + '">Give them a sign-in</button></div>';
     else h += '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn sm' + (s.active ? '' : ' pri') + '" data-act="clsulink" data-id="' + esc(c.id) + '">' + (s.active ? 'New setup link' : 'Switch back on') + '</button>'
       + (s.active ? '<button type="button" class="btn sm" data-act="clsuoff" data-id="' + esc(c.id) + '">Switch off</button>' : '') + '</div>'
-      + '<div class="sm mut">A new setup link signs her out and lets her set a new password.</div>';
+      + '<div class="sm mut">A new setup link signs them out and lets them set a new password.</div>';
     return h + '</div>';
   }
 
@@ -204,17 +204,17 @@
   };
   A.clsumake = function (el) {
     var id = el.getAttribute('data-id'), li = document.getElementById('su_id_' + id), em = document.getElementById('su_em_' + id);
-    api('POST', '/clients/' + id + '/signin', { login_id: li ? li.value : '', email: em ? em.value : '' }).then(function (r) { SETUP[id] = r.path; return load(); }).then(function () { U.toast('Sign-in made. Send her the setup link.'); }).catch(fail);
+    api('POST', '/clients/' + id + '/signin', { login_id: li ? li.value : '', email: em ? em.value : '' }).then(function (r) { SETUP[id] = r.path; return load(); }).then(function () { U.toast('Sign-in made. Send them the setup link.'); }).catch(fail);
   };
   A.clsulink = function (el) {
     var id = el.getAttribute('data-id');
-    if (!confirm('Make a new setup link? She is signed out and sets a new password with it.')) return;
-    api('POST', '/clients/' + id + '/signin/link', {}).then(function (r) { SETUP[id] = r.path; return load(); }).then(function () { U.toast('New setup link made. Send it to her.'); }).catch(fail);
+    if (!confirm('Make a new setup link? They are signed out and set a new password with it.')) return;
+    api('POST', '/clients/' + id + '/signin/link', {}).then(function (r) { SETUP[id] = r.path; return load(); }).then(function () { U.toast('New setup link made. Send it to them.'); }).catch(fail);
   };
   A.clsuoff = function (el) {
     var id = el.getAttribute('data-id');
-    if (!confirm('Switch her sign-in off? She is signed out at once.')) return;
-    api('POST', '/clients/' + id + '/signin/off', {}).then(function () { delete SETUP[id]; return load(); }).then(function () { U.toast('Her sign-in is off.'); }).catch(fail);
+    if (!confirm('Switch this sign-in off? They are signed out at once.')) return;
+    api('POST', '/clients/' + id + '/signin/off', {}).then(function () { delete SETUP[id]; return load(); }).then(function () { U.toast('Sign-in switched off.'); }).catch(fail);
   };
   A.clsucopy = function () { var i = document.getElementById('su_url'); if (!i) return; i.select(); (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function () { U.toast('Copied.'); }, function () { document.execCommand('copy'); U.toast('Copied.'); }); };
   A.cldoor = function (el) {

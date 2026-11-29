@@ -1140,7 +1140,7 @@ async function clientSigninCreate(env, user, cid, req) {
   if (!/^[a-z0-9._-]{3,30}$/.test(loginId)) return bad('Sign-in ID: 3 to 30 letters, numbers, dot, dash or underscore.');
   const email = typeof b.email === 'string' && b.email.trim() ? b.email.trim().slice(0, 160) : null;
   if (email && !emailOk(email)) return bad('That email does not look right.');
-  if (await env.DB.prepare("SELECT id FROM users WHERE role = 'client' AND client_id = ?").bind(cid).first()) return bad('She already has a sign-in. Make a new setup link instead.', 409);
+  if (await env.DB.prepare("SELECT id FROM users WHERE role = 'client' AND client_id = ?").bind(cid).first()) return bad('This client already has a sign-in. Make a new setup link instead.', 409);
   const uid = id('u_'), salt = newSalt();
   try {
     await env.DB.batch([
@@ -1221,7 +1221,7 @@ async function postLinkEmail(env, user, pid, req) {
   const lk = await env.DB.prepare('SELECT id FROM post_links WHERE token_hash = ? AND post_id = ? AND revoked = 0 AND expires_at > ?').bind(await sha256hex(m[1]), pid, nowIso()).first();
   if (!lk) return bad('That link is not live any more. Make a new one.', 409);
   const u = await env.DB.prepare("SELECT email FROM users WHERE role = 'client' AND client_id = ? AND active = 1").bind(post.client_id).first();
-  if (!u || !u.email) return bad('No email on file for this client. Add it when you give her a sign-in, or send the link by WhatsApp.', 409);
+  if (!u || !u.email) return bad('No email on file for this client. Add it when you give them a sign-in, or send the link by WhatsApp.', 409);
   const c = await env.DB.prepare('SELECT name FROM clients WHERE id = ?').bind(post.client_id).first();
   const safeUrl = new URL(req.url).origin + '/app/r/' + m[1];   // always our own address, whatever was sent
   try { await sendMail(env, { to: u.email, subject: 'A post is ready for your yes', text: approvalMessage({ client: c && c.name, url: safeUrl, title: post.title }) }); }
