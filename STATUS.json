@@ -1,7 +1,7 @@
 {
   "updated": "2026-11-28",
   "live": "1.9.12.2",
-  "built": "1.9.12.2",
+  "built": "1.9.12.3",
   "next": "2.0.0",
   "pending_on_pc": [
     "Update the Save to UNS button: My account, Download the button, unzip over the old folder, then reload Save to UNS in chrome://extensions (button 1.1.1)",
@@ -382,6 +382,12 @@
       "state": "Deployed",
       "ver": "1.9.12.2",
       "note": "Tabish asked for it: the picker now starts with Inspiration, then the founders and clients. Button version 1.1.1 (reload it in chrome://extensions). No server or database change. Ships with 1.9.12.1. Live since 28 Nov 2026 (version 10d0567a)."
+    },
+    {
+      "name": "A clearer Posts list: work first, a date block, one plain line, filters with counts on one line",
+      "state": "Built",
+      "ver": "1.9.12.3",
+      "note": "From a design critique (Tabish, 29 Nov: no visual tension; the filter strip wrapped on the phone). Each group says what is in it (1 to do, 3 live). Posts that need work come first by date, with a blue edge, a blue date block and a strong status pill; live posts follow newest first under a Live line, quiet, with a green Live and no pill. One plain line per post: only what helps (date and time, type unless it is a single text post, the writer when it is not the owner). The filters show how many posts each holds and stay on one line that scrolls sideways on a phone (all tab rows in the app now do this). PO-0010 (a Microsoft post Tabish saved as ours while testing the button) moved to Inspiration with its text and image on 29 Nov, after a backup. No database change."
     }
   ],
   "risks": [
@@ -395,6 +401,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.12.3 built (29 Nov 2026): clearer Posts list, one-line filters with counts. PO-0010 moved to Inspiration",
     "1.9.12.2 live (28 Nov 2026): no migration, version 10d0567a",
     "1.9.12.1 live (28 Nov 2026): deployed from a clean checkout of fe4eeec, no migration, version 3f71d86b. 1.9.12.2 built, not deployed",
     "1.9.12.2 built (28 Nov 2026): Inspiration first in the button picker. Button 1.1.1. Not deployed",

@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.12.3', date: '29 Nov 2026', title: 'A clearer Posts list',
+    what: 'The Posts list now shows what needs you first, and the filters stay on one line on your phone.',
+    does: 'In each group, posts that still need work come first, marked in blue with a strong status. Live posts follow, newest first, with a green Live and their date. Each post has a date block and one plain line. The filters show how many posts each holds and scroll sideways on a phone.',
+    friction: 'No more hunting for the one draft between a row of green Published labels.',
+    where: 'Posts.' },
   { v: '1.9.12.2', date: '28 Nov 2026', title: 'Inspiration in the button\'s whose-post list',
     what: 'When the Save to UNS button asks whose post it is, Inspiration is now the first choice.',
     does: 'Pick Inspiration to keep the post as an idea, or pick one of us or a client to save it as ours.',

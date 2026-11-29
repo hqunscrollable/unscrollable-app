@@ -84,7 +84,7 @@ a{color:var(--acc)}
 .btn.bad{background:var(--danger-bg);border-color:transparent;color:var(--danger-fg)}
 .btn{display:inline-flex;align-items:center;gap:8px}.btn svg{width:16px;height:16px;flex:none}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
-.tabs{display:inline-flex;gap:4px;flex-wrap:wrap;padding:4px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface);max-width:100%}
+.tabs{display:inline-flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:4px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface);max-width:100%}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:0 0 auto;white-space:nowrap}
 .tabs button{border:0;background:none;color:var(--muted);border-radius:var(--radius-pill);padding:6px 16px;min-height:32px;font-size:13px;font-weight:600}
 .tabs button[aria-pressed="true"]{background:var(--brand);color:var(--brand-fg)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);padding:20px;min-width:0}

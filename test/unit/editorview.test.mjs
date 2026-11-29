@@ -38,3 +38,36 @@ test('1.9.12.1: a live post can be removed from UNS, only after a confirm', () =
   const d = rd('public/app/js/delivery.js');
   assert.ok(/dvplivedelask/.test(d) && /'\?confirm=live'/.test(d), 'Remove from UNS asks first, then sends the confirm');
 });
+
+// 1.9.12.3: the Posts list. Work first, then live posts newest first; one plain line per post; counts on the filters.
+test('posts needing work come first by date, then live posts newest first', () => {
+  const xs = [
+    { id: 'a', status: 'published', published_at: '2026-11-20T10:00:00Z', scheduled_date: '2026-11-20' },
+    { id: 'b', status: 'draft', scheduled_date: '2026-12-02' },
+    { id: 'c', status: 'published', published_at: '2026-11-28T10:00:00Z', scheduled_date: '2026-11-28' },
+    { id: 'd', status: 'scheduled', scheduled_date: '2026-11-30' },
+    { id: 'e', status: 'draft', scheduled_date: null }
+  ];
+  assert.equal(E.listOrder(xs).map((x) => x.id).join(''), 'dbeca');
+});
+test('one plain line for each post, saying only what helps', () => {
+  assert.equal(E.rowLine({ status: 'published', scheduled_date: '2026-11-28', post_time: '08:58', post_type: 'gif', owner: 'Tabish' }, 'Tabish'), 'Live · Sat 28 Nov, 08:58 · GIF');
+  assert.equal(E.rowLine({ status: 'scheduled', scheduled_date: '2026-12-02', post_time: '09:00', post_type: 'text', owner: 'Ali' }, 'Tabish'), 'Scheduled · Wed 2 Dec, 09:00 · Ali writes');
+  assert.equal(E.rowLine({ status: 'draft', scheduled_date: null, post_type: 'static', version: 3, owner: 'Tabish' }, 'Tabish'), 'No date yet · Static visual · draft 3');
+  assert.equal(E.rowLine({ status: 'review', scheduled_date: '2026-12-02', post_type: 'text', version: 1, owner: 'Tabish' }, 'Katarzyna Slezak'), 'Wed 2 Dec · Tabish writes');
+});
+test('a group says what is in it', () => {
+  assert.equal(E.groupLine([{ status: 'draft' }, { status: 'published' }, { status: 'published' }, { status: 'review' }]), '2 to do · 2 live');
+  assert.equal(E.groupLine([{ status: 'published' }]), '1 live');
+  assert.equal(E.groupLine([{ status: 'draft' }]), '1 to do');
+});
+test('the date block for each row', () => {
+  assert.equal(JSON.stringify(E.dateChip({ scheduled_date: '2026-11-28' })), JSON.stringify({ d: '28', m: 'Nov' }));
+  assert.equal(JSON.stringify(E.dateChip({ scheduled_date: null, published_at: '2026-11-08T10:07:42Z' })), JSON.stringify({ d: '8', m: 'Nov' }));
+  assert.equal(JSON.stringify(E.dateChip({})), JSON.stringify({ d: '–', m: '' }));
+});
+test('the filter row stays on one line and scrolls on a phone, with counts', () => {
+  const css = rd('public/app/app.css'), d = rd('public/app/js/delivery.js');
+  assert.ok(/\.tabs\{[^}]*flex-wrap:nowrap[^}]*overflow-x:auto/.test(css), 'tabs never wrap, they scroll');
+  assert.ok(/E\.listOrder\(/.test(d) && /E\.rowLine\(/.test(d) && /filterCount\(/.test(d), 'the list uses the new rules');
+});

@@ -19,7 +19,19 @@
   var D = { data: null, at: 0, busy: false, err: null, post: null, tform: null, iform: false, audit: null, saving: false, out: null };
 
   var css = document.createElement('style');
-  css.textContent = '.dv-card{display:flex;flex-direction:column;gap:14px}'
+  css.textContent = '.dv-fc{display:inline-block;min-width:18px;padding:0 5px;margin-left:2px;border-radius:9px;background:var(--surface-2);color:var(--muted);font-size:11px;line-height:18px;text-align:center}.tabs button[aria-pressed="true"] .dv-fc{background:rgba(255,255,255,.25);color:inherit}'
+    + '.dv-grp{padding:0;overflow:hidden}.dv-gh{display:flex;gap:12px;align-items:center;padding:14px 16px;background:var(--surface-2);border-bottom:1px solid var(--line)}.dv-gh h3{font-size:16px}'
+    + '.dv-av{width:36px;height:36px;border-radius:50%;flex:0 0 36px;display:grid;place-items:center;background:var(--brand);color:var(--brand-fg);font:800 15px/1 var(--fd)}'
+    + '.dv-row{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:var(--surface);border:0;border-top:1px solid var(--line);color:inherit;font:inherit;cursor:pointer;padding:12px 16px}.dv-row:first-of-type{border-top:0}.dv-row:hover{background:var(--surface-2)}'
+    + '.dv-row .mn{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}.dv-row .t{font-weight:700;font-size:15px;line-height:1.3;overflow-wrap:anywhere}.dv-row .d{font-size:12px;color:var(--muted);display:block;line-height:1.45}'
+    + '.dv-row.work{box-shadow:inset 4px 0 0 var(--brand)}.dv-row.live .t{font-weight:600}'
+    + '.dv-chip{flex:0 0 44px;height:48px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--surface-2);line-height:1}.dv-chip b{font:800 18px/1 var(--fd)}.dv-chip small{font-size:11px;color:var(--muted);margin-top:3px}'
+    + '.dv-row.work .dv-chip{background:var(--tint);color:var(--brand-text)}.dv-row.work .dv-chip small{color:inherit}'
+    + '.dv-livedot{width:8px;height:8px;border-radius:50%;background:var(--success-fg);display:inline-block;margin-right:6px;vertical-align:1px}.dv-row.live .d{color:var(--muted)}.dv-row.live .d b{color:var(--success-fg);font-weight:700}.dv-ref{opacity:.7;white-space:nowrap}'
+    + '.dv-pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}'
+    + '.dv-sep{padding:8px 16px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--surface-2);border-top:1px solid var(--line)}'
+    + '@media(max-width:520px){.dv-row{gap:10px;padding:12px}.dv-chip{flex-basis:40px;height:44px}.dv-pills .pill{font-size:12px;padding:3px 9px}}'
+    + '.dv-card{display:flex;flex-direction:column;gap:14px}'
     + '.dv-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.dv-title{font-size:24px;line-height:1.2;margin-top:8px}'
     + '.pill.lg{font-size:13px;padding:4px 12px;font-weight:700}'
     + '.dv-live{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:var(--success-bg);color:var(--success-fg);border-radius:var(--radius-control);padding:10px 14px;font-size:13px}.dv-live .mut{color:inherit;opacity:.9}.dv-live a{color:inherit;font-weight:700}.dv-live .dot{width:9px;height:9px;border-radius:50%;background:currentColor;flex:0 0 9px}'
@@ -102,20 +114,25 @@
     }
     if (D.post) { h += postCard(); setTimeout(mountPreview, 0); }
     var all = D.data.posts, t = today();
-    h += '<div class="tabs" role="group" aria-label="Show">' + FILTERS.map(function (f) { return '<button type="button" data-act="dvpfilter" data-v="' + f[0] + '" aria-pressed="' + (D.filter === f[0]) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>';
+    /* 1.9.12.3: one line of filters with how many posts each holds; it scrolls sideways on a phone */
+    var filterCount = function (k) { var keep = D.filter; D.filter = k; var n = all.filter(inFilter).length; D.filter = keep; return n; };
+    h += '<div class="tabs dv-filters" role="group" aria-label="Show">' + FILTERS.map(function (f) { var n = filterCount(f[0]); return '<button type="button" data-act="dvpfilter" data-v="' + f[0] + '" aria-pressed="' + (D.filter === f[0]) + '">' + esc(f[1]) + ' <span class="dv-fc">' + n + '</span></button>'; }).join('') + '</div>';
     var xs = all.filter(inFilter);
     if (!all.length && !D.post) return h + '<div class="card empty">No posts yet. Choose New post, pick whose post it is, and paste their draft.</div></div>';
     if (!xs.length) return h + '<div class="card empty">Nothing here. Try another filter.</div></div>';
     var groups = [], seen = {};
     xs.forEach(function (p) { var k = ownerVal(p); if (!seen[k]) { seen[k] = { k: k, name: ownerName(p), own: !p.client_id, items: [] }; groups.push(seen[k]); } seen[k].items.push(p); });
     groups.sort(function (a, b) { return (a.own - b.own) || a.name.localeCompare(b.name); });
+    var E = window.UNSEditor;
     h += groups.map(function (g) {
-      return '<section class="card" style="padding:0"><div class="row" style="justify-content:space-between;padding:12px 16px"><h3 class="priv">' + esc(g.name) + (g.own ? ' <span class="sm mut">own posts</span>' : '') + '</h3><span class="pill mut tn">' + g.items.length + '</span></div>'
-        + g.items.map(function (p) {
-          var late = p.status !== 'published' && p.scheduled_date && p.scheduled_date < t;
-          return '<button type="button" class="dv-in" style="width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;cursor:pointer;padding:12px 16px;align-items:center" data-act="dvpopen" data-id="' + esc(p.id) + '"><div class="mn"><div class="t" style="font-weight:600">' + esc(p.title) + '</div>'
-            + '<div class="d sm mut">' + esc(refOf(p) + ' · Draft ' + p.version + ' · ' + shortDay(p.scheduled_date) + (p.post_time ? ' ' + p.post_time : '') + ' · ' + p.owner + ' writes') + '</div></div>'
-            + (late ? pill('Past its date', 'warn') : '') + pill(lab(ST, p.status), tone(p.status)) + '</button>';
+      var items = E ? E.listOrder(g.items) : g.items, firstLive = true;
+      return '<section class="card dv-grp"><div class="dv-gh"><span class="dv-av" aria-hidden="true">' + esc((g.name || '?').charAt(0).toUpperCase()) + '</span><div><h3 class="priv">' + esc(g.name) + '</h3><div class="sm mut">' + (g.own ? 'Our own posts' : 'Client') + (E ? ' · ' + esc(E.groupLine(g.items)) : '') + '</div></div></div>'
+        + items.map(function (p) {
+          var live = p.status === 'published', late = !live && p.scheduled_date && p.scheduled_date < t, c = E ? E.dateChip(p) : { d: '', m: '' };
+          var sep = live && firstLive && items[0] !== p ? '<div class="dv-sep">Live</div>' : ''; if (live) firstLive = false;
+          return sep + '<button type="button" class="dv-row' + (live ? ' live' : ' work') + '" data-act="dvpopen" data-id="' + esc(p.id) + '"><span class="dv-chip"><b>' + esc(c.d) + '</b><small>' + esc(c.m) + '</small></span>'
+            + '<span class="mn"><span class="t priv">' + esc(p.title) + '</span><span class="d">' + (live ? '<span class="dv-livedot" aria-hidden="true"></span>' : '') + (E ? esc(E.rowLine(p, g.name)).replace(/^Live/, '<b>Live</b>') : '') + '<span class="dv-ref"> · ' + esc(refOf(p)) + '</span></span></span>'
+            + (live ? '' : '<span class="dv-pills">' + (late ? pill('Past its date', 'bad') : '') + pill(lab(ST, p.status), (p.status === 'draft' ? '' : tone(p.status)) + ' lg') + '</span>') + '</button>';
         }).join('') + '</section>';
     }).join('');
     return h + '</div>';
