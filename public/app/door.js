@@ -16,7 +16,7 @@
   }
   var app = document.getElementById('app');
   var D = null, P = null, busy = false, quote = '', open = '', size = window.innerWidth < 600 ? 'phone' : 'desktop', fileData = {};
-  var monthAt = null, suggestDay = '';   /* 1.9.13: the month she is looking at, and the day she is suggesting a post for */
+  var entered = false, monthAt = null, suggestDay = '';   /* 1.9.13: the month she is looking at, and the day she is suggesting a post for */
   function heads(json) { var h = { 'x-uns': '1' }; if (json) h['content-type'] = 'application/json'; if (token) h['x-door'] = token; return h; }
 
   function el(tag, attrs, kids) {
@@ -42,34 +42,39 @@
   function dayParts(d) { var x = new Date(d + 'T12:00:00Z'); return { dd: String(x.getUTCDate()), mm: x.toLocaleDateString(undefined, { month: 'short', timeZone: 'UTC' }) }; }
   function when(iso) { try { return new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
   function plan(p) { if (!p) return ''; return day(p.date) + (p.time ? ', ' + p.time : '') + (p.tz ? ' (' + p.tz.split('/').pop().replace(/_/g, ' ') + ')' : ''); }
-  function message(title, text) { app.textContent = ''; app.appendChild(el('div', { 'class': 'card hero' }, [el('h1', { text: title }), el('p', { 'class': 'mute', text: text })])); }
+  function message(title, text) { app.className = ''; app.textContent = ''; app.appendChild(el('div', { 'class': 'card hero' }, [el('h1', { text: title }), el('p', { 'class': 'mute', text: text })])); }
 
   /* ---------- home ---------- */
   function row(item, right, onOpen) {
     return el('button', { type: 'button', 'class': 'drow', on: { click: onOpen } }, [el('span', { 'class': 'dmain' }, [el('b', { text: item.label }), el('small', { text: item.ref + (item.sub ? '  ·  ' + item.sub : '') })]), right ? el('span', { 'class': 'dside', text: right }) : null]);
   }
+  function zone(title, cls, kids) { return el('section', { 'class': 'zone ' + cls }, [el('h2', { 'class': 'zone-t', text: title }), el('div', { 'class': 'zgrid' }, kids)]); }
+  function pick(has, card, title, text) { return has ? card : el('section', { 'class': 'card quiet' }, [el('h2', { text: title }), el('p', { 'class': 'mute', text: text })]); }
   function home() {
-    app.textContent = '';
-    var w = D.waiting.length;
-    app.appendChild(el('header', { 'class': 'hello' }, [el('p', { 'class': 'mute', text: 'Your content with Unscrollable' }), el('h1', { text: 'Hi ' + String(D.name).split(' ')[0] }), D.company ? el('p', { 'class': 'mute', text: D.company }) : null]));
+    app.textContent = ''; app.className = 'home' + (entered ? '' : ' enter'); entered = true;
+    var w = D.waiting.length, first = String(D.name).split(' ')[0];
+    app.appendChild(el('header', { 'class': 'hello' }, [
+      el('div', { 'class': 'brandrow' }, [el('div', { 'class': 'brandl' }, [el('img', { 'class': 'lg-dark', src: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2218%203%2060%2082%22%3E%3Cpath%20fill%3D%22%238C9EFF%22%20d%3D%22M24%2021%20H38%20V56%20A12%2012%200%200%200%2062%2056%20V38%20C62.5%2027%2064.5%2019%2066.8%2015.8%20Q68.6%2013.4%2070.6%2016.6%20C73.4%2022%2075.2%2028%2076%2034%20V56%20A26%2026%200%200%201%2024%2056%20Z%22%2F%3E%3Ccircle%20fill%3D%22%238C9EFF%22%20cx%3D%2231%22%20cy%3D%2216%22%20r%3D%2211%22%2F%3E%3Ccircle%20fill%3D%22%230F1115%22%20cx%3D%2231%22%20cy%3D%2216%22%20r%3D%224.2%22%2F%3E%3C%2Fsvg%3E', alt: '', width: '26', height: '36' }), el('img', { 'class': 'lg-light', src: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2218%203%2060%2082%22%3E%3Cpath%20fill%3D%22%234A5BD6%22%20d%3D%22M24%2021%20H38%20V56%20A12%2012%200%200%200%2062%2056%20V38%20C62.5%2027%2064.5%2019%2066.8%2015.8%20Q68.6%2013.4%2070.6%2016.6%20C73.4%2022%2075.2%2028%2076%2034%20V56%20A26%2026%200%200%201%2024%2056%20Z%22%2F%3E%3Ccircle%20fill%3D%22%234A5BD6%22%20cx%3D%2231%22%20cy%3D%2216%22%20r%3D%2211%22%2F%3E%3Ccircle%20fill%3D%22%238C9EFF%22%20cx%3D%2231%22%20cy%3D%2216%22%20r%3D%224.2%22%2F%3E%3C%2Fsvg%3E', alt: '', width: '26', height: '36' }), el('span', { 'class': 'wm', text: 'Unscrollable' })]), D.company ? el('span', { 'class': 'tag peri', text: D.company }) : null]),
+      el('h1', {}, ['Hi ', el('em', { text: first + '.' })]),
+      el('p', { 'class': 'mute sub1', text: w ? (w === 1 ? 'One post is waiting for your yes.' : w + ' posts are waiting for your yes.') : 'Nothing is waiting on you.' })]));
 
-    var hero = el('section', { 'class': 'card hero' + (w ? '' : ' state-approved') }, [el('h2', { 'class': 'big', text: w ? (w === 1 ? 'One post needs your yes' : w + ' posts need your yes') : ((D.comments_due || []).length ? 'No drafts need your yes right now' : 'Nothing needs you right now') }),
+    var hero = el('section', { 'class': 'card hero' + (w ? '' : ' state-approved') }, [el('span', { 'class': 'tag' + (w ? '' : ' mint'), text: w ? 'Your turn' : 'All clear' }), el('h2', { 'class': 'big', text: w ? (w === 1 ? 'One post needs your yes.' : w + ' posts need your yes.') : ((D.comments_due || []).length ? 'No drafts need your yes right now.' : 'Nothing needs you right now.') }),
       el('p', { 'class': 'lead', text: w ? 'Open each one, read it the way it will look on LinkedIn, then approve it or tell us what to change.' : 'We will show new drafts here as soon as they are ready for you.' })]);
     if (w) hero.appendChild(el('div', { 'class': 'dlist' }, D.waiting.map(function (x) { return row({ label: x.label, ref: x.ref, sub: 'Draft ' + x.draft + (x.date ? ', planned ' + day(x.date) : '') }, 'Review', function () { openPost(x.id); }); })));
-    var dc = dueCard(); if (dc) app.appendChild(dc);
-    app.appendChild(hero);
+    var main = el('div', { 'class': 'c-main' }), dc = dueCard(); if (dc) main.appendChild(dc);
+    main.appendChild(hero);
 
     var N = D.numbers;
-    app.appendChild(el('section', { 'class': 'card' }, [el('h2', { text: 'Your numbers' }),
+    var numCard = el('section', { 'class': 'card c-side' }, [el('h2', { text: 'Your numbers' }),
       N.posts ? el('div', { 'class': 'tiles' }, [['Impressions', num(N.impressions)], ['Reactions', num(N.reactions)], ['Comments', num(N.comments)], ['Engagement', N.engagement_rate == null ? '–' : N.engagement_rate + '%']].map(function (t) { return el('div', { 'class': 'tile' }, [el('b', { text: t[1] }), el('span', { text: t[0] })]); }))
         : el('p', { 'class': 'mute', text: 'Numbers appear here once your first post is live and we have added its results.' }),
-      N.posts ? el('p', { 'class': 'hint', text: 'From ' + N.posts + ' live post' + (N.posts === 1 ? '' : 's') + '. Engagement is reactions, comments and reposts as a share of impressions.' }) : null]));
+      N.posts ? el('p', { 'class': 'hint', text: 'From ' + N.posts + ' live post' + (N.posts === 1 ? '' : 's') + '. Engagement is reactions, comments and reposts as a share of impressions.' }) : null]);
 
-    var cal = el('section', { 'class': 'card' }, [el('h2', { text: 'Your calendar' }), el('p', { 'class': 'mute', text: 'Tap a day to suggest a post for it. We write it up and send it to you for your yes.' })]);
-    cal.appendChild(month());
-    if (suggestDay) cal.appendChild(suggestForm());
-    cal.appendChild(el('h3', { 'class': 'sub', text: 'Coming up' }));
-    if (!D.calendar.length) cal.appendChild(el('p', { 'class': 'mute', text: 'Nothing planned yet.' }));
+    var cal = el('section', { 'class': 'card c-cal' }, [el('h2', { 'class': 'eyebrow', text: 'Your calendar' }), el('h2', { 'class': 'display', text: 'Tap a day. Suggest a post.' }), el('p', { 'class': 'mute', text: 'Pick any day ahead. We write it up and send it to you for your yes.' })]);
+    var calL = el('div', { 'class': 'calL' }), up = el('section', { 'class': 'card c-up' }, [el('h2', { text: 'Coming up' })]);
+    calL.appendChild(month());
+    if (suggestDay) calL.appendChild(suggestForm());
+    if (!D.calendar.length) up.appendChild(el('p', { 'class': 'mute', text: 'Nothing planned yet.' }));
     var KIND = { post: 'Post', call: 'Call', meeting: 'Meeting', event: 'Date', checkin: 'Check-in', pilot_end: 'Pilot' };
     D.calendar.forEach(function (c) {
       var p = dayParts(c.date);
@@ -77,15 +82,19 @@
       var r = el(link ? 'button' : 'div', link ? { 'class': 'agenda', type: 'button' } : { 'class': 'agenda' }, [el('span', { 'class': 'dchip' }, [el('b', { text: p.dd }), el('small', { text: p.mm })]),
         el('span', { 'class': 'dmain' }, [el('b', { text: c.label }), el('small', { text: day(c.date) + (c.time ? ', ' + c.time : '') })]), el('span', { 'class': 'kind k-' + c.kind, text: KIND[c.kind] || 'Date' })]);
       if (link) r.addEventListener('click', function () { openPost(c.id); });
-      cal.appendChild(r);
+      up.appendChild(r);
     });
-    app.appendChild(cal);
+    cal.appendChild(calL);
+    app.appendChild(zone('Needs you', 'z-now', [main, numCard]));
+    app.appendChild(zone('Plan ahead', 'z-plan', [cal, up]));
 
-    if (D.coming.length) app.appendChild(el('section', { 'class': 'card' }, [el('h2', { text: 'Approved, going out' }), el('div', { 'class': 'dlist' }, D.coming.map(function (x) { return row({ label: x.label, ref: x.ref, sub: x.date ? day(x.date) + (x.time ? ', ' + x.time : '') : 'Date to be set' }, x.status === 'scheduled' ? 'Scheduled' : 'Approved', function () { openPost(x.id); }); }))]));
-    if (D.live.length) app.appendChild(el('section', { 'class': 'card' }, [el('h2', { text: 'Live on LinkedIn' }), el('div', { 'class': 'dlist' }, D.live.map(function (x) { return row({ label: x.label, ref: x.ref, sub: (x.published_at ? when(x.published_at) : '') + (x.numbers && x.numbers.impressions != null ? '  ·  ' + num(x.numbers.impressions) + ' impressions' : '') }, 'Open', function () { openPost(x.id); }); }))]));
-    if (D.with_us.length) app.appendChild(el('section', { 'class': 'card' }, [el('h2', { text: 'With us' }), el('p', { 'class': 'mute', text: 'We are writing or changing these. You will see them above when they are ready for you.' }),
-      el('div', { 'class': 'dlist' }, D.with_us.map(function (x) { return el('div', { 'class': 'drow static' }, [el('span', { 'class': 'dmain' }, [el('b', { text: x.label }), el('small', { text: x.ref + '  ·  ' + (x.status === 'feedback' ? 'Making your changes' : 'Being written') })])]); }))]));
-    app.appendChild(liCard());
+    var more = [];
+    more.push(pick(D.coming.length, el('section', { 'class': 'card' }, [el('h2', { text: 'Approved, going out' }), el('div', { 'class': 'dlist' }, D.coming.map(function (x) { return row({ label: x.label, ref: x.ref, sub: x.date ? day(x.date) + (x.time ? ', ' + x.time : '') : 'Date to be set' }, x.status === 'scheduled' ? 'Scheduled' : 'Approved', function () { openPost(x.id); }); }))]), 'Approved, going out', 'Nothing approved and waiting.'));
+    more.push(pick(D.live.length, el('section', { 'class': 'card' }, [el('h2', { text: 'Live on LinkedIn' }), el('div', { 'class': 'dlist' }, D.live.map(function (x) { return row({ label: x.label, ref: x.ref, sub: (x.published_at ? when(x.published_at) : '') + (x.numbers && x.numbers.impressions != null ? '  ·  ' + num(x.numbers.impressions) + ' impressions' : '') }, 'Open', function () { openPost(x.id); }); }))]), 'Live on LinkedIn', 'Posts show here once they are live.'));
+    more.push(pick(D.with_us.length, el('section', { 'class': 'card' }, [el('h2', { text: 'With us' }), el('p', { 'class': 'mute', text: 'We are writing or changing these. You will see them above when they are ready for you.' }),
+      el('div', { 'class': 'dlist' }, D.with_us.map(function (x) { return el('div', { 'class': 'drow static' }, [el('span', { 'class': 'dmain' }, [el('b', { text: x.label }), el('small', { text: x.ref + '  ·  ' + (x.status === 'feedback' ? 'Making your changes' : 'Being written') })])]); }))]), 'With us', 'Nothing with us right now.'));
+    app.appendChild(zone('Posts', 'z-posts', more));
+    app.appendChild(zone('Connections', 'z-link', [liCard()]));
     if (D.signed_in) app.appendChild(el('div', { 'class': 'foot' }, [el('p', { 'class': 'mute', text: 'You stay signed in on this device. Your space is yours only.' }), el('button', { type: 'button', on: { click: signOut } }, ['Sign out'])]));
     else app.appendChild(el('p', { 'class': 'foot mute', text: 'This is your private link. Please do not forward it. If you think someone else has it, tell us and we will switch it off.' }));
   }
@@ -261,7 +270,7 @@
     return box;
   }
   function post() {
-    app.textContent = '';
+    app.textContent = ''; app.className = '';
     app.appendChild(el('div', { 'class': 'backbar' }, [el('button', { type: 'button', 'class': 'back', text: '< All your posts', on: { click: back } })]));
     app.appendChild(postHero());
     var nc = numbersCard(); if (nc) app.appendChild(nc);
@@ -308,6 +317,7 @@
     api('POST', '/linkedin/disconnect', {}).then(load).catch(fail);
   }
   function fail(e) {
+    app.className = '';
     if (e.status === 401 && !token) { app.textContent = ''; app.appendChild(el('div', { 'class': 'card hero' }, [el('h1', { text: 'Sign in to your space' }), el('p', { 'class': 'mute', text: 'Sign in once on this phone and you stay signed in.' }), el('p', {}, [el('a', { href: '/app/login.html', 'class': 'btnlink', text: 'Sign in' })])])); return; }
     if (e.status === 429) message('Too many tries', e.message);
     else if (e.status === 404) message('This link is not valid', 'Check that you copied the whole link, or ask us to send it again.');

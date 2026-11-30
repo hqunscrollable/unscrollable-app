@@ -1,9 +1,10 @@
 {
   "updated": "2026-11-30",
   "live": "1.9.13.1",
-  "built": "1.9.13.1",
+  "built": "1.9.13.2",
   "next": "Phase 4",
   "pending_on_pc": [
+    "Deploy 1.9.13.2 (client page redesign): git am uns-1.9.13.2.patch, npm test, node scripts/hq-sync.mjs, npm run deploy. Then open a client door link on your phone and on your laptop, and look at the sign-in page. Then record the Loom for Katarzyna",
     "Clients: open the client, Give them a sign-in, and send them the setup link (it works for 7 days). Ask them to connect their LinkedIn in their space, so approved scheduled posts can go out by themselves",
     "Update the Save to UNS button: My account, Download the button, unzip over the old folder, then reload Save to UNS in chrome://extensions (button 1.1.1)",
     "Reload the Save to UNS button: in chrome://extensions press Remove on Save to UNS, then Load unpacked and pick D:\\Unscrollable\\unscrollable-app\\extension (after that, updates only need the reload arrow). Paste the key again. Then on LinkedIn press Inspiration or Save to UNS under a post and tell Claude what it says",
@@ -21,7 +22,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.13.1 is live (30 Nov 2026, version 8054b778): creator mode on the phone, and it blurs the logo too. Before it, 1.9.13: every client can have their own sign-in and space. Next: Phase 4.",
+  "right_now": "1.9.13.2 is built, not yet deployed (30 Nov 2026): the client page and the sign-in pages are rebuilt on the Unscrollable Brand Identity (components, mark, light and dark). 1.9.13.1 is live (30 Nov 2026, version 8054b778): creator mode on the phone, and it blurs the logo too. Before it, 1.9.13: every client can have their own sign-in and space. Next: Phase 4.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -402,6 +403,12 @@
       "state": "Live",
       "ver": "1.9.13.1",
       "note": "More, Creator mode: On or Off (it was only in the computer sidebar). A red Creator mode badge in the phone header while it is on. Creator mode now also blurs the logo and the app name (phone header, sidebar, top bar) and the initial badge in the phone header. The phone More menu stays readable. No database change. Live since 30 Nov 2026 (version 8054b778)."
+    },
+    {
+      "name": "Client page in the Unscrollable look",
+      "state": "Built, not deployed",
+      "ver": "1.9.13.2",
+      "note": "The page a client sees (door link or her own sign-in), and the sign-in and set-password pages, are redesigned on the Unscrollable Brand Identity v1.0. Four labelled zones: Needs you (what waits for her yes, next to her numbers), Plan ahead (the calendar where she taps a day, next to Coming up), Posts (approved, live, with us) and Connections (LinkedIn). One column on a phone, side by side on a laptop. Dark by default and a light mode that follows her phone or laptop setting. The real UNS mark and lockup (periwinkle on light, light periwinkle on dark), Plus Jakarta Sans 800 and Inter, card radius 14, button radius 10, no shadows. Built from the components in the Brand Identity: the On dark and Primary buttons, the neutral, info, caution and success pills, white or raised cards with bold titles, ball bullets on every row she can open, a wave divider between zones, a highlighter under her name and the mark hanging from the card that needs her yes. The light page is a deeper lavender than the identity pale wash so the white cards stand out (Tabish chose this, 30 Nov 2026). Same behaviour and same security as before: the private link token is only in the address after the #, nothing from the server is added as HTML, a client sees only her own work. No database change. Tested: test/integration/door-look.mjs plus the full npm test. Brand pack uns 1.2.1 holds the identity."
     }
   ],
   "risks": [
@@ -415,6 +422,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.13.2 built (30 Nov 2026): client page and sign-in pages redesigned on the UNS brand, no migration, not deployed yet",
     "1.9.13.1 live (30 Nov 2026): version 8054b778, no migration",
     "1.9.13.1 built (29 Nov 2026): creator mode on the phone, logo blurred. Not deployed",
     "1.9.13 live (29 Nov 2026): migration 0027 applied, version c8cd09ee",

@@ -23,3 +23,36 @@ button:disabled{opacity:.6}
 .libtn{background:transparent;color:var(--fg);border:1px solid var(--line)}.libtn:hover{border-color:var(--brand)}
 .hint{color:var(--mut);font-size:13px;text-align:center;margin:8px 0 0}
 [hidden]{display:none!important}
+
+/* 1.9.13.2: the UNS look for the pages a client passes through (sign-in, set password, forgot password): always ink, display headlines, no gradients */
+:root{--bg:#0F1115;--sf:#1B1F28;--line:#2F3447;--fg:#FFFFFF;--mut:#A9B0C0;--brand:#4A5BD6;--bad:#FFB4AB;--acc:#8C9EFF;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1115;--sf:#1B1F28;--line:#2F3447;--fg:#FFFFFF;--mut:#A9B0C0;--brand:#4A5BD6;--bad:#FFB4AB}}
+body{font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.box{max-width:420px;border-radius:14px;padding:30px 26px;box-shadow:none}
+.brand{display:flex;align-items:center;gap:10px;margin:0 0 22px}.brand img{width:34px;height:34px;border-radius:10px;display:block}
+.brand span.wm{font:800 22px/1 "Plus Jakarta Sans",Inter,system-ui,sans-serif;letter-spacing:-.01em;text-transform:none;color:var(--fg)}
+h1{font-family:"Plus Jakarta Sans",Inter,system-ui,sans-serif;font-weight:800;letter-spacing:-.03em;line-height:1.04;font-size:34px;margin:0 0 10px}
+h1 em{font-style:normal;color:var(--acc)}
+.sub{font-size:15px;color:var(--mut)}
+input{border-radius:10px;background:var(--bg)}
+input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{border-radius:10px;min-height:48px;font-weight:600}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.alt a,.okmsg{color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (prefers-color-scheme:light){
+  :root{color-scheme:light;--bg:#DFE3F5;--sf:#fff;--line:#C3CBE8;--fg:#0F1115;--mut:#555B66;--brand:#4A5BD6;--bad:#B3261E;--acc:#3A49B8}
+  .box{box-shadow:none}
+  input{background:#fff}
+  input:focus-visible,button:focus-visible{outline-color:#2F3DA8}
+}
+.brand .lg-light{display:none}
+@media (prefers-color-scheme:light){.brand .lg-dark{display:none}.brand .lg-light{display:block}}
+
+/* components from the identity: on dark the primary button is light periwinkle with ink text; on light it is periwinkle with white text; secondary is outlined */
+:root{--btn:#8C9EFF;--btn-ink:#0F1115}
+button{background:var(--btn);color:var(--btn-ink);border-radius:10px}
+.libtn{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.box .eyeb{background:transparent;color:var(--mut)}
+@media (prefers-color-scheme:light){:root{--btn:#4A5BD6;--btn-ink:#FFFFFF}}
+.brand span.wm{color:var(--fg)}

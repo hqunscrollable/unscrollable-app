@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.13.2', date: '30 Nov 2026', title: 'The client page, in the Unscrollable look',
+    what: 'The page your clients open is redesigned in the Unscrollable brand: four clear sections (what needs their yes, their calendar, their posts, their LinkedIn), the real logo, and a dark and a light look that follow their phone. The sign-in and set-password pages match, and the sign-in page no longer says Founders sign in here.',
+    does: 'Open a client door link or a client sign-in. On a phone the sections stack in the order a client needs them. On a laptop they sit side by side. It is dark by default and goes light when the phone is set to light. Nothing works differently: they still approve, ask for changes, suggest a post on a day and connect LinkedIn.',
+    friction: 'A client opens something that looks like your brand, and the one thing they must do is the first thing they see.',
+    where: 'Clients: make a door link or give a sign-in, then open it. Nothing to switch on.' },
   { v: '1.9.13.1', date: '29 Nov 2026', title: 'Creator mode on your phone, with the logo blurred',
     what: 'Creator mode now has a switch on the phone, and it blurs the logo and the app name too.',
     does: 'On your phone, open More and press Creator mode. A red badge shows at the top while it is on. Names, text, numbers, photos, the logo and the app name are blurred, while menus, buttons and status labels stay readable.',
