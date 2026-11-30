@@ -28,7 +28,7 @@
     {
       "priority": "P1",
       "section": "Hired Abroad",
-      "task": "Survey: still open from the UX teardown: pick-2 counter off screen on small phones, header too tall, browser Back leaves the survey. Tabish to say go. Katarzyna to check the 21 question version",
+      "task": "Survey: 10 agent re-run 30 Nov (tools\\survey-agents\\REPORT.md). Fixed: browser Back, Next button on questions, email box size, header height, photo size. Still open: unticked options too pale, welcome Start button below the screen on phones, header says \"of 20\" vs 21 questions. Test rows deleted from the live database on 30 Nov (0 answers, 0 emails, 8 real visits left). Katarzyna to check the 21 question version",
       "status": "Open"
     },
     {
@@ -503,7 +503,7 @@
         },
         {
           "label": "Database",
-          "value": "migrations up to 0027 are on the live database. Files in the private R2 bucket uns-files. Backups: node scripts/backup-db.mjs D:\\Unscrollable\\db-backups"
+          "value": "migrations up to 0027 are on the live database. Files in the private R2 bucket uns-files. Backups: node scripts/backup-db.mjs E:\\_private-backups\\uns-db-backups (E: is not synced to Google Drive. Never back up to D:, it syncs two ways. Old dumps moved to E: on 30 Nov 2026)"
         },
         {
           "label": "Tests",
