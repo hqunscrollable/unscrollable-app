@@ -1,9 +1,10 @@
 {
   "updated": "2026-12-01",
   "live": "1.9.14",
-  "built": "1.9.14",
+  "built": "1.9.15",
   "next": "Phase 4",
   "pending_on_pc": [
+    "1.9.15 Google sign-in: (1) in Google Cloud (project for Unscrollable) make an OAuth client of type Web, with redirect address https://unscrollable.studio/app/api/google/callback; (2) wrangler secret put GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the Unscrollable account; (3) back up the live database, apply migration 0028, deploy; (4) put each founder and team email on their user (My account, or Command, user email); (5) try Continue with Google on the sign-in page",
     "Look at 1.9.14 and 1.9.13.2 on the live site: open the Calendar screen (Month, Week, Agenda), then make a client door link for a test client and open it on your phone and on your laptop, and look at the sign-in page. Then record the Loom for Katarzyna",
     "Clients: open the client, Give them a sign-in, and send them the setup link (it works for 7 days). Ask them to connect their LinkedIn in their space, so approved scheduled posts can go out by themselves",
     "Update the Save to UNS button: My account, Download the button, unzip over the old folder, then reload Save to UNS in chrome://extensions (button 1.1.1)",
@@ -22,7 +23,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.14 is live (1 Dec 2026, version 1d023c9e): the calendar has Month, Week and Agenda on both the back end and the client page, in dark and light, phone and laptop. No migration, no API change. One privacy fix with it: the With us list on the client page no longer shows the first line of a draft we are writing. 1.9.13.2 went live with it: the client page and the sign-in pages are rebuilt on the Unscrollable Brand Identity (components, mark, light and dark). Not yet looked at by eye on the live site. 1.9.13.1 was live before (30 Nov 2026, version 8054b778): creator mode on the phone, and it blurs the logo too. Before it, 1.9.13: every client can have their own sign-in and space. Next: Phase 4.",
+  "right_now": "1.9.14 is live. 1.9.15 is built, not deployed: Sign in with Google for founders and team (migration 0028). It needs a Google sign-in key from Tabish before it works on the live site: see pending_on_pc.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -414,6 +415,12 @@
       "name": "Calendar views: Month, Week, Agenda (back end and client page)",
       "state": "Live",
       "ver": "1.9.14"
+    },
+    {
+      "name": "Sign in with Google (founders and team)",
+      "state": "Built, not deployed",
+      "ver": "1.9.15",
+      "note": "Matches the Google email to a founder or team user. Needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Migration 0028."
     }
   ],
   "risks": [
@@ -427,6 +434,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.15 built (1 Dec 2026): Sign in with Google for founders and team, matched by email, no password or code. Migration 0028 (users.google_sub, google_states). Needs two secrets on the live Worker: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Password and LinkedIn sign-in stay.",
     "1.9.14 and 1.9.13.2 live (1 Dec 2026): version 1d023c9e, deployed together, no migration. Live database backed up first to E:\\_private-backups\\uns-db-backups. Not yet looked at by eye on the live site",
     "1.9.14 built (1 Dec 2026): calendar Month, Week and Agenda on the back end and the client page, dark and light. No migration. Privacy fix: the client With us list hides drafts we are writing",
     "1.9.13.2 built (30 Nov 2026): client page and sign-in pages redesigned on the UNS brand, no migration",

@@ -19,6 +19,7 @@ import { cleanTakeaway, typeResults } from './stats.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
 import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
+import { googleEndpoints, googleAuthorizeUrl, readIdToken, chooseUser } from './google.js';
 import { pktDayStart, launchSummary } from './launchlist.js';
 import { cleanPlan, dueAt, commentState, whatToSend } from './comments.js';
 import { LI_VERSION, CLAIM_MINUTES, publishTarget, publishProblem, postBody, postLink, readUpload, readPostId } from './publish.js';
@@ -301,7 +302,7 @@ async function setMyEmail(env, user, req) {
   if (!safeEqual(await hashPassword(String(b.current || ''), cred.salt, cred.iterations), cred.password_hash)) return bad('Current password is wrong.', 403);
   const e = String(b.email || '').trim().toLowerCase();
   if (e && !emailOk(e)) return bad('That email address does not look right.');
-  await env.DB.prepare('UPDATE users SET email = ? WHERE id = ?').bind(e || null, user.id).run();
+  await env.DB.prepare('UPDATE users SET email = ?, google_sub = NULL WHERE id = ?').bind(e || null, user.id).run();
   await log(env, user.login_id, 'email_set', 'user', user.id);
   return json({ ok: true, email: e || null });
 }
@@ -320,7 +321,7 @@ async function adminSetEmail(env, user, req) {
   if (e && !emailOk(e)) return bad('That email address does not look right.');
   const t = await env.DB.prepare('SELECT id, login_id FROM users WHERE login_id = ?').bind(String(b.login_id || '').toLowerCase()).first();
   if (!t) return bad('No such user.', 404);
-  await env.DB.prepare('UPDATE users SET email = ? WHERE id = ?').bind(e || null, t.id).run();
+  await env.DB.prepare('UPDATE users SET email = ?, google_sub = NULL WHERE id = ?').bind(e || null, t.id).run();
   await log(env, user.login_id, 'email_set_by_dev', 'user', t.id);
   return json({ ok: true });
 }
@@ -2820,6 +2821,73 @@ async function liCallback(env, req, url) {
   return back('connected');
 }
 
+// ---------- Sign in with Google (1.9.15) ----------
+// Founders and team only. Google proves the email, we never create an account. No password and no authenticator code: Google's own check stands in for both.
+const GS_COOKIE = 'uns_gs', G_PATH = '/app/api/google', G_PER_IP_MINUTE = 20, G_MAX_STATES = 300;
+const gCookie = (val, age) => `${GS_COOKIE}=${val}; Path=${G_PATH}; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
+const googleReady = (env) => !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+const googleCallbackUrl = (url) => url.origin + G_PATH + '/callback';
+async function googleStart(env, req, url) {
+  if (!googleReady(env)) return bad('Google sign-in is not set up yet.', 503);
+  const now = Date.now(), since = new Date(now - 60e3).toISOString(), ip = await ipKey(req);
+  await env.DB.prepare('DELETE FROM google_states WHERE expires_at < ?').bind(new Date(now - 864e5).toISOString()).run();
+  const [mine, all] = await Promise.all([
+    env.DB.prepare('SELECT COUNT(*) AS n FROM google_states WHERE ip_hash = ? AND created_at > ?').bind(ip, since).first(),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM google_states WHERE created_at > ?').bind(new Date(now - STATE_MINUTES * 60e3).toISOString()).first()]);
+  if ((mine && mine.n >= G_PER_IP_MINUTE) || (all && all.n >= G_MAX_STATES)) return bad('Too many tries. Wait a minute and try again.', 429);
+  const state = randomHex(32), browser = randomHex(32), nonce = randomHex(32);
+  await env.DB.prepare('INSERT INTO google_states(state_hash,browser_hash,nonce,ip_hash,created_at,expires_at) VALUES (?,?,?,?,?,?)')
+    .bind(await sha256hex(state), await sha256hex(browser), nonce, ip, new Date(now).toISOString(), new Date(now + STATE_MINUTES * 60e3).toISOString()).run();
+  const to = googleAuthorizeUrl(googleEndpoints(env), { clientId: env.GOOGLE_CLIENT_ID, redirectUri: googleCallbackUrl(url), state, nonce });
+  return json({ url: to }, 200, { 'set-cookie': gCookie(browser, STATE_MINUTES * 60) });
+}
+async function googleCallback(env, req, url) {
+  const q = url.searchParams, clear = gCookie('', 0);
+  const back = (code) => goTo(url, '/app/login.html#g=' + code, [clear]);
+  const state = q.get('state') || '';
+  if (!isRandomValue(state)) return back('expired');
+  const row = await env.DB.prepare('SELECT * FROM google_states WHERE state_hash = ?').bind(await sha256hex(state)).first();
+  const bc = cookieOf(req, GS_COOKIE);
+  if (stateProblem(row && { ...row, purpose: 'google' }, { purpose: 'google', browserHash: isRandomValue(bc) ? await sha256hex(bc) : '', now: Date.now() })) return back('expired');
+  const used = await env.DB.prepare('UPDATE google_states SET used_at = ? WHERE state_hash = ? AND used_at IS NULL').bind(nowIso(), row.state_hash).run();
+  if (!(used.meta && used.meta.changes > 0)) return back('expired');
+  const code = q.get('code') || '';
+  if (q.get('error') || !code) return back('cancel');
+  if (code.length > 2000) return back('failed');
+  let claims = null;
+  try {
+    const tr = await fetch(googleEndpoints(env).token, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, signal: AbortSignal.timeout(8000),
+      body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: googleCallbackUrl(url), client_id: env.GOOGLE_CLIENT_ID || '', client_secret: env.GOOGLE_CLIENT_SECRET || '' }) });
+    const ans = tr.ok ? await tr.json().catch(() => null) : null;
+    claims = ans ? readIdToken(ans, { clientId: env.GOOGLE_CLIENT_ID, nonce: row.nonce }) : null;
+    if (!claims) throw new Error('Google token answer ' + tr.status);
+  } catch (e) {
+    await log(env, 'google', 'google_failed', 'user', null, scrub(e && e.message, [code, env.GOOGLE_CLIENT_SECRET]));
+    return back('failed');
+  }
+  const cols = 'SELECT u.id, u.login_id, u.name, u.role, u.active, u.email, u.google_sub, c.locked_until FROM users u JOIN credentials c ON c.user_id = u.id';
+  const [bySub, byEmail] = await Promise.all([
+    env.DB.prepare(cols + ' WHERE u.google_sub = ?').bind(claims.sub).first(),
+    env.DB.prepare(cols + ' WHERE lower(u.email) = ?').bind(claims.email).all()]);
+  const pick = chooseUser(claims, { bySub, byEmail: byEmail.results }, Date.now());
+  if (pick.refusal) {
+    await log(env, 'google', 'login_failed', 'user', null, 'google, ' + pick.refusal);
+    return back(pick.refusal);
+  }
+  const u = pick.user;
+  if (pick.pin) {
+    const r = await env.DB.prepare('UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL').bind(claims.sub, u.id).run();
+    if (!(r.meta && r.meta.changes > 0)) return back('nolink');
+    await log(env, u.login_id, 'google_linked', 'user', u.id);
+  }
+  const known = await trustedValid(env, u.id, cookieOf(req, TRUST_COOKIE));
+  await env.DB.prepare('UPDATE credentials SET failed_count = 0, locked_until = NULL WHERE user_id = ?').bind(u.id).run();
+  const ck = await startSession(env, req, u.id);
+  await log(env, u.login_id, 'login', 'user', u.id, 'google');
+  if (!known) await notify(env, 'alerts', `${u.name} signed in with Google.`);
+  return goTo(url, '/app/', [clear, ck]);
+}
+
 // The code step after a LinkedIn sign-in, for people with two-factor. The ticket is an HttpOnly cookie: one use, 5 minutes.
 async function liTwoFactor(env, req) {
   const b = await readJson(req);
@@ -3004,6 +3072,9 @@ async function route(req, env, ctx) {
       if (req.headers.get('authorization')) return bad('Not allowed.', 403);
       return api === '/linkedin/signin' ? liStart(env, req, url, 'signin') : liTwoFactor(env, req);
     }
+    // Sign in with Google (1.9.15): public, like the password door. A Claude token can never use it.
+    if (api === '/google/callback') return method === 'GET' ? googleCallback(env, req, url) : bad('Not found.', 404);
+    if (api === '/google/signin' && method === 'POST') return req.headers.get('authorization') ? bad('Not allowed.', 403) : googleStart(env, req, url);
     if (api === '/login' && method === 'POST') return login(env, req);
     if (api === '/reset' && method === 'POST') return resetWithToken(env, req);
     if (api === '/forgot' && method === 'POST') return forgot(env, req, ctx);

@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.15', date: '1 Dec 2026', title: 'Sign in with Google',
+    what: 'The sign-in page has a new button, Continue with Google. Founders and team press it, pick their Google account, and they are in. No password, no setup link, no code to type, on any phone or laptop.',
+    does: 'It works for any founder or team person whose email in Unscrollable matches their Google email. The first time, Unscrollable remembers that Google account for that person, so nobody else can take over the email later. Clients keep their private link and are not affected. The password sign-in and Sign in with LinkedIn stay as backups.',
+    friction: 'Adding a person is now: put their email on their user, tell them to press Continue with Google. No passwords to make, send or reset.',
+    where: 'The sign-in page. To add someone: their email must be on their user (My account, or Command for the other founders and team).' },
   { v: '1.9.14', date: '1 Dec 2026', title: 'The calendar in three views: Month, Week, Agenda',
     what: 'The calendar, on the back end and on the client page, now has three views you switch with one tap: Month (a grid with dots, tap a day to see its items), Week (one card per day) and Agenda (a running list, today first). It follows the Unscrollable look in dark and light, on a phone and on a laptop.',
     does: 'Back end: Calendar in the Daily group. Pick Month, Week or Agenda, and All, Tabish, Ali or Mehak. A filled dot is a post (the colour is whose post it is), a ring is a call, task or event. Add, edit and delete work as before. Client page: the same three views with status dots (needs your yes, coming up, live, being written or a call), a banner when a post needs their yes, and Suggest a post for a day, which works exactly as before. The client page now hides the first words of a draft we are still writing, in the With us list too.',

@@ -56,3 +56,5 @@ button{background:var(--btn);color:var(--btn-ink);border-radius:10px}
 .box .eyeb{background:transparent;color:var(--mut)}
 @media (prefers-color-scheme:light){:root{--btn:#4A5BD6;--btn-ink:#FFFFFF}}
 .brand span.wm{color:var(--fg)}
+
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid var(--line)}.gbtn:hover{border-color:var(--brand)}.gbtn:disabled{opacity:.6}

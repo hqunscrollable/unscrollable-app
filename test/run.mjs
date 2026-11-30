@@ -7,6 +7,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { FAKE_CLIENT_ID, FAKE_CLIENT_SECRET } from './fake-linkedin.mjs';
+import { FAKE_G_ID, FAKE_G_SECRET } from './fake-google.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const node = process.execPath, wr = join(root, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
@@ -16,6 +17,8 @@ let failed = false;
 const ONLY = process.argv[2] || '';
 // 1.9.3: a fake LinkedIn on its own port, so npm test never calls the real LinkedIn.
 const LI_PORT = process.env.UNS_TEST_LI_PORT || '8796', LI = 'http://127.0.0.1:' + LI_PORT;
+// 1.9.15: a fake Google on its own port.
+const G_PORT = process.env.UNS_TEST_G_PORT || '8798', GG = 'http://127.0.0.1:' + G_PORT;
 // site 1.0.0: the launch page Worker (site/wrangler.toml) runs as a second server with its own throw-away database.
 const SITE_PORT = process.env.UNS_TEST_SITE_PORT || '8797', SITE = 'http://localhost:' + SITE_PORT;
 
@@ -27,7 +30,7 @@ if (spawnSync(node, ['--test', ...unitFiles], { cwd: root, stdio: 'inherit' }).s
 // 2. integration tests against a fresh local database
 const state = mkdtempSync(join(tmpdir(), 'uns-test-')), siteState = mkdtempSync(join(tmpdir(), 'uns-site-test-'));
 const run = (args, opts = {}) => spawnSync(node, [wr, ...args], { cwd: root, encoding: 'utf8', ...opts });
-let server, fake, site;
+let server, fake, fakeG, site;
 try {
   let r = run(['d1', 'migrations', 'apply', 'uns-app', '--local', '--persist-to', state]);
   if (r.status !== 0) throw new Error('migrations failed\n' + r.stdout + r.stderr);
@@ -47,6 +50,7 @@ try {
   const envFile = join(state, 'test.env');
   writeFileSync(envFile, [
     'TOTP_KEY=' + randomBytes(32).toString('base64'),
+    'GOOGLE_CLIENT_ID=' + FAKE_G_ID, 'GOOGLE_CLIENT_SECRET=' + FAKE_G_SECRET, 'GOOGLE_AUTH_URL=' + GG + '/authorize', 'GOOGLE_TOKEN_URL=' + GG + '/token',
     'LINKEDIN_CLIENT_ID=' + FAKE_CLIENT_ID, 'LINKEDIN_CLIENT_SECRET=' + FAKE_CLIENT_SECRET,
     'LINKEDIN_AUTH_URL=' + LI + '/authorize', 'LINKEDIN_TOKEN_URL=' + LI + '/token',
     'LINKEDIN_USERINFO_URL=' + LI + '/userinfo', 'LINKEDIN_REVOKE_URL=' + LI + '/revoke', 'LINKEDIN_API_URL=' + LI + '/rest'
@@ -56,6 +60,10 @@ try {
   let liUp = false;
   for (let i = 0; i < 30 && !liUp; i++) { try { liUp = (await fetch(LI + '/_last')).status === 200; } catch { await new Promise(r => setTimeout(r, 300)); } }
   if (!liUp) throw new Error('fake LinkedIn did not start');
+  fakeG = spawn(node, [join('test', 'fake-google.mjs'), G_PORT], { cwd: root, stdio: 'ignore' });
+  let gUp = false;
+  for (let i = 0; i < 30 && !gUp; i++) { try { gUp = (await fetch(GG + '/_last')).status === 200; } catch { await new Promise(r => setTimeout(r, 300)); } }
+  if (!gUp) throw new Error('fake Google did not start');
   server = spawn(node, [wr, 'dev', '--local', '--persist-to', state, '--port', PORT, '--env-file', envFile, '--infer-origin-from-routes=false', '--test-scheduled'], { cwd: root, stdio: 'ignore' });
   let up = false;
   for (let i = 0; i < 90 && !up; i++) { try { up = (await fetch(BASE + '/app/login.html')).status > 0; } catch { await new Promise(r => setTimeout(r, 1000)); } }
@@ -71,7 +79,7 @@ try {
   const files = readdirSync(join(root, 'test', 'integration')).filter(f => f.endsWith('.mjs')).filter(f => !ONLY || f.includes(ONLY)).sort();
   for (const file of files) {
     console.log('\n== integration: ' + file + ' ==');
-    const p = spawnSync(node, [join('test', 'integration', file)], { cwd: root, stdio: 'inherit', env: { ...process.env, UNS_BASE: BASE, UNS_STATE: state, UNS_FAKE_LI: LI, UNS_SITE: SITE, UNS_SITE_STATE: siteState } });
+    const p = spawnSync(node, [join('test', 'integration', file)], { cwd: root, stdio: 'inherit', env: { ...process.env, UNS_BASE: BASE, UNS_STATE: state, UNS_FAKE_LI: LI, UNS_FAKE_G: GG, UNS_SITE: SITE, UNS_SITE_STATE: siteState } });
     if (p.status !== 0) failed = true;
   }
 } catch (e) {
@@ -79,6 +87,7 @@ try {
 } finally {
   if (server) { spawnSync('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); try { server.kill(); } catch { /* gone */ } }
   if (site) { spawnSync('taskkill', ['/pid', String(site.pid), '/T', '/F'], { stdio: 'ignore' }); try { site.kill(); } catch { /* gone */ } }
+  if (fakeG) { spawnSync('taskkill', ['/pid', String(fakeG.pid), '/T', '/F'], { stdio: 'ignore' }); try { fakeG.kill(); } catch { /* gone */ } }
   if (fake) { spawnSync('taskkill', ['/pid', String(fake.pid), '/T', '/F'], { stdio: 'ignore' }); try { fake.kill(); } catch { /* gone */ } }
   await new Promise(r => setTimeout(r, 1500));
   for (const d of [state, siteState]) { try { rmSync(d, { recursive: true, force: true }); } catch { /* temp folder, fine */ } }

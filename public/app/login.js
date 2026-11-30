@@ -52,4 +52,28 @@
       .then(function (x) { if (x.ok) { location.replace('/app/'); } else { err2.textContent = x.j.error || 'Could not sign in.'; go2.disabled = false; } })
       .catch(function () { err2.textContent = 'No connection. Try again.'; go2.disabled = false; });
   });
+  /* Sign in with Google (1.9.15). Founders and team. The server sends the answer back here as #g=<word>; only these fixed messages are ever shown. */
+  var G_MSG = {
+    nolink: 'This Google account is not on the team here. Ask Tabish to add your email, or sign in with your password.',
+    expired: 'That Google sign-in ran out or was already used. Press Continue with Google again.',
+    cancel: 'Google sign-in was cancelled.',
+    failed: 'Google did not answer as expected. Try again, or sign in with your password.',
+    locked: 'Too many tries. Wait and try again.'
+  };
+  var gg = document.getElementById('gg');
+  gg.addEventListener('click', function () {
+    err.textContent = ''; gg.disabled = true;
+    fetch('/app/api/google/signin', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-uns': '1' }, body: '{}' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (x.ok && x.j.url && /^https:\/\/accounts\.google\.com\/|^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(x.j.url)) { location.href = x.j.url; return; }
+        err.textContent = (x.j && x.j.error) || 'Could not start Google sign-in.'; gg.disabled = false;
+      })
+      .catch(function () { err.textContent = 'No connection. Try again.'; gg.disabled = false; });
+  });
+  var gm = /^#g=(\w+)$/.exec(location.hash || '');
+  if (gm) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* old browser */ }
+    if (G_MSG[gm[1]]) err.textContent = G_MSG[gm[1]];
+  }
 })();
