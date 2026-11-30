@@ -24,7 +24,7 @@ For real accounts leave UNS_PASSWORD unset: the script asks for the password, hi
 7. Sign in as each founder, set up two-factor in My account, check the Developer screen.
 
 ## Backups
-`node scripts/backup-db.mjs "F:\unscrollable\db-backups"` exports the database. Run it daily from Windows Task Scheduler.
+`node scripts/backup-db.mjs "E:\_private-backups\uns-db-backups"` exports the database. Run it daily from Windows Task Scheduler. Use E: only: D: syncs to Google Drive and the dumps hold client data.
 
 ## Known open items
 - Password hashing cost on the free plan is not yet measured on real Cloudflare. If sign-in hits the CPU limit, Workers Paid (about $5 a month, unverified) fixes it.
