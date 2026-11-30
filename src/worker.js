@@ -30,7 +30,7 @@ const SESSION_DAYS = 30;
 const COOKIE = 'uns_app';
 const TRUST_COOKIE = 'uns_dev', TRUST_DAYS = 30;     // remembered device: skips the authenticator code, never the password
 const LOCK_AFTER = 5, LOCK_MINUTES = 15;
-const PUBLIC_PAGES = new Set(['/app/door.js', '/app/door.css', '/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/js/feed.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
+const PUBLIC_PAGES = new Set(['/app/door.js', '/app/door.css', '/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/js/feed.js', '/app/js/calview.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
   '/app/sw.js', '/app/favicon.svg', '/app/icon-180.png', '/app/icon-192.png', '/app/icon-512.png', '/app/icon-maskable-512.png', '/app/manifest.webmanifest']);
 const OWNERS = ['Tabish', 'Ali', 'Mehak'];
 
@@ -1773,7 +1773,7 @@ async function doorPostView(env, req, pid) {
   const hidden = post.status === 'draft' || post.status === 'feedback';   // our edits are not shown until we send them
   const cm = await env.DB.prepare('SELECT id, parent_id, version, quote, text, by_name, side, resolved, created_at FROM post_comments WHERE post_id = ? ORDER BY created_at, rowid LIMIT 200').bind(post.id).all();
   return noIndex(json({
-    id: post.id, ref: refLabel(post.ref_no), label: postLabel(post.body), status: post.status, draft: post.version, can_answer: post.status === 'review',
+    id: post.id, ref: refLabel(post.ref_no), label: hidden ? (post.suggested && post.version === 1 ? 'Your idea, we are on it: ' + postLabel(post.body) : 'Being written') : postLabel(post.body), status: post.status, draft: post.version, can_answer: post.status === 'review',   // 1.9.14: the label of a draft we are writing is hidden too
     who: x.client.name, type: post.post_type || 'text', body: hidden ? null : post.body, first_comment: hidden ? null : post.first_comment || null,
     planned: post.scheduled_date ? { date: post.scheduled_date, time: post.post_time || null, tz: post.tz || null } : null,
     url: post.status === 'published' ? post.url || null : null, published_at: post.published_at || null, numbers: post.status === 'published' ? numbersOf(st) : null,

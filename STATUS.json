@@ -1,9 +1,10 @@
 {
-  "updated": "2026-11-30",
+  "updated": "2026-12-01",
   "live": "1.9.13.1",
-  "built": "1.9.13.2",
+  "built": "1.9.14",
   "next": "Phase 4",
   "pending_on_pc": [
+    "Deploy order: apply uns-1.9.13.2.patch, then uns-1.9.14.patch. Back up the live database first to E:\\_private-backups\\uns-db-backups (not D:), run node scripts/hq-sync.mjs, and sign wrangler in as hq.unscrollable. No migration this time",
     "Deploy 1.9.13.2 (client page redesign): git am uns-1.9.13.2.patch, npm test, node scripts/hq-sync.mjs, npm run deploy. Then open a client door link on your phone and on your laptop, and look at the sign-in page. Then record the Loom for Katarzyna",
     "Clients: open the client, Give them a sign-in, and send them the setup link (it works for 7 days). Ask them to connect their LinkedIn in their space, so approved scheduled posts can go out by themselves",
     "Update the Save to UNS button: My account, Download the button, unzip over the old folder, then reload Save to UNS in chrome://extensions (button 1.1.1)",
@@ -22,7 +23,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.13.2 is built, not yet deployed (30 Nov 2026): the client page and the sign-in pages are rebuilt on the Unscrollable Brand Identity (components, mark, light and dark). 1.9.13.1 is live (30 Nov 2026, version 8054b778): creator mode on the phone, and it blurs the logo too. Before it, 1.9.13: every client can have their own sign-in and space. Next: Phase 4.",
+  "right_now": "1.9.14 is built, not yet deployed (1 Dec 2026): the calendar has Month, Week and Agenda on both the back end and the client page, in dark and light, phone and laptop. It sits on top of 1.9.13.2 (also not deployed), so apply 1.9.13.2 first. No migration, no API change. One privacy fix with it: the With us list on the client page no longer shows the first line of a draft we are writing. 1.9.13.2 is built, not yet deployed (30 Nov 2026): the client page and the sign-in pages are rebuilt on the Unscrollable Brand Identity (components, mark, light and dark). 1.9.13.1 is live (30 Nov 2026, version 8054b778): creator mode on the phone, and it blurs the logo too. Before it, 1.9.13: every client can have their own sign-in and space. Next: Phase 4.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -32,9 +33,9 @@
     "Set next action dates on the 34 new leads; confirm which founders got a request"
   ],
   "next_three": [
+    "Funnel stage tags on posts (Attract, Nurture, Close): adds the stage dots and the This week mix bar to the calendar. The colours plug into UNSCal.founderTone in public/app/js/calview.js",
     "Try Save to UNS on your real LinkedIn and tell Claude what it missed",
-    "One real Publish now test post on your own LinkedIn, with your OK",
-    "Phase 4: Agreements and Business (needs who sees money screens)"
+    "One real Publish now test post on your own LinkedIn, with your OK"
   ],
   "phases": [
     {
@@ -409,6 +410,11 @@
       "state": "Built, not deployed",
       "ver": "1.9.13.2",
       "note": "The page a client sees (door link or her own sign-in), and the sign-in and set-password pages, are redesigned on the Unscrollable Brand Identity v1.0. Four labelled zones: Needs you (what waits for her yes, next to her numbers), Plan ahead (the calendar where she taps a day, next to Coming up), Posts (approved, live, with us) and Connections (LinkedIn). One column on a phone, side by side on a laptop. Dark by default and a light mode that follows her phone or laptop setting. The real UNS mark and lockup (periwinkle on light, light periwinkle on dark), Plus Jakarta Sans 800 and Inter, card radius 14, button radius 10, no shadows. Built from the components in the Brand Identity: the On dark and Primary buttons, the neutral, info, caution and success pills, white or raised cards with bold titles, ball bullets on every row she can open, a wave divider between zones, a highlighter under her name and the mark hanging from the card that needs her yes. The light page is a deeper lavender than the identity pale wash so the white cards stand out (Tabish chose this, 30 Nov 2026). Same behaviour and same security as before: the private link token is only in the address after the #, nothing from the server is added as HTML, a client sees only her own work. No database change. Tested: test/integration/door-look.mjs plus the full npm test. Brand pack uns 1.2.1 holds the identity."
+    },
+    {
+      "name": "Calendar views: Month, Week, Agenda (back end and client page)",
+      "state": "Built",
+      "ver": "1.9.14"
     }
   ],
   "risks": [
@@ -422,6 +428,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.14 built (1 Dec 2026): calendar Month, Week and Agenda on the back end and the client page, dark and light. No migration. Privacy fix: the client With us list hides drafts we are writing. Not deployed yet",
     "1.9.13.2 built (30 Nov 2026): client page and sign-in pages redesigned on the UNS brand, no migration, not deployed yet",
     "1.9.13.1 live (30 Nov 2026): version 8054b778, no migration",
     "1.9.13.1 built (29 Nov 2026): creator mode on the phone, logo blurred. Not deployed",

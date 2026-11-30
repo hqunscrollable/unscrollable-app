@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.14', date: '1 Dec 2026', title: 'The calendar in three views: Month, Week, Agenda',
+    what: 'The calendar, on the back end and on the client page, now has three views you switch with one tap: Month (a grid with dots, tap a day to see its items), Week (one card per day) and Agenda (a running list, today first). It follows the Unscrollable look in dark and light, on a phone and on a laptop.',
+    does: 'Back end: Calendar in the Daily group. Pick Month, Week or Agenda, and All, Tabish, Ali or Mehak. A filled dot is a post (the colour is whose post it is), a ring is a call, task or event. Add, edit and delete work as before. Client page: the same three views with status dots (needs your yes, coming up, live, being written or a call), a banner when a post needs their yes, and Suggest a post for a day, which works exactly as before. The client page now hides the first words of a draft we are still writing, in the With us list too.',
+    friction: 'You see the week at a glance instead of a small month grid, and a client sees what needs them first.',
+    where: 'Back end: Daily, Calendar. Clients: open a door link or a client sign-in. Nothing to switch on.' },
   { v: '1.9.13.2', date: '30 Nov 2026', title: 'The client page, in the Unscrollable look',
     what: 'The page your clients open is redesigned in the Unscrollable brand: four clear sections (what needs their yes, their calendar, their posts, their LinkedIn), the real logo, and a dark and a light look that follow their phone. The sign-in and set-password pages match, and the sign-in page no longer says Founders sign in here.',
     does: 'Open a client door link or a client sign-in. On a phone the sections stack in the order a client needs them. On a laptop they sit side by side. It is dark by default and goes light when the phone is set to light. Nothing works differently: they still approve, ask for changes, suggest a post on a day and connect LinkedIn.',

@@ -30,16 +30,17 @@ export function doorView({ client, posts, stats, events, today }) {
   const dated = (a, b) => (a.date || '9999') < (b.date || '9999') ? -1 : (a.date || '9999') > (b.date || '9999') ? 1 : 0;
 
   const waiting = mine.filter((p) => p.status === 'review').map((p) => ({ ...base(p), draft: p.version, date: p.scheduled_date || null }));
-  const with_us = mine.filter((p) => p.status === 'draft' || p.status === 'feedback').map((p) => ({ ...base(p), status: p.status }));
   const coming = mine.filter((p) => p.status === 'approved' || p.status === 'scheduled')
     .map((p) => ({ ...base(p), status: p.status, date: p.scheduled_date || null, time: p.post_time || null, tz: p.tz || null })).sort(dated);
   const live = mine.filter((p) => p.status === 'published')
     .sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
     .map((p) => ({ ...base(p), published_at: p.published_at || null, url: p.url || null, numbers: numbersOf(st.get(p.id)) }));
 
-  const cal = [];
   // 1.9.13: a draft we are still writing never shows its words; her own idea (her Draft 1) shows as hers.
+  // 1.9.14: the same rule now applies to the With us list, not only the calendar.
   const calLabel = (p) => p.status === 'draft' || p.status === 'feedback' ? (p.suggested && p.version === 1 ? 'Your idea, we are on it: ' + postLabel(p.body) : 'Being written') : postLabel(p.body);
+  const with_us = mine.filter((p) => p.status === 'draft' || p.status === 'feedback').map((p) => ({ ...base(p), label: calLabel(p), status: p.status }));
+  const cal = [];
   for (const p of mine) if (p.status !== 'published' && isRealDate(p.scheduled_date) && p.scheduled_date >= today) cal.push({ date: p.scheduled_date, time: p.post_time || null, kind: 'post', label: calLabel(p), id: p.id });
   for (const e of Array.isArray(events) ? events : []) if (e && e.client_id === client.id && e.visible_to_client && isRealDate(e.date) && e.date >= today) cal.push({ date: e.date, time: e.start_time || null, kind: e.kind === 'call' || e.kind === 'meeting' ? e.kind : 'event', label: String(e.title || '').slice(0, 160) });
   if (isRealDate(client.next_checkin) && client.next_checkin >= today) cal.push({ date: client.next_checkin, time: null, kind: 'checkin', label: 'Check-in with us' });

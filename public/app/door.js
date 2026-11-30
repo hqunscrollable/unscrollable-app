@@ -71,22 +71,9 @@
       N.posts ? el('p', { 'class': 'hint', text: 'From ' + N.posts + ' live post' + (N.posts === 1 ? '' : 's') + '. Engagement is reactions, comments and reposts as a share of impressions.' }) : null]);
 
     var cal = el('section', { 'class': 'card c-cal' }, [el('h2', { 'class': 'eyebrow', text: 'Your calendar' }), el('h2', { 'class': 'display', text: 'Tap a day. Suggest a post.' }), el('p', { 'class': 'mute', text: 'Pick any day ahead. We write it up and send it to you for your yes.' })]);
-    var calL = el('div', { 'class': 'calL' }), up = el('section', { 'class': 'card c-up' }, [el('h2', { text: 'Coming up' })]);
-    calL.appendChild(month());
-    if (suggestDay) calL.appendChild(suggestForm());
-    if (!D.calendar.length) up.appendChild(el('p', { 'class': 'mute', text: 'Nothing planned yet.' }));
-    var KIND = { post: 'Post', call: 'Call', meeting: 'Meeting', event: 'Date', checkin: 'Check-in', pilot_end: 'Pilot' };
-    D.calendar.forEach(function (c) {
-      var p = dayParts(c.date);
-      var link = c.kind === 'post' && c.id;
-      var r = el(link ? 'button' : 'div', link ? { 'class': 'agenda', type: 'button' } : { 'class': 'agenda' }, [el('span', { 'class': 'dchip' }, [el('b', { text: p.dd }), el('small', { text: p.mm })]),
-        el('span', { 'class': 'dmain' }, [el('b', { text: c.label }), el('small', { text: day(c.date) + (c.time ? ', ' + c.time : '') })]), el('span', { 'class': 'kind k-' + c.kind, text: KIND[c.kind] || 'Date' })]);
-      if (link) r.addEventListener('click', function () { openPost(c.id); });
-      up.appendChild(r);
-    });
-    cal.appendChild(calL);
+    cal.appendChild(calendarView());
     app.appendChild(zone('Needs you', 'z-now', [main, numCard]));
-    app.appendChild(zone('Plan ahead', 'z-plan', [cal, up]));
+    app.appendChild(zone('Plan ahead', 'z-plan', [cal]));
 
     var more = [];
     more.push(pick(D.coming.length, el('section', { 'class': 'card' }, [el('h2', { text: 'Approved, going out' }), el('div', { 'class': 'dlist' }, D.coming.map(function (x) { return row({ label: x.label, ref: x.ref, sub: x.date ? day(x.date) + (x.time ? ', ' + x.time : '') : 'Date to be set' }, x.status === 'scheduled' ? 'Scheduled' : 'Approved', function () { openPost(x.id); }); }))]), 'Approved, going out', 'Nothing approved and waiting.'));
@@ -98,25 +85,103 @@
     if (D.signed_in) app.appendChild(el('div', { 'class': 'foot' }, [el('p', { 'class': 'mute', text: 'You stay signed in on this device. Your space is yours only.' }), el('button', { type: 'button', on: { click: signOut } }, ['Sign out'])]));
     else app.appendChild(el('p', { 'class': 'foot mute', text: 'This is your private link. Please do not forward it. If you think someone else has it, tell us and we will switch it off.' }));
   }
-  /* ---------- 1.9.13: a month to tap, and suggesting a post ---------- */
-  function iso(y, m, d) { var t = new Date(Date.UTC(y, m, d, 12)); return t.toISOString().slice(0, 10); }
-  function month() {
-    var today = D.today || new Date().toISOString().slice(0, 10);
+  /* ---------- 1.9.14: Month, Week and Agenda, and suggesting a post (from 1.9.13) ----------
+     What she sees comes only from the lists the server already sends her (UNSCal.clientEntries). Words are added with textContent. */
+  var calView = 'month', dayAt = '', weekAt = '', KC = window.UNSCal;
+  var STAT_TXT = { yes: 'Needs your yes', up: 'Coming up', live: 'Live', writing: 'In progress' };
+  var KIND_TXT = { post: 'Post', call: 'Call', meeting: 'Meeting', event: 'Date', checkin: 'Check-in', pilot_end: 'Pilot ends' };
+  function todayIso() { return D.today || new Date().toISOString().slice(0, 10); }
+  function longDay(d) { try { return new Date(d + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); } catch (e) { return d; } }
+  function refsOf() { var m = {}; [D.waiting, D.coming, D.with_us, D.live].forEach(function (l) { (l || []).forEach(function (x) { if (x && x.id && x.ref) m[x.id] = x.ref; }); }); return m; }
+  function dotEl(e) { var d = KC.clientDot(e); return el('span', { 'class': 'cv-dot ' + d.tone + (d.hollow ? ' h' : ''), 'aria-hidden': 'true' }); }
+  function cvRow(e, refs, timecol) {
+    var link = e.kind === 'post' && e.id, ref = e.kind === 'post' && e.status !== 'writing' ? refs[e.id] : '';
+    var right = e.status === 'call' ? (KIND_TXT[e.kind] || 'Date') : STAT_TXT[e.status] || '';
+    var kids = [];
+    if (timecol) kids.push(el('span', { 'class': 'cv-tc', text: e.time || '' }));
+    kids.push(dotEl(e), el('span', { 'class': 'cv-rb' }, [el('span', { 'class': 'cv-rt', text: (ref ? ref + ' ' : '') + e.label }), !timecol && e.time ? el('span', { 'class': 'cv-rs', text: e.time }) : null]), el('span', { 'class': 'cv-rk s-' + e.status, text: right }));
+    var r = el(link ? 'button' : 'div', link ? { type: 'button', 'class': 'cv-row' } : { 'class': 'cv-row' }, kids);
+    if (link) r.addEventListener('click', function () { openPost(e.id); });
+    return r;
+  }
+  function suggestBtn(day, text) {
+    return el('button', { type: 'button', 'class': 'cv-sug', on: { click: function () { suggestDay = day; home(); var f = document.getElementById('sgText'); if (f) { f.focus(); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); } } } }, [text]);
+  }
+  function needsBanner(inAgenda) {
+    var w = KC.needsYes(D); if (!w.length) return null;
+    if (inAgenda) return el('div', { 'class': 'cv-need card-in' }, [el('div', { 'class': 'cv-nt' }, [el('span', { 'class': 'cv-dot s-yes', 'aria-hidden': 'true' }), el('b', { text: 'Needs your yes' })])].concat(w.map(function (x) {
+      return el('div', { 'class': 'cv-nrow' }, [el('b', { text: x.ref + ' ' + x.label }), el('small', { text: 'Draft ' + x.draft + ' ready for you to read' }), el('button', { type: 'button', 'class': 'pri', on: { click: function () { openPost(x.id); } } }, ['Review post'])]);
+    })));
+    var f = w[0];
+    return el('div', { 'class': 'cv-need slim' }, [el('div', { 'class': 'cv-nrow' }, [el('b', { text: w.length === 1 ? '1 post needs your yes' : w.length + ' posts need your yes' }), el('small', { text: f.ref + ' ' + f.label + (w.length > 1 ? ' and ' + (w.length - 1) + ' more' : '') })]), el('button', { type: 'button', 'class': 'pri', on: { click: function () { openPost(f.id); } } }, ['Review'])]);
+  }
+  function calendarView() {
+    var today = todayIso(), E = KC.clientEntries(D), refs = refsOf();
     if (!monthAt) monthAt = { y: +today.slice(0, 4), m: +today.slice(5, 7) - 1 };
-    var y = monthAt.y, m = monthAt.m, first = new Date(Date.UTC(y, m, 1, 12)), dow = (first.getUTCDay() + 6) % 7, dim = new Date(Date.UTC(y, m + 1, 0, 12)).getUTCDate();
-    var has = {}; D.calendar.forEach(function (c) { has[c.date] = (has[c.date] || 0) + 1; });
-    var name = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    var nav = function (d) { return function () { var mm = monthAt.m + d, yy = monthAt.y; if (mm < 0) { mm = 11; yy--; } if (mm > 11) { mm = 0; yy++; } monthAt = { y: yy, m: mm }; home(); }; };
-    var grid = el('div', { 'class': 'mgrid', role: 'grid', 'aria-label': name });
-    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (d) { grid.appendChild(el('span', { 'class': 'mh', text: d.slice(0, 2) })); });
-    for (var i = 0; i < dow; i++) grid.appendChild(el('span', { 'class': 'md out' }));
-    for (var dn = 1; dn <= dim; dn++) (function (d) {
-      var ds = iso(y, m, d), past = ds < today;
-      var b = el('button', { type: 'button', 'class': 'md' + (ds === today ? ' today' : '') + (ds === suggestDay ? ' sel' : '') + (has[ds] ? ' has' : ''), 'aria-label': day(ds) + (has[ds] ? ', ' + has[ds] + ' planned' : '') + (past ? '' : ', suggest a post') }, [String(d)]);
-      if (past) b.setAttribute('disabled', 'disabled'); else b.addEventListener('click', function () { suggestDay = ds; home(); var f = document.getElementById('sgText'); if (f) { f.focus(); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
-      grid.appendChild(b);
-    })(dn);
-    return el('div', { 'class': 'month' }, [el('div', { 'class': 'mnav' }, [el('button', { type: 'button', 'aria-label': 'Previous month', on: { click: nav(-1) } }, ['<']), el('b', { text: name }), el('button', { type: 'button', 'aria-label': 'Next month', on: { click: nav(1) } }, ['>'])]), grid]);
+    if (!weekAt) weekAt = KC.weekStart(today);
+    if (!dayAt) dayAt = today;
+    var box = el('div', { 'class': 'cv-body' });
+    var seg = el('div', { 'class': 'cv-seg', role: 'group', 'aria-label': 'Calendar view' }, [['month', 'Month'], ['week', 'Week'], ['agenda', 'Agenda']].map(function (v) {
+      return el('button', { type: 'button', 'aria-pressed': String(calView === v[0]), on: { click: function () { calView = v[0]; if (v[0] === 'week') weekAt = KC.weekStart(dayAt || today); home(); } } }, [v[1]]);
+    }));
+    box.appendChild(seg);
+    var nb = needsBanner(calView === 'agenda'); if (nb && calView !== 'agenda') box.appendChild(nb);
+    if (calView === 'month') {
+      var nav = function (d) { return function () { monthAt = KC.addMonths(monthAt.y, monthAt.m, d); dayAt = KC.monthCells(monthAt.y, monthAt.m).filter(function (c) { return c.iso; })[0].iso; home(); }; };
+      box.appendChild(navRow(KC.monthLabel(monthAt.y, monthAt.m), nav(-1), nav(1), 'month'));
+      var lap = el('div', { 'class': 'cv-lap' });
+      var by = {}; E.forEach(function (e) { (by[e.date] = by[e.date] || []).push(e); });
+      var grid = el('div', { 'class': 'cv-gridw' }), g = el('div', { 'class': 'cv-grid', role: 'group', 'aria-label': KC.monthLabel(monthAt.y, monthAt.m) });
+      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (d) { g.appendChild(el('span', { 'class': 'cv-dh', 'aria-hidden': 'true', text: d })); });
+      KC.monthCells(monthAt.y, monthAt.m).forEach(function (c) {
+        if (!c.iso) { g.appendChild(el('span', { 'class': 'cv-cell blank' })); return; }
+        var es = by[c.iso] || [], dd = KC.dotsFor(es, KC.clientDot);
+        var b = el('button', { type: 'button', 'class': 'cv-cell' + (c.iso === today ? ' today' : '') + (c.iso === dayAt ? ' sel' : ''), 'aria-label': longDay(c.iso) + (es.length ? ', ' + es.length + ' planned' : '') }, [el('b', { text: String(c.d) }), el('span', { 'class': 'cv-dots' }, dd.dots.map(function (d) { return el('span', { 'class': 'cv-dot ' + d.tone + (d.hollow ? ' h' : '') }); }))]);
+        b.addEventListener('click', function () { dayAt = c.iso; home(); });
+        g.appendChild(b);
+      });
+      grid.appendChild(g);
+      grid.appendChild(el('div', { 'class': 'cv-key' }, [['s-yes', 'Needs your yes'], ['s-up', 'Coming up'], ['s-live', 'Live'], ['h', 'Being written or call']].map(function (k) { return el('span', {}, [el('i', { 'class': 'cv-dot ' + (k[0] === 'h' ? 'h' : k[0]) }), k[1]]); })));
+      lap.appendChild(grid);
+      var day1 = el('div', { 'class': 'cv-day' }, [el('h3', { text: longDay(dayAt) })]);
+      var list = by[dayAt] || [];
+      list.slice().sort(function (a, b) { return String(a.time || '99').localeCompare(String(b.time || '99')); }).forEach(function (e) { day1.appendChild(cvRow(e, refs, false)); });
+      if (!list.length) day1.appendChild(el('p', { 'class': 'mute', text: 'Nothing planned for this day.' }));
+      if (dayAt >= today) day1.appendChild(suggestBtn(dayAt, 'Suggest a post for this day'));
+      if (suggestDay) day1.appendChild(suggestForm());
+      lap.appendChild(day1);
+      box.appendChild(lap);
+    } else if (calView === 'week') {
+      var wn = function (d) { return function () { weekAt = KC.addDays(weekAt, 7 * d); dayAt = ''; home(); }; };
+      box.appendChild(navRow(KC.weekLabel(weekAt), wn(-1), wn(1), 'week'));
+      var wl = el('div', { 'class': 'cv-wkl' });
+      KC.weekCards(E, weekAt).forEach(function (c) {
+        var x = new Date(c.iso + 'T12:00:00Z'), wd = x.toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' });
+        var dn = el('div', { 'class': 'cv-wd' }, [el('small', { text: wd }), el('b', { text: String(x.getUTCDate()) })]);
+        var card = el('div', { 'class': 'cv-wk' + (c.iso === today ? ' today' : '') + (c.items.length ? '' : ' none') }, [dn]);
+        var wb = el('div', { 'class': 'cv-wb' });
+        c.items.forEach(function (e) { wb.appendChild(cvRow(e, refs, false)); });
+        if (!c.items.length) wb.appendChild(el('span', { 'class': 'cv-none', text: 'Nothing planned' }));
+        if (c.iso >= today && !c.items.length) wb.appendChild(el('button', { type: 'button', 'class': 'cv-mini', on: { click: function () { suggestDay = c.iso; home(); var f = document.getElementById('sgText'); if (f) { f.focus(); f.scrollIntoView({ behavior: 'smooth', block: 'center' }); } } } }, ['Suggest']));
+        card.appendChild(wb); wl.appendChild(card);
+      });
+      box.appendChild(wl);
+      if (suggestDay) box.appendChild(suggestForm());
+    } else {
+      if (nb) box.appendChild(nb);
+      var groups = KC.agendaGroups(E, today);
+      if (!groups.length) box.appendChild(el('p', { 'class': 'mute', text: 'Nothing planned yet.' }));
+      groups.forEach(function (gp) {
+        box.appendChild(el('div', { 'class': 'cv-gh' + (gp.date === today ? ' now' : ''), text: (gp.date === today ? 'Today · ' : '') + longDay(gp.date) }));
+        box.appendChild(el('div', { 'class': 'cv-card' }, gp.items.map(function (e) { return cvRow(e, refs, true); })));
+      });
+      box.appendChild(el('button', { type: 'button', 'class': 'cv-sug', on: { click: function () { calView = 'month'; dayAt = today; home(); } } }, ['Suggest a post']));
+      if (suggestDay) box.appendChild(suggestForm());
+    }
+    return box;
+  }
+  function navRow(label, prev, next, what) {
+    return el('div', { 'class': 'cv-nav' }, [el('button', { type: 'button', 'aria-label': 'Previous ' + what, on: { click: prev } }, ['<']), el('b', { 'class': 'cv-lab', text: label }), el('button', { type: 'button', 'aria-label': 'Next ' + what, on: { click: next } }, ['>'])]);
   }
   function suggestForm() {
     var ta = el('textarea', { id: 'sgText', rows: '6', maxlength: '3000', 'aria-label': 'Your idea', placeholder: 'Write your idea, a rough draft, or just the point you want to make. We will shape it.' });
@@ -140,7 +205,7 @@
       })();
     }).then(function (missed) {
       busy = false; var d = suggestDay; suggestDay = '';
-      return load().then(function () { var c = document.querySelector('.month'); if (c) c.insertAdjacentElement('afterend', el('p', { 'class': 'lead', role: 'status', text: 'Thank you. Your idea for ' + day(d) + ' is with us.' + (missed ? ' One or more photos did not upload: send them to us instead.' : '') })); });
+      return load().then(function () { var c = document.querySelector('.cv-body'); if (c) c.insertAdjacentElement('beforeend', el('p', { 'class': 'lead', role: 'status', text: 'Thank you. Your idea for ' + day(d) + ' is with us.' + (missed ? ' One or more photos did not upload: send them to us instead.' : '') })); });
     }).catch(function (e) { busy = false; err.textContent = e.message; });
   }
   function signOut() {

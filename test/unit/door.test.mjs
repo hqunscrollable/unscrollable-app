@@ -92,3 +92,19 @@ test('a draft on her calendar: her idea says so, our unsent edits stay hidden', 
   assert.ok(!JSON.stringify(v.calendar).includes('secret') && !JSON.stringify(v.calendar).includes('unsent'));
   assert.equal(lab('d'), 'Approved words');
 });
+
+test('doorView (1.9.14): the With us list never shows the words of a draft we are writing, only her own idea', () => {
+  const v = doorView({
+    client: C, today: '2026-11-27', stats: [], events: [],
+    posts: [
+      P({ id: 'w1', status: 'draft', body: 'SECRET founder words\nline two' }),
+      P({ id: 'w2', status: 'feedback', version: 2, body: 'SECRET second draft' }),
+      P({ id: 'w3', status: 'draft', suggested: 1, version: 1, body: 'Her own idea about hooks' })
+    ]
+  });
+  const by = (id) => v.with_us.find((x) => x.id === id);
+  assert.equal(by('w1').label, 'Being written');
+  assert.equal(by('w2').label, 'Being written');
+  assert.equal(by('w3').label, 'Your idea, we are on it: Her own idea about hooks');
+  assert.ok(!JSON.stringify(v).includes('SECRET'));
+});
