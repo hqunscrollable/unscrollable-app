@@ -479,7 +479,7 @@
         },
         {
           "label": "Second Claude account (UNS delivery)",
-          "value": "when the main account hits its limit, run Claude Code in PowerShell with $env:CLAUDE_CONFIG_DIR = \"$HOME\\.claude-delivery\", then cd to the app folder and run claude; type /remote-control to use it from the phone. It shares this folder, plus memory notes and skills (linked folders, always in sync) and the uns-delivery and openrouter plugins. Chats and usage limits stay separate. One account works on the folder at a time. After a restart or power cut, open PowerShell, run the two lines again and type /remote-control"
+          "value": "when the main account hits its limit, run Claude Code in PowerShell with $env:CLAUDE_CONFIG_DIR = \"$HOME\\.claude-delivery\", then cd to the app folder and run claude; type /remote-control to use it from the phone. It shares everything with the main account except the login and usage limit: all projects, memory, saved CLI chats (claude --resume), skills and plugins, through linked folders. One account works on the folder at a time. After a restart or power cut, open PowerShell, run the two lines again and type /remote-control"
         },
         {
           "label": "Live version",
