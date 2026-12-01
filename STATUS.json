@@ -1,10 +1,10 @@
 {
   "updated": "2026-12-01",
-  "live": "1.9.17",
+  "live": "1.9.18",
   "built": "1.9.18",
   "next": "Phase 4",
   "pending_on_pc": [
-    "1.9.18 is on main (calmer Posts screen, View as removed from the menu; look approved by Tabish on 1 Dec). Front end only, no migration. Steps: node scripts/hq-sync.mjs, deploy, then open Posts on phone and computer (light and dark) and check the menu has no View as.",
+    "1.9.18 is live: open Posts on phone and computer (light and dark) and check the menu has no View as.",
     "1.9.17 is live: try it on one real post. Plan a comment, switch on Post these comments by themselves, publish, and see whether LinkedIn takes it (if not, the Inbox says LinkedIn does not let the app post comments yet).",
     "1.9.16 is live: watch the first own post that goes out by itself (PO-0020 at 20:00 Pakistan time on 1 Dec): it must appear once on LinkedIn and an Inbox note must say it went out. Then run the integration test: node test/run.mjs own-autopost.",
     "1.9.15.1 Google sign-in is live: (1) try Continue with Google on the sign-in page as Tabish (hq.unscrollable@gmail.com); (2) tell Ali and Mehak to press it with the Gmail on file (dataguyali1@gmail.com, mhkkchdryy@gmail.com); (3) to see the client side, make a Test Client sign-in with a second Gmail and sign in with Google; (4) Katarzyna's email on file is kataslezak98@gmail.com",
@@ -26,7 +26,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.17 is live (1 Dec 2026, migration 0029): planned comments can be posted by the app itself when due, only for a post switched on for it, and for a client post only after the client approved the current draft. If LinkedIn says no, the normal reminder goes out. 1.9.18 (calmer Posts screen, View as removed from the menu) is on main, approved by Tabish, ready to deploy (no migration).",
+  "right_now": "1.9.18 is live (1 Dec 2026, version bb6b6561): calmer Posts screen, View as removed. Before it 1.9.17: planned comments can post by themselves when switched on (client posts only after approval). Next: try a real auto comment, then Phase 4.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -433,8 +433,9 @@
     },
     {
       "name": "Posts screen: header that leads with what needs us, filter tiles, Coming up panel",
-      "state": "Built",
-      "ver": "1.9.18"
+      "state": "Live",
+      "ver": "1.9.18",
+      "note": "Live since 1 Dec 2026 (version bb6b6561). No migration."
     },
     {
       "name": "Planned comments post by themselves",
@@ -454,6 +455,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.18 live (1 Dec 2026): version bb6b6561, no migration",
     "1.9.18 built (1 Dec 2026): Posts screen redesign. The Numbers strip above Posts is gone; the header says what needs us (needs us, past its date, due in 7 days), the five filters are tiles with their counts in one row at every width, work to do has a coloured edge by who acts next, live posts fold to three per person, and on a computer a side panel shows Coming up (next 7 days, past their date first) and Live (last 30 days). The View as switch (Back end or Client door) is removed from the menu. Tested on phone, tablet and computer, light, dark and creator mode. No migration, no server change.",
     "1.9.17 live (1 Dec 2026): migration 0029 applied. Full npm test green first (290 unit, 29 API files); three test fixes, no code change",
     "1.9.17 built (1 Dec 2026, not deployed): planned comments post by themselves when due, per post switch (off by default), client posts need the client's approval of the current draft. LinkedIn refusing falls back to the reminder and the app does not retry for a day. A comment is never retried after an unclear answer. Pinning stays by hand. Migration 0029 (posts.auto_comments). AUTO_COMMENTS=0 switches it off.",
