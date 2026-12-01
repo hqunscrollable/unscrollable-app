@@ -1,10 +1,10 @@
 {
   "updated": "2026-12-01",
-  "live": "1.9.15.1",
+  "live": "1.9.16",
   "built": "1.9.16",
   "next": "Phase 4",
   "pending_on_pc": [
-    "1.9.16 own posts go out by themselves: test with one real post a few minutes ahead on your own LinkedIn (Connect LinkedIn in My account first) before trusting it. Deploy: no migration, hq-sync, npm run deploy.",
+    "1.9.16 is live: watch the first own post that goes out by itself (PO-0020 at 20:00 Pakistan time on 1 Dec): it must appear once on LinkedIn and an Inbox note must say it went out. Then run the integration test: node test/run.mjs own-autopost.",
     "1.9.15.1 Google sign-in is live: (1) try Continue with Google on the sign-in page as Tabish (hq.unscrollable@gmail.com); (2) tell Ali and Mehak to press it with the Gmail on file (dataguyali1@gmail.com, mhkkchdryy@gmail.com); (3) to see the client side, make a Test Client sign-in with a second Gmail and sign in with Google; (4) Katarzyna's email on file is kataslezak98@gmail.com",
     "Look at 1.9.14 and 1.9.13.2 on the live site: open the Calendar screen (Month, Week, Agenda), then make a client door link for a test client and open it on your phone and on your laptop, and look at the sign-in page. Then record the Loom for Katarzyna",
     "Clients: open the client, Give them a sign-in, and send them the setup link (it works for 7 days). Ask them to connect their LinkedIn in their space, so approved scheduled posts can go out by themselves",
@@ -24,7 +24,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.15.1 is live. 1.9.16 is built, not deployed: our own scheduled posts (Tabish, Ali, Mehak) go out on the founder's own LinkedIn by themselves at their time, with no approval. No migration.",
+  "right_now": "1.9.16 is live (1 Dec 2026, Worker version 68546229): our own scheduled posts (Tabish, Ali, Mehak) go out by themselves at their time, no approval. No migration. The integration test for it was written but not run before the deploy. First real one: PO-0020 for Tabish, 20:00 Pakistan time on 1 Dec.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -425,7 +425,7 @@
     },
     {
       "name": "Own posts go out by themselves",
-      "state": "Built, not deployed",
+      "state": "Deployed",
       "ver": "1.9.16",
       "note": "Our own scheduled posts publish at their time through Publish now (every 5 minutes). Needs the LinkedIn of the founder it is for. Scheduled after its own time: waits for a person."
     }
@@ -441,6 +441,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.16 live (1 Dec 2026, version 68546229): own scheduled posts publish by themselves. Live database backed up first to E:\\_private-backups\\uns-db-backups. Deployed on Tabish's word before the integration test ran.",
     "1.9.16 built (1 Dec 2026): own scheduled posts publish by themselves at their time, like client posts do, but with no approval. Guards: it needs a time and the LinkedIn of the person it is for; not more than a day late; not three failed tries; and only if it was scheduled before its time (scheduled after its time, a person decides). We get an inbox note when it went out or could not. No migration.",
     "1.9.15.1 live (1 Dec 2026): Sign in with Google also for clients, and a working session for people who never set a password. 1.9.15 live earlier the same day (migration 0028). Live database backed up first to E:\\_private-backups\\uns-db-backups.",
     "1.9.15.1 built (1 Dec 2026): Sign in with Google also for clients who were given a sign-in (email must match, tied to her client). Fix: a Google sign-in clears the must-set-password flag, so people who never set a password get a working session. No migration.",

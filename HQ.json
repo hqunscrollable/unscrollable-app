@@ -483,7 +483,7 @@
         },
         {
           "label": "Live version",
-          "value": "1.9.14, deployed 1 Dec 2026 (version 1d023c9e: the calendar in Month, Week and Agenda on the back end and the client page, plus the client page and sign-in pages on the Unscrollable brand, 1.9.13.2). Before it 1.9.13.1 on 30 Nov (creator mode on the phone, logo blurred), and 1.9.13 on 29 Nov (client sign-in and space, suggest a post, automatic posting of approved scheduled client posts). Launch page site 1.0.0 is live at unscrollable.studio (countdown to 20 Dec)"
+          "value": "1.9.15.1, deployed 1 Dec 2026 (version b0215ccc: Sign in with Google for founders, team and clients, matched by email, migration 0028, secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET set). Before it 1.9.14, deployed 1 Dec 2026 (version 1d023c9e: the calendar in Month, Week and Agenda on the back end and the client page, plus the client page and sign-in pages on the Unscrollable brand, 1.9.13.2). Before it 1.9.13.1 on 30 Nov (creator mode on the phone, logo blurred), and 1.9.13 on 29 Nov (client sign-in and space, suggest a post, automatic posting of approved scheduled client posts). Launch page site 1.0.0 is live at unscrollable.studio (countdown to 20 Dec)"
         },
         {
           "label": "Built and live on 28 Nov",
