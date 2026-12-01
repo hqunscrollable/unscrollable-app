@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-01",
-  "live": "1.9.16",
-  "built": "1.9.16",
+  "live": "1.9.16.1",
+  "built": "1.9.16.1",
   "next": "Phase 4",
   "pending_on_pc": [
     "1.9.16 is live: watch the first own post that goes out by itself (PO-0020 at 20:00 Pakistan time on 1 Dec): it must appear once on LinkedIn and an Inbox note must say it went out. Then run the integration test: node test/run.mjs own-autopost.",
@@ -24,7 +24,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.16 is live (1 Dec 2026, Worker version 68546229): our own scheduled posts (Tabish, Ali, Mehak) go out by themselves at their time, no approval. No migration. The integration test for it was written but not run before the deploy. First real one: PO-0020 for Tabish, 20:00 Pakistan time on 1 Dec.",
+  "right_now": "1.9.16.1 is live (1 Dec 2026): fix for 1.9.16. The automatic publisher for our own posts was refused with 'Only Tabish can post on their own LinkedIn' (it counted as a different user). It now goes out. The integration test (test/integration/own-autopost-api.mjs) was written but still not run.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -441,6 +441,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.16.1 live (1 Dec 2026): own scheduled posts could not go out by themselves (blocked by the only-that-founder rule, PO-0020 hit it). The timer is now allowed. Found from the Inbox note. No migration.",
     "1.9.16 live (1 Dec 2026, version 68546229): own scheduled posts publish by themselves. Live database backed up first to E:\\_private-backups\\uns-db-backups. Deployed on Tabish's word before the integration test ran.",
     "1.9.16 built (1 Dec 2026): own scheduled posts publish by themselves at their time, like client posts do, but with no approval. Guards: it needs a time and the LinkedIn of the person it is for; not more than a day late; not three failed tries; and only if it was scheduled before its time (scheduled after its time, a person decides). We get an inbox note when it went out or could not. No migration.",
     "1.9.15.1 live (1 Dec 2026): Sign in with Google also for clients, and a working session for people who never set a password. 1.9.15 live earlier the same day (migration 0028). Live database backed up first to E:\\_private-backups\\uns-db-backups.",
