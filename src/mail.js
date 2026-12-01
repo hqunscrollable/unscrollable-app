@@ -7,12 +7,17 @@ export const emailOk = (e) => /^[^\s@<>",;:]{1,64}@[^\s@<>",;:]{1,190}\.[a-z]{2,
 
 // Preferred path: Resend over HTTPS. Workers cannot reach Hostinger SMTP, so this is the one that works.
 // Secrets and vars: RESEND_API_KEY (secret), RESEND_FROM (optional, e.g. "Unscrollable <hq@unscrollable.studio>" once the domain is verified).
+/** Resend's address. RESEND_URL exists only so a local test environment can catch the emails; it must be a plain http(s) address. */
+export function resendUrl(env) {
+  const u = env && env.RESEND_URL;
+  return typeof u === 'string' && /^https?:\/\/[^\s]+$/.test(u) ? u : 'https://api.resend.com/emails';
+}
 async function sendResend(env, { to, subject, text }) {
   const from = String(env.RESEND_FROM || 'Unscrollable <onboarding@resend.dev>').trim();
   const key = String(env.RESEND_API_KEY).trim().replace(/^["']|["']$/g, '');
   let res;
   try {
-    res = await fetch('https://api.resend.com/emails', {
+    res = await fetch(resendUrl(env), {
       method: 'POST',
       headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json', 'user-agent': 'unscrollable-app/1.0', accept: 'application/json' },
       body: JSON.stringify({ from, to: [clean(to)], subject: clean(subject), text: String(text) })
