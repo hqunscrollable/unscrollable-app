@@ -64,7 +64,7 @@ ok('a refused comment falls back to the reminder', plan(p3)[0].done_at === null 
 ok('a refusal of one comment is not remembered as "LinkedIn blocks comments"', sqlRows("SELECT * FROM integrations WHERE key = 'li_comments_blocked'").length === 0);
 
 // ---- 4. the connection drops after the comment may have gone out: never post twice, tell the person to look first
-const S4 = 'cmcommentdrop' + run, c4 = await mkClient('drop');
+const S4 = 'cmcommentlost' + run, c4 = await mkClient('drop');
 const p4 = await livePost(c4, S4, [{ text: 'Dropped', after_min: 0 }]);
 await tick(); await tick();
 ok('only one try was made', (await fakeComments(S4)).length === 1, (await fakeComments(S4)).length);
@@ -118,5 +118,9 @@ const token = String(lk.j.url || lk.j.path || '').split('/').pop();
 r = await call('', 'GET', '/review/' + token);
 ok('the approval link tells the client the comments may be posted by themselves', r.s === 200 && r.j.comments_auto === true, r.j && Object.keys(r.j));
 r = await call(tab, 'GET', '/posts/' + p9); ok('the editor knows the switch is on', r.s === 200 && Number(r.j.post.auto_comments) === 1, r.j.post && r.j.post.auto_comments);
+
+// leave the shared test database as we found it: later test files expect Tabish's LinkedIn not connected
+r = await call(tab, 'DELETE', '/linkedin/me'); r = await call(tab, 'GET', '/linkedin/me');
+ok('cleanup: Tabish\'s LinkedIn is disconnected again', r.s === 200 && r.j.connected === false, r.j);
 
 done('auto comments');

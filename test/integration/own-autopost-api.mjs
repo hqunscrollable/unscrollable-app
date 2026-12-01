@@ -48,7 +48,7 @@ ok('an own scheduled post whose time has come goes out on its own LinkedIn', x.s
 ok('exactly one post reached Tabish\'s LinkedIn', (await fakePosts()).length === before + 1, [before, (await fakePosts()).length]);
 ok('one for later today waits', row(later).status === 'scheduled', row(later));
 ok('a draft is never posted', row(draft).status === 'draft', row(draft));
-ok('one scheduled after its time waits for a person', row(afterTime).status === 'scheduled' && row(afterTime).auto_tries === 0, row(afterTime));
+ok('one scheduled after its time waits for a person', row(afterTime).status === 'scheduled' && row(afterTime).auto_tries >= 3, row(afterTime));
 ok('one more than a day late is not posted by surprise', row(tooLate).status === 'scheduled' && row(tooLate).auto_tries >= 3, row(tooLate));
 ok('one without a time waits', row(noTime).status !== 'published', row(noTime));
 ok('Ali has no LinkedIn: it stays scheduled and says why, once per try', row(noLinkedIn).status === 'scheduled' && row(noLinkedIn).auto_tries === 1, row(noLinkedIn));
@@ -56,6 +56,7 @@ const notes = (p) => sqlRows("SELECT text FROM inbox_items WHERE post_id = '" + 
 ok('we hear that Tabish\'s post went out by itself', notes(due).some((t) => /went out/.test(t) && /Tabish/.test(t)), notes(due));
 ok('we hear that Ali\'s could not go out, with the reason', notes(noLinkedIn).some((t) => /could not go out by itself/.test(t)), notes(noLinkedIn));
 ok('we hear that the day-late one did not go out', notes(tooLate).some((t) => /missed its time/.test(t)), notes(tooLate));
+ok('we hear once that the one scheduled after its time did not go out', notes(afterTime).filter((t) => /scheduled after its own time/.test(t)).length === 1, notes(afterTime));
 
 // ---- once, whatever the timer does
 await tick(); await Promise.all([tick(), tick(), tick()]);
