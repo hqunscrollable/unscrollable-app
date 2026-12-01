@@ -483,7 +483,7 @@
         },
         {
           "label": "Live version",
-          "value": "1.9.16, deployed 1 Dec 2026 (version 68546229: our own scheduled posts go out by themselves at their time, no approval). Before it 1.9.15.1, deployed 1 Dec 2026 (version b0215ccc: Sign in with Google for founders, team and clients, matched by email, migration 0028, secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET set). Before it 1.9.14, deployed 1 Dec 2026 (version 1d023c9e: the calendar in Month, Week and Agenda on the back end and the client page, plus the client page and sign-in pages on the Unscrollable brand, 1.9.13.2). Before it 1.9.13.1 on 30 Nov (creator mode on the phone, logo blurred), and 1.9.13 on 29 Nov (client sign-in and space, suggest a post, automatic posting of approved scheduled client posts). Launch page site 1.0.0 is live at unscrollable.studio (countdown to 20 Dec)"
+          "value": "1.9.17, deployed 1 Dec 2026 (planned comments post by themselves when switched on; client posts only after approval). Migrations up to 0029 on the live database. Next: 1.9.18 calmer Posts screen (Posts screen session)"
         },
         {
           "label": "Built and live on 28 Nov",
@@ -503,11 +503,11 @@
         },
         {
           "label": "Database",
-          "value": "migrations up to 0027 are on the live database. Files in the private R2 bucket uns-files. Backups: node scripts/backup-db.mjs E:\\_private-backups\\uns-db-backups (E: is not synced to Google Drive. Never back up to D:, it syncs two ways. Old dumps moved to E: on 30 Nov 2026)"
+          "value": "migrations up to 0029 are on the live database. Files in the private R2 bucket uns-files. Backups: node scripts/backup-db.mjs E:\\_private-backups\\uns-db-backups (E: is not synced to Google Drive. Never back up to D:, it syncs two ways. Old dumps moved to E: on 30 Nov 2026)"
         },
         {
           "label": "Tests",
-          "value": "npm test runs 233 unit tests and 22 API test files on its own temporary database. If another session is testing, use other ports (UNS_TEST_PORT, UNS_TEST_LI_PORT, UNS_TEST_SITE_PORT)"
+          "value": "npm test runs 290 unit tests and 29 API test files on its own temporary database. If another session is testing, use other ports (UNS_TEST_PORT, UNS_TEST_LI_PORT, UNS_TEST_SITE_PORT, UNS_TEST_G_PORT)"
         },
         {
           "label": "Blocked on Tabish",
