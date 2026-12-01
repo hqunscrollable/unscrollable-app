@@ -76,3 +76,18 @@ export function canAdd(kinds, kind) {
   if (kind === 'image' && kinds.length >= MAX_IMAGES) return 'A post can have up to 20 images.';
   return null;
 }
+
+// ---------- 1.9.20: Download the creative ----------
+const ENDINGS = { 'image/png': ['png'], 'image/jpeg': ['jpg', 'jpeg'], 'image/gif': ['gif'], 'image/webp': ['webp'], 'application/pdf': ['pdf'] };
+/** The name a downloaded creative is saved under: the cleaned name, always ending in its real type, "creative" when nothing is left. */
+export function downloadName(name, mime) {
+  let n = cleanFileName(name);
+  if (n === 'file' && !(typeof name === 'string' && name.trim().toLowerCase() === 'file')) n = 'creative';
+  const ends = ENDINGS[mime];
+  if (ends && !ends.some((e) => n.toLowerCase().endsWith('.' + e))) n += '.' + ends[0];
+  return n;
+}
+/** Content-Disposition for a post file: PDFs and asked-for downloads save, images otherwise show in the page. The name is encoded. */
+export function contentDisposition(row, download) {
+  return (download || row.kind === 'pdf' ? 'attachment' : 'inline') + "; filename*=UTF-8''" + encodeURIComponent(downloadName(row.name, row.mime));
+}

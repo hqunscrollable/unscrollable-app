@@ -55,3 +55,10 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .loading{color:var(--mute)}
 .sel{font-size:14px;border-left:3px solid var(--brand);padding:4px 10px;margin:8px 0;background:var(--bg);overflow-wrap:anywhere}
 @media(max-width:420px){h1{font-size:22px}.card{padding:14px}.steps{gap:3px}.steps li{font-size:11px;padding:3px 7px}}
+
+/* 1.9.20: Download the creative */
+.dlrow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+a.btn.dl{display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:600}
+a.btn.dl:hover{border-color:var(--brand)}
+a.btn.dl:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+a.btn.dl::before,button.dl::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M12 4v11M7 10l5 5 5-5M5 20h14%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M12 4v11M7 10l5 5 5-5M5 20h14%27/%3E%3C/svg%3E") center/contain no-repeat}

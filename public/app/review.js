@@ -38,6 +38,15 @@
       lastReply ? el('div', { 'class': 'reply-note' }, [el('b', { text: 'Our latest reply: ' }), lastReply.text]) : null
     ]);
   }
+  /* 1.9.20: a Download button for each creative (one when there is only one) */
+  function downloads(files, urlOf) {
+    if (!files.length) return null;
+    var imgs = 0;
+    return el('div', { 'class': 'dlrow', role: 'group', 'aria-label': 'Download the creative' }, files.map(function (f) {
+      var label = files.length === 1 ? (f.kind === 'pdf' ? 'Download the PDF' : 'Download the image') : (f.kind === 'pdf' ? 'Download the PDF' : 'Download image ' + (++imgs));
+      return el('a', { 'class': 'btn dl', href: urlOf(f), download: '', text: label });
+    }));
+  }
   function feed() {
     var box = el('section', { 'class': 'feedwrap', 'aria-label': 'How it will look on LinkedIn' });
     var bar = el('div', { 'class': 'feedbar' }, [el('h2', { text: 'How it will look on LinkedIn' }), el('div', { 'class': 'seg', role: 'group', 'aria-label': 'Screen size' }, [['phone', 'Phone'], ['desktop', 'Desktop']].map(function (s) {
@@ -46,6 +55,8 @@
     box.appendChild(bar);
     var marks = D.comments.filter(function (c) { return !c.parent_id && c.quote && !c.resolved; }).map(function (c) { return c.quote; });
     if (window.UNSFeed) box.appendChild(window.UNSFeed.card({ name: D.who, sub: 'Now', body: D.body, marks: marks, textId: 'postText', files: D.files || [], urlOf: function (f) { return '/app/api/review/' + token + '/files/' + f.id; }, firstComment: D.first_comment || '', size: size }));
+    var dl = downloads(D.files || [], function (f) { return '/app/api/review/' + token + '/files/' + f.id + '?download=1'; });
+    if (dl) box.appendChild(dl);
     if (D.state === 'open') box.appendChild(el('p', { 'class': 'hint', text: 'Tip: tap "see more" to read it all. To comment on exact words, select them first.' }));
     return box;
   }

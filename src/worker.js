@@ -5,7 +5,7 @@ import {
 import { notify } from './discord.js';
 import { sendMail, emailOk } from './mail.js';
 import { wordDiff } from './diff.js';
-import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, imageSize, canAdd } from './files.js';
+import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, imageSize, canAdd, contentDisposition } from './files.js';
 import { LINK_HOURS, MAX_COMMENTS, isLinkToken, linkExpiry, linkState, cleanQuote, cleanName } from './review.js';
 import { computeAnalytics, mondayOf, FOUNDERS } from './analytics.js';
 import { cleanStats, statTotals, teamToday, STAT_KEYS } from './stats.js';
@@ -1793,7 +1793,7 @@ async function doorFile(env, req, fid) {
   if (!row) return noIndex(bad('Not found.', 404));
   const obj = await env.FILES.get(row.r2_key);
   if (!obj) return noIndex(bad('Not found.', 404));
-  const res = fileResponse(obj, row);
+  const res = fileResponse(obj, row, wantsDownload(req));
   res.headers.set('cache-control', 'no-store');
   return noIndex(res);
 }
@@ -1893,12 +1893,13 @@ const canChangeFiles = (status) => status === 'draft' || status === 'feedback' |
 async function filesOf(env, pid, version) {
   return (await env.DB.prepare('SELECT ' + FILE_COLS + ' FROM post_files WHERE post_id = ? AND version = ? ORDER BY position, created_at').bind(pid, version).all()).results;
 }
-function fileResponse(obj, row) {
+const wantsDownload = (req) => { try { return new URL(req.url).searchParams.get('download') === '1'; } catch { return false; } };   // 1.9.20: ?download=1 saves the creative
+function fileResponse(obj, row, download = false) {
   const h = new Headers();
   h.set('content-type', row.mime);
   h.set('content-length', String(row.size));
-  // PDFs download instead of opening in the page; images show inline. The name is encoded, so it cannot break the header.
-  h.set('content-disposition', (row.kind === 'pdf' ? 'attachment' : 'inline') + "; filename*=UTF-8''" + encodeURIComponent(row.name));
+  // PDFs and asked-for downloads (?download=1) save; images otherwise show in the page. The name is cleaned, given its real ending, and encoded, so it cannot break the header.
+  h.set('content-disposition', contentDisposition(row, download));
   const res = withSec(new Response(obj.body, { status: 200, headers: h }));
   res.headers.set('cache-control', 'private, max-age=600');
   return res;
@@ -1938,12 +1939,12 @@ async function fileUpload(env, user, pid, req) {
   const row = await env.DB.prepare('SELECT ' + FILE_COLS + ' FROM post_files WHERE id = ?').bind(fid).first();
   return json(row);
 }
-async function fileGet(env, pid, fid) {
+async function fileGet(env, req, pid, fid) {
   const row = await env.DB.prepare('SELECT * FROM post_files WHERE id = ? AND post_id = ?').bind(fid, pid).first();
   if (!row) return bad('Not found.', 404);
   const obj = await env.FILES.get(row.r2_key);
   if (!obj) return bad('Not found.', 404);
-  return fileResponse(obj, row);
+  return fileResponse(obj, row, wantsDownload(req));
 }
 async function fileDelete(env, user, pid, fid) {
   const post = await env.DB.prepare('SELECT status, version FROM posts WHERE id = ?').bind(pid).first();
@@ -1978,7 +1979,7 @@ async function reviewFile(env, req, token, fid) {
   if (!row) return noIndex(bad('Not found.', 404));
   const obj = await env.FILES.get(row.r2_key);
   if (!obj) return noIndex(bad('Not found.', 404));
-  return noIndex(fileResponse(obj, row));
+  return noIndex(fileResponse(obj, row, wantsDownload(req)));
 }
 
 // ---------- intake (founder side) ----------
@@ -3206,7 +3207,7 @@ async function route(req, env, ctx) {
     if ((m = api.match(/^\/posts\/([\w]+)\/stats\/file$/)) && method === 'POST') return postStatsFile(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/files$/)) && method === 'POST') return fileUpload(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/files\/([\w]+)$/))) {
-      if (method === 'GET') return fileGet(env, m[1], m[2]);
+      if (method === 'GET') return fileGet(env, req, m[1], m[2]);
       if (method === 'DELETE') return fileDelete(env, user, m[1], m[2]);
       if (method === 'PATCH') return fileMove(env, m[1], m[2], req);
     }

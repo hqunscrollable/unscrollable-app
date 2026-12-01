@@ -252,8 +252,38 @@
       var at = P.id;
       Promise.all(missing.map(function (f) { return fileAsData(f).catch(function () { return null; }); })).then(function () { if (P && P.id === at) { draw(); note.remove(); } });
     }
+    if (P.files.length) box.appendChild(downloads(P.files));
     if (P.can_answer) box.appendChild(el('p', { 'class': 'hint', text: 'Tip: tap "see more" to read it all. To comment on exact words, select them first.' }));
     return box;
+  }
+  /* 1.9.20: Download the creative. The space needs the sign-in or link header, so the file is fetched and saved from memory. */
+  var ENDS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+  function dlName(f) {
+    var n = String(f.name || '').split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f"';:<>|*?]/g, '').trim() || 'creative', e = ENDS[f.mime];
+    if (e && !new RegExp('\\.(' + (e === 'jpg' ? 'jpe?g' : e) + ')$', 'i').test(n)) n += '.' + e;
+    return n;
+  }
+  function saveFile(f, btn) {
+    var was = btn.textContent; btn.disabled = true; btn.textContent = 'Downloading...';
+    fetch('/app/api/door/files/' + encodeURIComponent(f.id) + '?download=1', { credentials: 'same-origin', headers: heads(false) })
+      .then(function (r) { if (!r.ok) throw new Error('file'); return r.blob(); })
+      .then(function (b) {
+        var u = URL.createObjectURL(b), a = el('a', { href: u, download: dlName(f) });
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+        btn.textContent = was;
+      })
+      .catch(function () { btn.textContent = 'Could not download. Try again'; })
+      .then(function () { btn.disabled = false; });
+  }
+  function downloads(files) {
+    var imgs = 0;
+    return el('div', { 'class': 'dlrow', role: 'group', 'aria-label': 'Download the creative' }, files.map(function (f) {
+      var label = f.kind === 'pdf' ? 'Download the PDF' : files.length === 1 ? 'Download the image' : 'Download image ' + (++imgs);
+      var b = el('button', { type: 'button', 'class': 'dl', text: label });
+      b.addEventListener('click', function () { saveFile(f, b); });
+      return b;
+    }));
   }
   function comment(c, replies) {
     var by = el('div', { 'class': 'by' }, [c.by + ' · draft ' + c.draft + ' · ' + when(c.at), c.resolved ? el('span', { 'class': 'tag', text: 'Resolved' }) : null]);

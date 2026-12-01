@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.20', date: '1 Dec 2026', title: 'Download the creative',
+    what: 'Every image and PDF on a post now has a Download button. Founders find it next to each file in the post editor. Clients find it under the post preview, on the approval link and in their own space.',
+    does: 'One tap saves the file with a clean name that keeps its real ending (for example .png or .pdf), so it opens straight away. With several images, each gets its own button (Download image 1, 2, 3). The same rules as viewing apply: a client only reaches their own posts.',
+    friction: 'No more long-pressing a preview or asking us to send the file again. The creative is one tap away for us and for the client.',
+    where: 'Post editor, Visual block (Download next to each file). Approval link and client space, under the post preview.' },
   { v: '1.9.19', date: '1 Dec 2026', title: 'Analytics, one block at a time',
     what: 'Analytics is no longer one long page of twelve boxes. Pick Everyone or one person at the top, then one of six pills: Today, Posts, Leads, Tasks, Clients or Other. Only that block shows, across the full width.',
     does: 'Each pill shows a red number when something needs us (late tasks, overdue follow-ups, live posts without numbers, overdue check-ins, unread inbox). Each block starts with four big numbers, red when late, green when on track. Today shows each person\'s watchlist comments as a progress bar. Posts lists the live posts that still need numbers first, with Add numbers right there. The explainer lines sit behind What is this?. On a phone the tables turn into cards, so nothing is cut off or scrolls sideways. The pill you used last opens next time on that device.',

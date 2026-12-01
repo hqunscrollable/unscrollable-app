@@ -451,6 +451,7 @@
     else h += '<div class="dv-files">' + fs.map(function (x, i) {
       var thumb = x.kind === 'image' ? '<img src="' + esc(fileUrl(x)) + '" alt="" loading="lazy">' : '<span class="dv-pdf">PDF</span>';
       return '<div class="dv-file">' + thumb + '<div class="mn"><div class="t" style="overflow-wrap:anywhere">' + esc(x.name) + '</div><div class="sm mut">' + esc(Math.max(1, Math.round(x.size / 1024)) + ' KB') + '</div></div>'
+        + '<a class="btn sm" href="' + esc(fileUrl(x) + '?download=1') + '" download aria-label="' + esc('Download ' + x.name) + '">Download</a>'   // 1.9.20: save the creative
         + (can ? (i > 0 ? '<button type="button" class="btn sm" data-act="dvfmove" data-id="' + esc(x.id) + '" data-to="' + (i - 1) + '" aria-label="Move earlier">&larr;</button>' : '') + (i < fs.length - 1 ? '<button type="button" class="btn sm" data-act="dvfmove" data-id="' + esc(x.id) + '" data-to="' + (i + 1) + '" aria-label="Move later">&rarr;</button>' : '') + '<button type="button" class="btn sm" data-act="dvfdel" data-id="' + esc(x.id) + '">Remove</button>' : '') + '</div>';
     }).join('') + '</div>';
     if (!can && f.status !== 'published') h += '<div class="sm mut" style="margin-top:6px">Files are frozen while the draft waits for approval or after it is approved. Move it back to draft to change them.</div>';

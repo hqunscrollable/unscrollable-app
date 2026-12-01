@@ -1,9 +1,10 @@
 {
   "updated": "2026-12-01",
   "live": "1.9.19",
-  "built": "1.9.19",
+  "built": "1.9.20",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] 1.9.20 Download the creative is built on branch download-creative (no migration). Deploy only when Tabish says go, after a preview.",
     "1.9.19 and 1.9.18 are live: open Analytics on phone and computer (tap the six pills, try Add numbers on one post), and Posts in light and dark.",
     "1.9.18 is live: open Posts on phone and computer (light and dark) and check the menu has no View as.",
     "1.9.17 is live: try it on one real post. Plan a comment, switch on Post these comments by themselves, publish, and see whether LinkedIn takes it (if not, the Inbox says LinkedIn does not let the app post comments yet).",
@@ -448,6 +449,12 @@
       "name": "Analytics in pills: Today, Posts, Leads, Tasks, Clients, Other, one block at a time",
       "state": "Live",
       "ver": "1.9.19"
+    },
+    {
+      "name": "Download the creative",
+      "state": "Built",
+      "ver": "1.9.20",
+      "note": "A Download button for each image and PDF: in the post editor for founders, under the preview on the approval link and in the client space. ?download=1 on the three file routes saves the file (Content-Disposition attachment) under a cleaned name with its real ending (src/files.js downloadName, contentDisposition). Same access rules as viewing: a client reaches only their own posts, the approval link only its draft. No migration."
     }
   ],
   "risks": [
@@ -461,6 +468,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "[main] 1.9.20 built (1 Dec 2026): Download the creative for founders and clients. Unit test test/unit/download.test.mjs and API test test/integration/download-api.mjs written first, seen failing, then passing. No migration.",
     "1.9.19 live (1 Dec 2026, main 427b0c6): Analytics in pills. No migration. Full npm test green before the merge.",
     "1.9.19 built (1 Dec 2026): Analytics redesign. One person switch, six pills with a red count of what needs us, one block at a time at full width. Four big numbers per block coloured by meaning, progress bars for watchlist comments, live posts without numbers listed first with Add numbers, explainers behind What is this?, tables become cards below 800px wide. Pill remembered per device. Rules in public/app/js/anview.js, tests in test/unit/anview.test.mjs. No migration, no server change.",
     "1.9.18 live (1 Dec 2026): version bb6b6561, no migration",
