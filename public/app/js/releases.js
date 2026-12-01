@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.18', date: '1 Dec 2026', title: 'A calmer Posts screen',
+    what: 'The Numbers strip above Posts is gone. The header now says in one line what needs us, what is past its date and what is due in the next 7 days. The five filters are tiles that hold the counts, so each number shows once. The View as switch (Back end or Client door) is gone from the menu.',
+    does: 'Work to do sits first in each person, with a coloured edge: blue needs us, amber waits on the client, green is approved or scheduled, red is past its date. Live posts fold to three per person with a Show more button. On a computer a panel on the right shows Coming up (the next 7 days, past their date first) and Live (posts that went live in the last 30 days, with All numbers). On a phone the tiles fit in one row and the status sits under each title.',
+    friction: 'You see what to do next at a glance, and the empty space on the right now works for you.',
+    where: 'Posts, on phone, tablet and computer.' },
   { v: '1.9.16.1', date: '1 Dec 2026', title: 'Own posts now really go out by themselves',
     what: 'A fix for the last release. Our own scheduled posts were refused by the app itself, with the note "Only Tabish can post on their own LinkedIn", so none went out on their own.',
     does: 'The timer that publishes scheduled posts is now allowed to post a scheduled post of ours on the LinkedIn of the person it is for. Pressing Publish now is still only for that person.',

@@ -10,7 +10,7 @@ ok('device dark, app still light', (await th()) === 'light');
 const lum = await pg.evaluate(() => { const c = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number); return (c[0] + c[1] + c[2]) / 3; });
 ok('page background is light', lum > 200);
 ok('strip has no Sign out or Light/Dark', (await pg.locator('.proto [data-act=signout], .proto [data-act=theme], .proto [data-act=reset]').count()) === 0);
-ok('sidebar has Light, Dark, View as, Sign out', (await pg.locator('.sfoot [data-act=theme]').count()) === 2 && (await pg.locator('.sfoot [data-act=door]').count()) === 2 && (await pg.locator('.sfoot [data-act=signout]').count()) === 1);
+ok('sidebar has Light, Dark, Sign out and no View as (removed 1.9.18)', (await pg.locator('.sfoot [data-act=theme]').count()) === 2 && (await pg.locator('.sfoot [data-act=door]').count()) === 0 && (await pg.locator('.sfoot [data-act=signout]').count()) === 1);
 await pg.click('.sfoot [data-act=theme][data-id=dark]'); await pg.waitForTimeout(300);
 ok('Dark button switches to dark', (await th()) === 'dark');
 await pg.reload(); await pg.waitForTimeout(900);

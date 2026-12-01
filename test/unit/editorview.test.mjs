@@ -69,5 +69,7 @@ test('the date block for each row', () => {
 test('the filter row stays on one line and scrolls on a phone, with counts', () => {
   const css = rd('public/app/app.css'), d = rd('public/app/js/delivery.js');
   assert.ok(/\.tabs\{[^}]*flex-wrap:nowrap[^}]*overflow-x:auto/.test(css), 'tabs never wrap, they scroll');
-  assert.ok(/E\.listOrder\(/.test(d) && /E\.rowLine\(/.test(d) && /filterCount\(/.test(d), 'the list uses the new rules');
+  assert.ok(/E\.listOrder\(/.test(d) && /E\.rowLine\(/.test(d), 'the list uses the new rules');
+  // 1.9.18: the Posts filters are five tiles in one row at every width (counts from E.postsSummary): no wrapping, no sideways scroll
+  assert.ok(/\.pb-tiles\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/.test(css), 'five tiles in one row');
 });

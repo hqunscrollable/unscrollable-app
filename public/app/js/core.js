@@ -215,7 +215,7 @@ function render(){
   document.documentElement.setAttribute('data-door',S.door);document.documentElement.setAttribute('data-theme',S.theme);
   $('seg-theme').innerHTML='<button type="button" data-act="theme" data-id="light" aria-pressed="'+(S.theme==='light')+'">'+icon('sun')+'Light</button><button type="button" data-act="theme" data-id="dark" aria-pressed="'+(S.theme==='dark')+'">'+icon('moon')+'Dark</button>';
   var back=S.door==='back';
-  $('seg-door').innerHTML='<button type="button" data-act="door" data-id="back" aria-pressed="'+back+'">Back end</button><button type="button" data-act="door" data-id="client" aria-pressed="'+(!back)+'">Client door</button>';
+  if($('seg-door'))$('seg-door').innerHTML='<button type="button" data-act="door" data-id="back" aria-pressed="'+back+'">Back end</button><button type="button" data-act="door" data-id="client" aria-pressed="'+(!back)+'">Client door</button>';
   $('who').value=S.who;$('who').disabled=!back;
   if(back){
     if(!S.flags[S.route]||!S.flags[S.route].back||((S.route==='developer'||S.route==='build')&&!(window.UNS_ME&&window.UNS_ME.is_dev)))S.route='home';

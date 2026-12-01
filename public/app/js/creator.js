@@ -5,9 +5,9 @@
 (function () {
   var W = window;
   var RECORD = ['item', 'mn', 'pitem', 'drow', 'bc', 'srow', 'uf-card', 'priv', 'cl-say', 'reply-note', 'cm', 'sel', 'q'];
-  var KEEP = ['pill', 'tk-chip', 'kind', 'eyebrow', 'seg', 'tabs', 'psteps', 'pchip', 'sub', 'empty', 'hint', 'fl', 'steps', 'cm-badge', 'ft', 'pmorelist', 'pgh'];   // 1.9.13.1: the phone More menu is not private
+  var KEEP = ['pill', 'tk-chip', 'kind', 'eyebrow', 'seg', 'tabs', 'psteps', 'pchip', 'sub', 'empty', 'hint', 'fl', 'steps', 'cm-badge', 'ft', 'pmorelist', 'pgh', 'pb-focus', 'dv-sep'];   // 1.9.13.1: the phone More menu is not private
   var KEEP_IN_RECORD = ['pill', 'tk-chip', 'kind'];
-  var KEEP_BTN = ['btn', 'pchip', 'nm-t', 'sout', 'lnk', 'back', 'pri'];
+  var KEEP_BTN = ['btn', 'pchip', 'nm-t', 'sout', 'lnk', 'back', 'pri', 'pb-tile'];
   var has = function (n, list) { for (var i = 0; i < list.length; i++) if (n.cls.indexOf(list[i]) >= 0) return true; return false; };
   var isRecord = function (n) { return n.tag === 'td' || has(n, RECORD); };
   function isKeep(n, i) {

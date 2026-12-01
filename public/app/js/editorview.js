@@ -53,5 +53,30 @@
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dayOf(p || {}) || '');
     return m ? { d: String(+m[3]), m: MON[+m[2] - 1] } : { d: '–', m: '' };
   }
-  window.UNSEditor = { sections: sections, summary: summary, listOrder: listOrder, rowLine: rowLine, groupLine: groupLine, dateChip: dateChip };
+  /* ---- 1.9.18: the Posts screen leads with what needs action. One summary feeds the header, the filter tiles and Coming up. ---- */
+  function addDays(d, n) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); if (!m) return ''; return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n, 12)).toISOString().slice(0, 10); }
+  function bucket(p) { var s = p.status; return s === 'draft' || s === 'feedback' ? 'us' : s === 'review' ? 'client' : s === 'approved' || s === 'scheduled' ? 'ready' : s === 'published' ? 'live' : 'us'; }
+  function postsSummary(xs, today) {
+    var s = { all: 0, us: 0, client: 0, ready: 0, live: 0, due7: 0, late: 0, noDate: 0, live30: 0, upcoming: [] };
+    var in7 = addDays(today, 7), d30 = addDays(today, -30), late = [], soon = [];
+    (Array.isArray(xs) ? xs : []).forEach(function (p) {
+      if (!p) return; s.all++; s[bucket(p)]++;
+      if (p.status === 'published') { var pd = String(p.published_at || '').slice(0, 10); if (day(pd) && pd >= d30) s.live30++; return; }
+      var dd = day(p.scheduled_date) ? p.scheduled_date : null;
+      if (!dd) s.noDate++; else if (dd < today) { s.late++; late.push(p); } else if (dd <= in7) { s.due7++; soon.push(p); }
+    });
+    var byDate = function (a, b) { return a.scheduled_date < b.scheduled_date ? -1 : a.scheduled_date > b.scheduled_date ? 1 : 0; };
+    s.upcoming = late.sort(byDate).concat(soon.sort(byDate));
+    return s;
+  }
+  function focusLine(s) {
+    var out = [s.us ? s.us + (s.us === 1 ? ' needs us.' : ' need us.') : 'Nothing needs us right now.'];
+    if (s.late) out.push(s.late + ' past ' + (s.late === 1 ? 'its' : 'their') + ' date.');
+    if (s.due7) out.push(s.due7 + ' due in the next 7 days.');
+    if (!s.us && !s.late && !s.due7 && s.client) out.push(s.client + ' waiting on the client.');
+    return out.join(' ');
+  }
+  /* live posts fold to three per person, so the work to do stays in view */
+  function liveShown(n, filter, open) { return filter === 'live' || open ? n : Math.min(3, n); }
+  window.UNSEditor = { sections: sections, summary: summary, listOrder: listOrder, rowLine: rowLine, groupLine: groupLine, dateChip: dateChip, postsSummary: postsSummary, focusLine: focusLine, liveShown: liveShown, bucket: bucket };
 })();

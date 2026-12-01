@@ -104,39 +104,63 @@
     if (f === 'ready') return p.status === 'approved' || p.status === 'scheduled';
     return p.status === 'published';
   }
+  /* 1.9.18: one header that leads with what needs us, filter tiles that hold the counts, the list, and a side panel (Coming up, Live) on a computer */
+  var TILES = [['us', 'Needs us', 'Needs us'], ['client', 'Waiting on client', 'Waiting'], ['ready', 'Approved', 'Approved'], ['live', 'Published', 'Live'], ['all', 'All', 'All']];
+  D.liveOpen = {};
   U.screens.posts = function () {
     load(false);
-    var h = '<div class="stack">' + head('Posts', D.post ? '' : 'A client or one of us gives a draft. We edit it, send it for approval, and publish it. Our own posts skip approval.', '<button type="button" class="btn pri" data-act="dvpnew">New post</button>');
+    var h = '<div class="stack pb">' + (D.post ? head('Posts', '', '<button type="button" class="btn pri" data-act="dvpnew">New post</button>') : '');
     h = gate(h); if (!D.data) return h;
     if (D.pendingOpen) {   /* wait for a list that is newer than the request, so a post made a moment ago is found */
       var po0 = D.data.posts.filter(function (x) { return x.id === D.pendingOpen; })[0];
       if (po0) { D.pendingOpen = null; openPost(po0); loadVersions(po0.id); } else if (D.at >= D.pendingAt) D.pendingOpen = null;
     }
     if (D.post) { h += postCard(); setTimeout(mountPreview, 0); }
-    var all = D.data.posts, t = today();
-    /* 1.9.12.3: one line of filters with how many posts each holds; it scrolls sideways on a phone */
-    var filterCount = function (k) { var keep = D.filter; D.filter = k; var n = all.filter(inFilter).length; D.filter = keep; return n; };
-    h += '<div class="tabs dv-filters" role="group" aria-label="Show">' + FILTERS.map(function (f) { var n = filterCount(f[0]); return '<button type="button" data-act="dvpfilter" data-v="' + f[0] + '" aria-pressed="' + (D.filter === f[0]) + '">' + esc(f[1]) + ' <span class="dv-fc">' + n + '</span></button>'; }).join('') + '</div>';
-    var xs = all.filter(inFilter);
-    if (!all.length && !D.post) return h + '<div class="card empty">No posts yet. Choose New post, pick whose post it is, and paste their draft.</div></div>';
-    if (!xs.length) return h + '<div class="card empty">Nothing here. Try another filter.</div></div>';
-    var groups = [], seen = {};
-    xs.forEach(function (p) { var k = ownerVal(p); if (!seen[k]) { seen[k] = { k: k, name: ownerName(p), own: !p.client_id, items: [] }; groups.push(seen[k]); } seen[k].items.push(p); });
-    groups.sort(function (a, b) { return (a.own - b.own) || a.name.localeCompare(b.name); });
-    var E = window.UNSEditor;
-    h += groups.map(function (g) {
-      var items = E ? E.listOrder(g.items) : g.items, firstLive = true;
-      return '<section class="card dv-grp"><div class="dv-gh"><span class="dv-av" aria-hidden="true">' + esc((g.name || '?').charAt(0).toUpperCase()) + '</span><div><h3 class="priv">' + esc(g.name) + '</h3><div class="sm mut">' + (g.own ? 'Our own posts' : 'Client') + (E ? ' · ' + esc(E.groupLine(g.items)) : '') + '</div></div></div>'
-        + items.map(function (p) {
-          var live = p.status === 'published', late = !live && p.scheduled_date && p.scheduled_date < t, c = E ? E.dateChip(p) : { d: '', m: '' };
-          var sep = live && firstLive && items[0] !== p ? '<div class="dv-sep">Live</div>' : ''; if (live) firstLive = false;
-          return sep + '<button type="button" class="dv-row' + (live ? ' live' : ' work') + '" data-act="dvpopen" data-id="' + esc(p.id) + '"><span class="dv-chip"><b>' + esc(c.d) + '</b><small>' + esc(c.m) + '</small></span>'
-            + '<span class="mn"><span class="t priv">' + esc(p.title) + '</span><span class="d">' + (live ? '<span class="dv-livedot" aria-hidden="true"></span>' : '') + (E ? esc(E.rowLine(p, g.name)).replace(/^Live/, '<b>Live</b>') : '') + '<span class="dv-ref"> · ' + esc(refOf(p)) + '</span></span></span>'
-            + (live ? '' : '<span class="dv-pills">' + (late ? pill('Past its date', 'bad') : '') + pill(lab(ST, p.status), (p.status === 'draft' ? '' : tone(p.status)) + ' lg') + '</span>') + '</button>';
-        }).join('') + '</section>';
-    }).join('');
-    return h + '</div>';
+    var all = D.data.posts, t = today(), E = window.UNSEditor, S0 = E.postsSummary(all, t);
+    var focus = esc(E.focusLine(S0)).replace(/^([^.]*\.)/, '<b>$1</b>');
+    h += '<section class="pb-hero' + (D.post ? ' slim' : '') + '">'
+      + (D.post ? '' : '<div class="pb-top"><div class="pb-tt"><h1>Posts</h1><p class="pb-focus">' + focus + '</p><div class="sub pb-how">A client or one of us gives a draft. We edit it, send it for approval, and publish it. Our own posts skip approval.</div></div><button type="button" class="btn pri" data-act="dvpnew">New post</button></div>')
+      + '<div class="pb-tiles" role="group" aria-label="Show">' + TILES.map(function (f) {
+        return '<button type="button" class="pb-tile t-' + f[0] + (S0[f[0]] ? '' : ' zero') + '" data-act="dvpfilter" data-v="' + f[0] + '" aria-pressed="' + (D.filter === f[0]) + '"><b class="tn">' + S0[f[0]] + '</b><span class="lg">' + esc(f[1]) + '</span><span class="shrt">' + esc(f[2]) + '</span></button>';
+      }).join('') + '</div></section>';
+    var xs = all.filter(inFilter), list;
+    if (!all.length && !D.post) list = '<div class="card empty">No posts yet. Choose New post, pick whose post it is, and paste their draft.</div>';
+    else if (!xs.length) list = '<div class="card empty">Nothing here. Try another filter.</div>';
+    else {
+      var groups = [], seen = {};
+      xs.forEach(function (p) { var k = ownerVal(p); if (!seen[k]) { seen[k] = { k: k, name: ownerName(p), own: !p.client_id, items: [] }; groups.push(seen[k]); } seen[k].items.push(p); });
+      groups.sort(function (a, b) { return (a.own - b.own) || a.name.localeCompare(b.name); });
+      list = groups.map(function (g) {
+        var items = E.listOrder(g.items), work = items.filter(function (p) { return p.status !== 'published'; }), live = items.filter(function (p) { return p.status === 'published'; });
+        var shown = E.liveShown(live.length, D.filter, !!D.liveOpen[g.k]);
+        var row = function (p) {
+          var isLive = p.status === 'published', late = !isLive && p.scheduled_date && p.scheduled_date < t, c = E.dateChip(p);
+          return '<button type="button" class="dv-row' + (isLive ? ' live' : ' work b-' + E.bucket(p) + (late ? ' late' : '')) + '" data-act="dvpopen" data-id="' + esc(p.id) + '"><span class="dv-chip"><b>' + esc(c.d) + '</b><small>' + esc(c.m) + '</small></span>'
+            + '<span class="mn"><span class="t priv">' + esc(p.title) + '</span><span class="d">' + (isLive ? '<span class="dv-livedot" aria-hidden="true"></span>' : '') + esc(E.rowLine(p, g.name)).replace(/^Live/, '<b>Live</b>') + '<span class="dv-ref"> · ' + esc(refOf(p)) + '</span></span></span>'
+            + (isLive ? '' : '<span class="dv-pills">' + (late ? pill('Past its date', 'bad') : '') + pill(lab(ST, p.status), (p.status === 'draft' ? '' : tone(p.status)) + ' lg') + '</span>') + '</button>';
+        };
+        return '<section class="card dv-grp"><div class="dv-gh"><span class="dv-av' + (g.own ? ' own' : '') + '" aria-hidden="true">' + esc((g.name || '?').charAt(0).toUpperCase()) + '</span><div class="gm"><h3 class="priv">' + esc(g.name) + '</h3><div class="sm mut">' + (g.own ? 'Our own posts' : 'Client') + '</div></div>'
+          + '<div class="dv-gc">' + (work.length ? pill(work.length + ' to do', '') : '') + (live.length ? pill(live.length + ' live', 'good') : '') + '</div></div>'
+          + (work.length && live.length ? '<div class="dv-sep">To do</div>' : '') + work.map(row).join('')
+          + (live.length ? (work.length ? '<div class="dv-sep">Live</div>' : '') + live.slice(0, shown).map(row).join('')
+            + (live.length > shown ? '<button type="button" class="btn sm pb-more" data-act="dvplivemore" data-k="' + esc(g.k) + '">Show ' + (live.length - shown) + ' more live</button>'
+              : (D.liveOpen[g.k] && live.length > 3 && D.filter !== 'live' ? '<button type="button" class="btn sm pb-more" data-act="dvplivemore" data-k="' + esc(g.k) + '">Show fewer</button>' : '')) : '')
+          + '</section>';
+      }).join('');
+    }
+    var up = S0.upcoming.slice(0, 6);
+    var side = '<aside class="pb-side" aria-label="At a glance"><section class="card pb-card"><div class="pb-ch"><h3>Coming up</h3><span class="eyebrow">Next 7 days</span></div>'
+      + (up.length ? '<div class="pb-ups">' + up.map(function (p) {
+        var late = p.scheduled_date < t, c = E.dateChip(p);
+        return '<button type="button" class="pb-up' + (late ? ' late' : '') + '" data-act="dvpopen" data-id="' + esc(p.id) + '"><span class="dv-chip sm"><b>' + esc(c.d) + '</b><small>' + esc(c.m) + '</small></span><span class="mn"><span class="t priv">' + esc(p.title) + '</span><span class="d"><span class="priv">' + esc(ownerName(p)) + '</span> · ' + esc(late ? 'Past its date' : lab(ST, p.status)) + '</span></span></button>';
+      }).join('') + '</div>' : '<div class="sm mut">Nothing dated in the next 7 days.</div>')
+      + (S0.upcoming.length > up.length ? '<div class="sm mut">And ' + (S0.upcoming.length - up.length) + ' more.</div>' : '')
+      + (S0.noDate ? '<div class="pb-nodate sm">' + S0.noDate + (S0.noDate === 1 ? ' post has' : ' posts have') + ' no date yet</div>' : '') + '</section>'
+      + '<section class="card pb-card"><div class="pb-ch"><h3>Live</h3><span class="eyebrow">Last 30 days</span></div><div class="pb-big"><b class="tn">' + S0.live30 + '</b><span>' + (S0.live30 === 1 ? 'post went live' : 'posts went live') + '</span></div><div class="sm mut">' + S0.live + ' live in all.</div>'
+      + '<button type="button" class="btn sm" data-act="tgo" data-id="analytics">All numbers</button></section></aside>';
+    return h + '<div class="pb-body"><div class="pb-list stack">' + list + '</div>' + side + '</div></div>';
   };
+  U.acts.dvplivemore = function (el) { var k = el.getAttribute('data-k'); D.liveOpen[k] = !D.liveOpen[k]; U.render(); };
 
   function diffHtml(ops) {
     return '<div class="msgbox">' + ops.map(function (o) { return o.t === 'same' ? esc(o.s) : '<span style="background:' + (o.t === 'add' ? 'var(--ok-bg,#d7f2df)' : 'var(--bad-bg,#fbd9d9)') + ';' + (o.t === 'del' ? 'text-decoration:line-through' : '') + '">' + esc(o.s) + '</span>'; }).join('') + '</div><div class="sm mut" style="margin-top:4px">Green was added. Struck through red was removed.</div>';

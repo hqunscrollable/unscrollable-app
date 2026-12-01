@@ -88,7 +88,7 @@
     U.screens[name] = function () { var h = f.apply(this, arguments); if (name === 'posts' && U.postOpen && U.postOpen()) return h;   /* 1.9.11: the open post comes first */
       var s = strip(kind || name, who(kind || name)); return s ? '<div class="stack">' + (name === 'calendar' ? h + s : s + h) + '</div>' : h; };   /* 1.9.14: the calendar comes first, its numbers under it */
   }
-  wrap('home', 'home'); wrap('followups', 'followups'); wrap('tasks', 'tasks'); wrap('calendar', 'calendar'); wrap('posts', 'posts'); wrap('inbox', 'inbox'); wrap('templates', 'templates'); wrap('audits', 'audits'); wrap('clients', 'clients');
+  wrap('home', 'home'); wrap('followups', 'followups'); wrap('tasks', 'tasks'); wrap('calendar', 'calendar'); wrap('inbox', 'inbox'); wrap('templates', 'templates'); wrap('audits', 'audits'); wrap('clients', 'clients');
 
   /* ---------- the Analytics screen ---------- */
   function head(sub) {
