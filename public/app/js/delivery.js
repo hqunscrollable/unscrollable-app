@@ -240,7 +240,7 @@
   function planBlock(f) {
     if (!f.comment_plan) return '<div class="sm mut">Loading comments</div>';
     var editable = f.status === 'draft' || f.status === 'feedback';
-    var h = '<div><div class="sm mut" style="margin-bottom:8px">Plan the comments here. When each is due, the app reminds ' + (f.client_id ? 'the client on her door, and you in the Inbox and on Discord.' : 'you in the Inbox and on Discord.') + ' If you switch on posting by themselves below, the app tries to post each one itself first, when LinkedIn allows it. Pinning is always done by hand.</div>';
+    var h = '<div><div class="sm mut" style="margin-bottom:8px">Plan the comments here. When each is due, the app reminds ' + (f.client_id ? 'the client in their space, and you in the Inbox and on Discord.' : 'you in the Inbox and on Discord.') + ' If you switch on posting by themselves below, the app tries to post each one itself first, when LinkedIn allows it. Pinning is always done by hand.</div>';
     if (editable) {
       if (!D.cp || D.cp.id !== f.id) D.cp = { id: f.id, auto: !!f.auto_comments, rows: f.comment_plan.map(function (c) { return { text: c.text, after_min: c.after_min, pin: c.pin }; }) };
       h += D.cp.rows.map(function (r, i) {
@@ -249,7 +249,7 @@
           + '<div class="row" style="gap:12px;margin-top:6px;flex-wrap:wrap"><label class="row sm" style="gap:6px">Minutes after live <input id="cp_m_' + i + '" type="number" min="0" max="1440" step="1" inputmode="numeric" value="' + esc(String(r.after_min)) + '" style="width:90px"></label>'
           + '<label class="row sm" style="gap:6px"><input type="radio" name="cp_pin" id="cp_p_' + i + '"' + (r.pin ? ' checked' : '') + ' style="width:18px;height:18px;min-height:0;padding:0"> Pin this one</label></div></div>';
       }).join('');
-      h += '<label class="row sm" style="gap:8px;margin:4px 0 10px;align-items:flex-start"><input type="checkbox" id="cp_auto"' + (D.cp.auto ? ' checked' : '') + ' style="width:18px;height:18px;min-height:0;padding:0;margin-top:2px"> <span>Post these comments by themselves when each is due' + (f.client_id ? ' (only after the client approves the draft; she sees this on her approval link)' : '') + '</span></label>';
+      h += '<label class="row sm" style="gap:8px;margin:4px 0 10px;align-items:flex-start"><input type="checkbox" id="cp_auto"' + (D.cp.auto ? ' checked' : '') + ' style="width:18px;height:18px;min-height:0;padding:0;margin-top:2px"> <span>Post these comments by themselves when each is due' + (f.client_id ? ' (only after the client approves the draft; they see this on their approval link)' : '') + '</span></label>';
       h += '<div class="row" style="flex-wrap:wrap">' + (D.cp.rows.length < 5 ? '<button type="button" class="btn" data-act="dvcpadd">Add a comment</button>' : '')
         + (D.cp.rows.some(function (r) { return r.pin; }) ? '<button type="button" class="btn" data-act="dvcpnopin">No pin</button>' : '')
         + '<button type="button" class="btn pri" data-act="dvcpsave"' + (D.saving ? ' disabled' : '') + '>Save comments</button></div>';

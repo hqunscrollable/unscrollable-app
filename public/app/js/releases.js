@@ -8,7 +8,7 @@ window.UNS_RELEASES = [
     where: 'Posts, on phone, tablet and computer.' },
   { v: '1.9.17', date: '1 Dec 2026', title: 'Planned comments can post by themselves',
     what: 'The comments you plan under a post can now be posted by the app itself when each one is due, if you switch it on for that post. It is off by default.',
-    does: 'In the post editor, in the Comments block, tick "Post these comments by themselves". When a comment is due, the app tries to post it on the right LinkedIn (the client\'s for a client post, the founder\'s for ours). For a client post it only does this after the client approved the current draft, and she sees it on her approval link. If LinkedIn does not allow comments from the app yet, or says no, you get the normal reminder instead and nothing is lost. Pinning is still a tap in LinkedIn.',
+    does: 'In the post editor, in the Comments block, tick "Post these comments by themselves". When a comment is due, the app tries to post it on the right LinkedIn (the client\'s for a client post, the founder\'s for ours). For a client post it only does this after the client approved the current draft, and they see it on their approval link. If LinkedIn does not allow comments from the app yet, or says no, you get the normal reminder instead and nothing is lost. Pinning is still a tap in LinkedIn.',
     friction: 'The first comment lands on time without anyone watching the clock.',
     where: 'Posts: open a post, Comments, tick Post these comments by themselves, Save comments. The Inbox says when one was posted, or why it was not.' },
   { v: '1.9.16.1', date: '1 Dec 2026', title: 'Own posts now really go out by themselves',
