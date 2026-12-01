@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.16.1', date: '1 Dec 2026', title: 'Own posts now really go out by themselves',
+    what: 'A fix for the last release. Our own scheduled posts were refused by the app itself, with the note "Only Tabish can post on their own LinkedIn", so none went out on their own.',
+    does: 'The timer that publishes scheduled posts is now allowed to post a scheduled post of ours on the LinkedIn of the person it is for. Pressing Publish now is still only for that person.',
+    friction: 'You schedule it, and it goes out.',
+    where: 'Posts: schedule one of our own posts. The Inbox tells you when it went out, or why it could not.' },
   { v: '1.9.16', date: '1 Dec 2026', title: 'Our own posts go out by themselves',
     what: 'A post of ours (Tabish, Ali or Mehak) that you schedule now goes out on LinkedIn by itself at the time you set, the same way client posts already do. No approval is needed for our own posts.',
     does: 'Set the date and time, press Mark scheduled, and leave it. Every five minutes the app checks, and when the time has come it posts on the LinkedIn of the person the post is for, which must be connected in My account. You get a note in the Inbox when it went out, or when it could not, with the reason. It never posts a draft, a post with no time, a post more than a day late, or a post you scheduled after its own time had already passed: those wait for you.',

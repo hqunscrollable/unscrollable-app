@@ -2629,7 +2629,8 @@ async function pubContext(env, user, pid) {
     name = target.name;
     const us = (await env.DB.prepare("SELECT id, name FROM users WHERE role = 'founder' AND active = 1").all()).results.filter((u) => ownerOf(u) === target.name);
     if (us.length === 1) conn = await liRow(env, 'user', us[0].id);
-    if (us.length !== 1 || us[0].id !== user.id) blocked = 'Only ' + target.name + ' can post on their own LinkedIn.';
+    // Only that founder may press Publish now. The timer (AUTO_USER, 1.9.16) is the app itself, acting on a post that founder scheduled.
+    if (us.length !== 1 || (user !== AUTO_USER && us[0].id !== user.id)) blocked = 'Only ' + target.name + ' can post on their own LinkedIn.';
   }
   const files = (await env.DB.prepare('SELECT * FROM post_files WHERE post_id = ? AND version = ? ORDER BY position, created_at').bind(pid, post.version).all()).results;
   return { post, target, name, conn, blocked, images: files.filter((f) => f.kind === 'image'), pdfs: files.filter((f) => f.kind === 'pdf') };
