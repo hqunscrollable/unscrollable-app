@@ -88,3 +88,26 @@ footer a{color:inherit}
   .ready .markwrap::after{animation:none}
   .num i.tick{animation:none}
 }
+
+/* ---- site 1.1.0: the hook loader ----
+   A loading screen over the page: the UNS lockup, a line that comes down and clips into the hook, lowers it,
+   catches the bottom edge in the bend and lifts the screen away. launch.js and hookline.js drive it.
+   If the script never runs, the screen fades by itself after a few seconds, so the page is never stuck behind it. */
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+.mk-b{fill:currentColor}
+.mk-d{fill:#1A1E2A}
+.ld{position:fixed;inset:0;z-index:50;overflow:hidden;animation:ld-failsafe .4s 3.5s forwards;--ms:.76}
+.ld.run{animation:none}
+@keyframes ld-failsafe{to{opacity:0;visibility:hidden}}
+.ld-sheet{position:absolute;inset:0;z-index:1;background:radial-gradient(120% 70% at 50% 40%,#202534,#1A1E2A 60%,#171A24);box-shadow:0 26px 60px rgba(0,0,0,.75);will-change:transform}
+.ld-sheet::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:#3A4257}
+.ld-lock{position:absolute;left:0;right:0;top:50%;display:flex;align-items:center;justify-content:center;
+  gap:calc(20px * var(--ms));padding-left:calc(52px * var(--ms));margin-top:calc(-34px * var(--ms));color:#fff;opacity:0}
+.ld-mk{width:calc(50px * var(--ms));height:calc(68px * var(--ms));flex:none;color:var(--mark)}
+.ld-lock span{font-family:var(--fd);font-weight:800;font-size:calc(44.7px * var(--ms));line-height:1;letter-spacing:-.01em;display:inline-block}
+.ld-wire{position:absolute;left:0;top:0;width:100%;height:100%;z-index:2;overflow:visible;pointer-events:none}
+.ld-wire polyline{fill:none;stroke:var(--mark);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ld-wire circle{fill:none;stroke:var(--mark);stroke-width:2}
+.ld-hook{position:absolute;left:0;top:0;width:50px;height:68px;z-index:3;overflow:visible;transform-origin:11px 11px;visibility:hidden;color:var(--mark);will-change:transform;pointer-events:none}
+.ld-hook.ld-back{z-index:0}   /* the point side: behind the screen, in front of the page */
+@media (prefers-reduced-motion:reduce){.ld{display:none}}

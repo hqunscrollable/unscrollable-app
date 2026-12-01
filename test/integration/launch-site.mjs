@@ -28,6 +28,12 @@ ok('the page opens at the root', r.status === 200, r.status);
 ok('it is an HTML page', /text\/html/.test(r.headers.get('content-type') || ''), r.headers.get('content-type'));
 ok('it has its name and the launch date', /<title>Unscrollable: launching 20 December<\/title>/.test(html) && /Launching 20 December/.test(html));
 ok('it has the countdown, the signup box and a privacy link', /id="clock"/.test(html) && /id="email"/.test(html) && /href="\/privacy"/.test(html));
+// site 1.1.0: the hook loader
+ok('it has the hook loader, announced as loading', /id="ld"[^>]*role="status"/.test(html) || /role="status"[^>]*id="ld"/.test(html), html.slice(0, 200));
+ok('the page still has no inline script', !/<script(?![^>]*\bsrc=)[^>]*>/i.test(html));
+{ const h = await fetch(S + '/launch/hookline.js'); const body = await h.text();
+  ok('the loader logic is served as a script, under the page rules', h.status === 200 && /javascript/.test(h.headers.get('content-type') || '') && /script-src 'self'/.test(h.headers.get('content-security-policy') || '') && /export function frame/.test(body), h.status);
+  const x = await fetch(S + '/launch/hookline.js.map'); ok('files next to it that are not on the list stay hidden', x.status === 404, x.status); }
 ok('the hidden bot field is there and kept out of reach', /name="website"[^>]*tabindex="-1"/.test(html));
 ok('works on a phone (viewport tag)', /<meta name="viewport" content="width=device-width, initial-scale=1">/.test(html));
 ok('no inline scripts, only the page script file', !/<script(?![^>]*\bsrc=)[^>]*>/i.test(html) && /<script type="module" src="\/launch\/launch\.js"><\/script>/.test(html));

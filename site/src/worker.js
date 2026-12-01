@@ -11,7 +11,7 @@ const BASE_HEADERS = {
   'strict-transport-security': 'max-age=31536000'
 };
 // Only these files are public. Anything else under /launch is not found.
-const FILES = { '/': '/index.html', '/launch/launch.js': '/launch/launch.js', '/launch/countdown.js': '/launch/countdown.js', '/launch/launch.css': '/launch/launch.css' };
+const FILES = { '/': '/index.html', '/launch/launch.js': '/launch/launch.js', '/launch/countdown.js': '/launch/countdown.js', '/launch/hookline.js': '/launch/hookline.js', '/launch/launch.css': '/launch/launch.css' };   // hookline.js: the hook loader (site 1.1.0)
 
 function withHeaders(res, extra = {}) {
   const out = new Response(res.body, res);

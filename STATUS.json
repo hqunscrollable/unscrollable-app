@@ -448,6 +448,12 @@
       "name": "Analytics in pills: Today, Posts, Leads, Tasks, Clients, Other, one block at a time",
       "state": "Built",
       "ver": "1.9.19"
+    },
+    {
+      "name": "Launch page hook loader: a line clips into the hook in the UNS lockup, lowers it, catches the screen edge and lifts the screen to reveal the countdown page",
+      "state": "Built",
+      "ver": "site 1.1.0",
+      "note": "On unscrollable.studio, before the countdown page opens. A line is paid out from above the screen, swinging like a pendulum with a small wiggle, and its clip drops into the eye of the hook in the lockup; the word fades; the line lowers the hook past the bottom edge, brings it back up so the edge sits in the bend (stem in front, point behind), pulls taut and lifts the screen away; then the page plays its own hook opening. Dark, like the page. Once per visit, never with reduced motion, tap or any key skips to the lift. If the script fails the screen fades by itself after 3.5 s. No outside scripts (the page rules allow only its own): the timeline and physics are in site/public/launch/hookline.js, unit tested on eight screen sizes from 320x568 to 2560x1440, and checked in a browser at 320x568, 375x812, 768x1024, 1024x768, 1440x900 and 1920x1080. Designed in the UNS Hook Reveal artifact."
     }
   ],
   "risks": [
@@ -461,6 +467,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "site 1.1.0 built (1 Dec 2026): hook loader on the launch page. No migration. Not deployed",
     "1.9.19 built (1 Dec 2026): Analytics redesign. One person switch, six pills with a red count of what needs us, one block at a time at full width. Four big numbers per block coloured by meaning, progress bars for watchlist comments, live posts without numbers listed first with Add numbers, explainers behind What is this?, tables become cards below 800px wide. Pill remembered per device. Rules in public/app/js/anview.js, tests in test/unit/anview.test.mjs. No migration, no server change.",
     "1.9.18 live (1 Dec 2026): version bb6b6561, no migration",
     "1.9.18 built (1 Dec 2026): Posts screen redesign. The Numbers strip above Posts is gone; the header says what needs us (needs us, past its date, due in 7 days), the five filters are tiles with their counts in one row at every width, work to do has a coloured edge by who acts next, live posts fold to three per person, and on a computer a side panel shows Coming up (next 7 days, past their date first) and Live (last 30 days). The View as switch (Back end or Client door) is removed from the menu. Tested on phone, tablet and computer, light, dark and creator mode. No migration, no server change.",
