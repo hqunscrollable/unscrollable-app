@@ -17,3 +17,9 @@ Testing and security rules (Tabish, long standing, every build):
 - Integration tests are a must. Test the real API against the local server (test/integration), like test/calendar-api.mjs.
 - After every feature, act as the security agent and try to break it: wrong or missing login, other roles, Claude tokens, missing x-uns header, bad origin, bad and huge input, injected text (HTML in names and titles), ids that belong to something else, replayed and double requests. Fix what breaks, add a test for each, and list the findings in the report.
 - Local only. Never attack the live site. npm test must run unit and integration tests together.
+
+Two Claude accounts (main and UNS delivery, since 30 Nov 2026; HQ's rules from 1 Dec):
+- Each account works in its own git worktree (.claude/worktrees/...), never by editing the main folder directly. Only one session moves main at a time: agree the order with the other session before merging into main or deploying.
+- Each account uses its own test ports, so two test runs never clash. Main account: UNS_TEST_PORT=8931 UNS_TEST_LI_PORT=8936 UNS_TEST_SITE_PORT=8937 UNS_TEST_G_PORT=8938. Delivery account: UNS_TEST_PORT=8941 UNS_TEST_LI_PORT=8946 UNS_TEST_SITE_PORT=8947 UNS_TEST_G_PORT=8948. Never run two full npm test runs on the same ports at once.
+- Every handover line starts with [main] or [delivery], so HQ can tell which account did the work.
+- Every deploy also adds one line to HQ's report, D:\Projects\_hq\SYNC_REPORT.md (version, date, what went live, migration, test result), not only to STATUS.json.
