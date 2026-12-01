@@ -72,7 +72,7 @@
   function planCard() {
     var list = D.comment_plan || []; if (!list.length) return null;
     var after = function (m) { return m === 0 ? 'as it goes live' : m < 60 ? m + ' min after it goes live' : (m % 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : (m / 60) + ' h') + ' after it goes live'; };
-    var box = el('section', { 'class': 'card' }, [el('h2', { text: 'Planned comments' }), el('p', { 'class': 'mute', text: 'These go under the post after it is live. Approving the draft approves these too.' })]);
+    var box = el('section', { 'class': 'card' }, [el('h2', { text: 'Planned comments' }), el('p', { 'class': 'mute', text: 'These go under the post after it is live. Approving the draft approves these too.' + (D.comments_auto ? ' If LinkedIn allows it, we post each one ourselves from your LinkedIn when it is due. If not, we remind you.' : '') })]);
     list.forEach(function (c) { box.appendChild(el('div', { 'class': 'cm' }, [el('div', { 'class': 'by', text: 'Comment ' + c.n + ' · ' + after(c.after_min) + (c.pin ? ' · pinned' : '') }), el('div', { 'class': 't', text: c.text })])); });
     return box;
   }

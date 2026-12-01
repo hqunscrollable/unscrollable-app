@@ -69,14 +69,16 @@ try {
   for (let i = 0; i < 90 && !up; i++) { try { up = (await fetch(BASE + '/app/login.html')).status > 0; } catch { await new Promise(r => setTimeout(r, 1000)); } }
   if (!up) throw new Error('local server did not start');
 
-  r = run(['d1', 'migrations', 'apply', 'uns-app', '--local', '--persist-to', siteState, '-c', 'site/wrangler.toml']);
-  if (r.status !== 0) throw new Error('site migrations failed: ' + r.stdout + r.stderr);
-  site = spawn(node, [wr, 'dev', '-c', 'site/wrangler.toml', '--local', '--persist-to', siteState, '--port', SITE_PORT, '--infer-origin-from-routes=false'], { cwd: root, stdio: 'ignore' });
-  let siteUp = false;
-  for (let i = 0; i < 90 && !siteUp; i++) { try { siteUp = (await fetch(SITE + '/')).status > 0; } catch { await new Promise(r => setTimeout(r, 1000)); } }
-  if (!siteUp) throw new Error('local launch site server did not start');
-
+  // The launch site server only starts when a launch-site test is going to run (it costs about 400 MB), so a small selection runs on a small computer.
   const files = readdirSync(join(root, 'test', 'integration')).filter(f => f.endsWith('.mjs')).filter(f => !ONLY || f.includes(ONLY)).sort();
+  if (files.some(f => f.startsWith('launch'))) {
+    r = run(['d1', 'migrations', 'apply', 'uns-app', '--local', '--persist-to', siteState, '-c', 'site/wrangler.toml']);
+    if (r.status !== 0) throw new Error('site migrations failed: ' + r.stdout + r.stderr);
+    site = spawn(node, [wr, 'dev', '-c', 'site/wrangler.toml', '--local', '--persist-to', siteState, '--port', SITE_PORT, '--infer-origin-from-routes=false'], { cwd: root, stdio: 'ignore' });
+    let siteUp = false;
+    for (let i = 0; i < 90 && !siteUp; i++) { try { siteUp = (await fetch(SITE + '/')).status > 0; } catch { await new Promise(r => setTimeout(r, 1000)); } }
+    if (!siteUp) throw new Error('local launch site server did not start');
+  }
   for (const file of files) {
     console.log('\n== integration: ' + file + ' ==');
     const p = spawnSync(node, [join('test', 'integration', file)], { cwd: root, stdio: 'inherit', env: { ...process.env, UNS_BASE: BASE, UNS_STATE: state, UNS_FAKE_LI: LI, UNS_FAKE_G: GG, UNS_SITE: SITE, UNS_SITE_STATE: siteState } });

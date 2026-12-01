@@ -4,7 +4,8 @@
   "built": "1.9.18",
   "next": "Phase 4",
   "pending_on_pc": [
-    "1.9.18 (branch claude/posts-screen-ui-74b27b): Tabish approved the look on 1 Dec. Ready to deploy after 1.9.17 (planned comments, branch own-autopost): merge 1.9.17 first, then this branch (small conflicts only on version lines in STATUS.json, releases.js and sw.js), run node scripts/hq-sync.mjs, then deploy. After it is live, open Posts on phone and computer.",
+    "1.9.17 and 1.9.18 are merged on branch claude/posts-screen-ui-74b27b (main fast-forwarded to it): one deploy carries both. Steps: backup the live database, apply migration 0029 (1.9.17), node scripts/hq-sync.mjs, deploy. Then open Posts on phone and computer (1.9.18, look approved by Tabish on 1 Dec) and try 1.9.17 on one real post as below.",
+    "1.9.17 comments: run npm test (the integration test test/integration/auto-comments-api.mjs has not run), then backup, migration 0029, hq-sync, deploy. Try it on one real post: plan a comment, switch on Post these comments by themselves, publish, see whether LinkedIn takes it (if not, the Inbox says LinkedIn does not let the app post comments yet).",
     "1.9.16 is live: watch the first own post that goes out by itself (PO-0020 at 20:00 Pakistan time on 1 Dec): it must appear once on LinkedIn and an Inbox note must say it went out. Then run the integration test: node test/run.mjs own-autopost.",
     "1.9.15.1 Google sign-in is live: (1) try Continue with Google on the sign-in page as Tabish (hq.unscrollable@gmail.com); (2) tell Ali and Mehak to press it with the Gmail on file (dataguyali1@gmail.com, mhkkchdryy@gmail.com); (3) to see the client side, make a Test Client sign-in with a second Gmail and sign in with Google; (4) Katarzyna's email on file is kataslezak98@gmail.com",
     "Look at 1.9.14 and 1.9.13.2 on the live site: open the Calendar screen (Month, Week, Agenda), then make a client door link for a test client and open it on your phone and on your laptop, and look at the sign-in page. Then record the Loom for Katarzyna",
@@ -25,7 +26,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.16.1 is live (1 Dec 2026): fix for 1.9.16. The automatic publisher for our own posts was refused with 'Only Tabish can post on their own LinkedIn' (it counted as a different user). It now goes out. The integration test (test/integration/own-autopost-api.mjs) was written but still not run. 1.9.18 is built and approved by Tabish, waiting to deploy after 1.9.17: a calmer Posts screen (one header that says what needs us, filter tiles with the counts, Coming up and Live on the right on a computer) and the View as switch removed from the menu.",
+  "right_now": "1.9.16.1 is live (1 Dec 2026): fix for 1.9.16. The automatic publisher for our own posts was refused with 'Only Tabish can post on their own LinkedIn' (it counted as a different user). It now goes out. The integration test (test/integration/own-autopost-api.mjs) was written but still not run. 1.9.16.1 is live. 1.9.17 is built, NOT deployed, integration tests not yet run: planned comments can be posted by the app itself (LinkedIn's Comments API) when due, but only for a post switched on for it, and for a client post only after she approved the current draft. If LinkedIn says no (the app may lack the permission) the normal reminder goes out. Migration 0029. 1.9.18 (calmer Posts screen, View as removed) is built, merged after 1.9.17 and approved by Tabish; both go out in one deploy.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -434,6 +435,12 @@
       "name": "Posts screen: header that leads with what needs us, filter tiles, Coming up panel",
       "state": "Built",
       "ver": "1.9.18"
+    },
+    {
+      "name": "Planned comments post by themselves",
+      "state": "Built, not deployed",
+      "ver": "1.9.17",
+      "note": "Per post switch in the comment plan, off by default. Client post: only after her approval of the current draft. Falls back to the reminder when LinkedIn refuses. Needs the migration. Uses LinkedIn's Comments API, which our app may not be allowed to call yet."
     }
   ],
   "risks": [
@@ -448,6 +455,7 @@
   ],
   "changelog": [
     "1.9.18 built (1 Dec 2026): Posts screen redesign. The Numbers strip above Posts is gone; the header says what needs us (needs us, past its date, due in 7 days), the five filters are tiles with their counts in one row at every width, work to do has a coloured edge by who acts next, live posts fold to three per person, and on a computer a side panel shows Coming up (next 7 days, past their date first) and Live (last 30 days). The View as switch (Back end or Client door) is removed from the menu. Tested on phone, tablet and computer, light, dark and creator mode. No migration, no server change.",
+    "1.9.17 built (1 Dec 2026, not deployed): planned comments post by themselves when due, per post switch (off by default), client posts need her approval of the current draft. LinkedIn refusing falls back to the reminder and the app does not retry for a day. A comment is never retried after an unclear answer. Pinning stays by hand. Migration 0029 (posts.auto_comments). AUTO_COMMENTS=0 switches it off.",
     "1.9.16.1 live (1 Dec 2026): own scheduled posts could not go out by themselves (blocked by the only-that-founder rule, PO-0020 hit it). The timer is now allowed. Found from the Inbox note. No migration.",
     "1.9.16 live (1 Dec 2026, version 68546229): own scheduled posts publish by themselves. Live database backed up first to E:\\_private-backups\\uns-db-backups. Deployed on Tabish's word before the integration test ran.",
     "1.9.16 built (1 Dec 2026): own scheduled posts publish by themselves at their time, like client posts do, but with no approval. Guards: it needs a time and the LinkedIn of the person it is for; not more than a day late; not three failed tries; and only if it was scheduled before its time (scheduled after its time, a person decides). We get an inbox note when it went out or could not. No migration.",
