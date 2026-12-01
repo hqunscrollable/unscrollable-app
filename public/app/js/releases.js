@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.16', date: '1 Dec 2026', title: 'Our own posts go out by themselves',
+    what: 'A post of ours (Tabish, Ali or Mehak) that you schedule now goes out on LinkedIn by itself at the time you set, the same way client posts already do. No approval is needed for our own posts.',
+    does: 'Set the date and time, press Mark scheduled, and leave it. Every five minutes the app checks, and when the time has come it posts on the LinkedIn of the person the post is for, which must be connected in My account. You get a note in the Inbox when it went out, or when it could not, with the reason. It never posts a draft, a post with no time, a post more than a day late, or a post you scheduled after its own time had already passed: those wait for you.',
+    friction: 'No more opening each post at the right minute. Schedule the week once.',
+    where: 'Posts: open one of our own posts, set the date and time, Mark scheduled. My account: Connect LinkedIn. Publish now still works any time. The first comment is still copied by you.' },
   { v: '1.9.15.1', date: '1 Dec 2026', title: 'Google sign-in for clients too',
     what: 'Clients who were given a sign-in can now press Continue with Google on the sign-in page. It also fixes a gap: a person who never set a password can now get in with Google.',
     does: 'A client signs in with the Google account whose email is on her sign-in (Clients, Client sign-in), and lands in her own space. She sees only her own client, exactly as with a password. Her private link works as before.',

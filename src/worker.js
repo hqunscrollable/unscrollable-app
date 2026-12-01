@@ -1230,18 +1230,19 @@ async function postLinkEmail(env, user, pid, req) {
   await log(env, user.login_id, 'post_link_emailed', 'post', pid);
   return json({ ok: true });
 }
-/** Every 5 minutes: an approved scheduled client post whose time has come goes out on her LinkedIn, through Publish now. */
+/** Every 5 minutes: an approved scheduled client post whose time has come goes out on her LinkedIn, through Publish now.
+    1.9.16: our own scheduled posts (Tabish, Ali, Mehak) go out the same way on the founder's own LinkedIn, with no approval. */
 const AUTO_USER = { id: 'auto', login_id: 'auto-publish', name: 'Auto publish', role: 'founder' };
 async function publishTick(env, ctx, now = Date.now()) {
-  const rows = (await env.DB.prepare("SELECT p.*, c.name AS client_name FROM posts p JOIN clients c ON c.id = p.client_id WHERE p.status = 'scheduled' AND p.approved_version = p.version AND p.auto_tries < 3 LIMIT 50").all()).results;
+  const rows = (await env.DB.prepare("SELECT p.*, COALESCE(c.name, p.for_founder) AS client_name FROM posts p LEFT JOIN clients c ON c.id = p.client_id WHERE p.status = 'scheduled' AND p.auto_tries < 3 AND ((p.client_id IS NOT NULL AND p.approved_version = p.version) OR (p.client_id IS NULL AND p.for_founder IS NOT NULL)) LIMIT 50").all()).results;
   for (const p of rows) {
     const d = dueToPublish(p, now);
     const ref = refLabel(p.ref_no) + ' "' + p.title + '"';
     const note = (text) => env.DB.prepare("INSERT INTO inbox_items(id,kind,text,post_id,client_id,read,created_by,created_at) VALUES (?,'note',?,?,?,0,NULL,?)").bind(id('ib_'), str(text, 1000), p.id, p.client_id, new Date(now).toISOString()).run();
     if (!d.due) {
-      if (d.why === 'too_late') {   // more than a day late: never post it by surprise, ask a person once
+      if (d.why === 'too_late' || d.why === 'scheduled_after_time') {   // more than a day late, or scheduled after its own time: never post it by surprise, ask a person once
         const c = await env.DB.prepare('UPDATE posts SET auto_tries = 3 WHERE id = ? AND auto_tries < 3').bind(p.id).run();
-        if (c.meta && c.meta.changes) await note(ref + ' missed its time by more than a day, so it did not go out by itself. Publish it by hand or change its time.');
+        if (c.meta && c.meta.changes) await note(d.why === 'too_late' ? ref + ' missed its time by more than a day, so it did not go out by itself. Publish it by hand or change its time.' : ref + ' was scheduled after its own time had passed, so it did not go out by itself. Publish it by hand or change its time.');
       }
       continue;
     }

@@ -40,12 +40,16 @@ export function suggestTitle(text, date) {
   return 'Idea for ' + (m ? (+m[2]) + ' ' + MON[+m[1] - 1] : 'a day');
 }
 
-/** Should this scheduled post go out to LinkedIn by itself now? Only a client post she approved in exactly this draft,
-    with a time, once that time has come, not more than a day late, not going out right now, and not after three failed tries. */
+/** Should this scheduled post go out to LinkedIn by itself now?
+    A client post: only one she approved in exactly this draft. One of our own posts (Tabish, Ali, Mehak, 1.9.16): no approval, but only if it was
+    set up before its time (if it was scheduled or edited after its time, a person decides). Both: it needs a time, its time must have come, not more than
+    a day late, not going out right now, and not after three failed tries. */
+const stamp = (v) => Date.parse(String(v).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(v)) ? '' : 'Z'));
 export function dueToPublish(p, nowMs) {
   const no = (why) => ({ due: false, why });
-  if (!p || p.status !== 'scheduled' || !p.client_id) return no('not_client_scheduled');
-  if (p.approved_version == null || p.approved_version !== p.version) return no('not_approved');
+  const own = !!p && !p.client_id && !!p.for_founder;
+  if (!p || p.status !== 'scheduled' || (!p.client_id && !own)) return no('not_a_scheduled_post');
+  if (!own && (p.approved_version == null || p.approved_version !== p.version)) return no('not_approved');
   if (!p.post_time) return no('no_time');
   if (p.li_unsure) return no('unsure');
   if ((p.auto_tries || 0) >= AUTO_MAX_TRIES) return no('tries');
@@ -55,6 +59,7 @@ export function dueToPublish(p, nowMs) {
   const t = Date.parse(at);
   if (nowMs < t) return no('not_yet');
   if (nowMs - t > AUTO_LATE_HOURS * 3600000) return no('too_late');
+  if (own && p.updated_at) { const u = stamp(p.updated_at); if (Number.isFinite(u) && u > t) return no('scheduled_after_time'); }
   return { due: true, at };
 }
 

@@ -199,7 +199,7 @@
         : '<div class="row" style="flex-wrap:wrap"><button type="button" class="btn pri" data-act="dvpapprask">Client approved</button>';
     } else h += '<div class="row" style="flex-wrap:wrap">';
     if (!(f.status === 'review' && D.approving && !own)) h += nx.filter(function (n) { return n[0] !== 'approved'; }).map(function (n) { return '<button type="button" class="btn' + (n[2] && (own || f.status !== 'review') ? ' pri' : '') + '" data-act="dvpmove" data-to="' + n[0] + '"' + (D.saving ? ' disabled' : '') + '>' + esc(n[1]) + '</button>'; }).join('') + '</div>';
-    return h + '<div class="sm mut" style="margin-top:6px">' + (own ? 'Our own posts need no approval: schedule it or mark it published when it is live.' : 'Nothing can be scheduled or published until the client has approved the current draft. Saving new text makes a new draft and clears the approval.') + '</div></div>';
+    return h + '<div class="sm mut" style="margin-top:6px">' + (own ? 'Our own posts need no approval. Schedule it and it goes out on LinkedIn by itself at its time (the LinkedIn of the person it is for must be connected), or press Publish now.' : 'Nothing can be scheduled or published until the client has approved the current draft. Saving new text makes a new draft and clears the approval.') + '</div></div>';
   }
 
   /* ---- Comments with set times (1.9.5) ---- */
