@@ -4,6 +4,7 @@
 // Test-only peeks: /_last (the last authorize request), /_revoked?sub=, /_issued?sub=, /_posts?sub=, /_uploads?sub=.
 // 1.9.4 adds the posting API: /rest/images and /rest/documents (initializeUpload), PUT /upload/:id, POST /rest/posts.
 // Posting modes come from the member id (sub): it contains postfail, drop, uploadfail, badupload or expired.
+// 1.9.17 adds comments: POST /rest/socialActions/<post urn>/comments, peek /_comments?sub=. Modes: commentblocked, commentthrottle, commentfail, commentdrop.
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -13,7 +14,7 @@ export const FAKE_CLIENT_ID = 'test-client-id', FAKE_CLIENT_SECRET = 'test-clien
 export function startFakeLinkedIn(port) {
   const codes = new Map(), tokens = new Map(), revoked = [];
   let last = null, seq = 7134000000;
-  const uploads = new Map(), posts = [];
+  const uploads = new Map(), posts = [], comments = [];
   const send = (res, status, body, type = 'application/json') => { res.writeHead(status, { 'content-type': type }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
   const bytes = (req) => new Promise((ok) => { const b = []; req.on('data', (c) => b.push(c)); req.on('end', () => ok(Buffer.concat(b))); });
   const bearer = (req) => { const t = (req.headers.authorization || '').replace(/^Bearer /, ''); const c = tokens.get(t); return c ? { ...c, token: t } : null; };
@@ -97,6 +98,26 @@ export function startFakeLinkedIn(port) {
         posts.push({ sub: c.sub, commentary: j.commentary, content: j.content || null, visibility: j.visibility, lifecycleState: j.lifecycleState, urn });
         res.writeHead(201, { 'x-restli-id': urn, 'content-type': 'application/json' }); return res.end('');
       }
+      // ---- comments (1.9.17). The member id (sub) picks the mode: commentblocked (403, no permission), commentthrottle (429), commentfail (422), commentdrop (the connection drops after the comment is stored).
+      const cm = u.pathname.match(/^\/rest\/socialActions\/([^/]+)\/comments$/);
+      if (cm && req.method === 'POST') {
+        const c = bearer(req); if (!c) return send(res, 401, { message: 'Invalid access token' });
+        if (!restOk(req)) return send(res, 400, { message: 'bad headers' });
+        if (c.sub.includes('commentblocked')) return send(res, 403, { message: 'Not enough permissions to create a comment' });
+        if (c.sub.includes('commentthrottle')) return send(res, 429, { message: 'Comment create throttled: creation rate limit exceeded for member' });
+        let j = null; try { j = JSON.parse((await bytes(req)).toString() || '{}'); } catch { return send(res, 400, { message: 'bad json' }); }
+        const urn = decodeURIComponent(cm[1]);
+        if (!j || j.actor !== 'urn:li:person:' + c.sub) return send(res, 403, { message: 'actor is not you' });
+        if (j.object !== urn) return send(res, 400, { message: 'object does not match the post in the address' });
+        if (!posts.some((p) => p.urn === urn && p.sub === c.sub)) return send(res, 404, { message: 'post not found' });
+        if (!j.message || typeof j.message.text !== 'string' || !j.message.text.trim()) return send(res, 422, { message: 'empty comment' });
+        if (c.sub.includes('commentfail')) return send(res, 422, { message: 'Comment rejected (seen with ' + c.token + ')' });
+        const cid = String(7200000000000000000n + BigInt(comments.length + 1));
+        comments.push({ sub: c.sub, post: urn, text: j.message.text, id: cid });
+        if (c.sub.includes('commentdrop')) { req.socket.destroy(); return; }
+        res.writeHead(201, { 'x-restli-id': cid, 'content-type': 'application/json' }); return res.end('');
+      }
+      if (u.pathname === '/_comments') return send(res, 200, { comments: comments.filter((x) => x.sub === u.searchParams.get('sub')) });
       if (u.pathname === '/_posts') return send(res, 200, { posts: posts.filter((p) => p.sub === u.searchParams.get('sub')) });
       if (u.pathname === '/_uploads') return send(res, 200, { uploads: [...uploads.values()].filter((f) => f.sub === u.searchParams.get('sub')) });
       if (u.pathname === '/_last') return send(res, 200, last || {});

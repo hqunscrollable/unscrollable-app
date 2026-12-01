@@ -21,7 +21,7 @@ import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween 
 import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
 import { googleEndpoints, googleAuthorizeUrl, readIdToken, chooseUser } from './google.js';
 import { pktDayStart, launchSummary } from './launchlist.js';
-import { cleanPlan, dueAt, commentState, whatToSend } from './comments.js';
+import { cleanPlan, dueAt, commentState, whatToSend, commentRequest, commentVerdict, blockedRecently, commentConnProblem } from './comments.js';
 import { LI_VERSION, CLAIM_MINUTES, publishTarget, publishProblem, postBody, postLink, readUpload, readPostId } from './publish.js';
 import STATUS from '../STATUS.json';
 import HQ from '../HQ.json';
@@ -2591,8 +2591,43 @@ async function doorCommentsDue(env, cid) {
   return r.results.map((c) => ({ id: c.id, post_id: c.post_id, ref: refLabel(c.ref_no), label: postLabel(c.body), n: c.n, text: c.text, pin: !!c.pin, needs_pin: !!c.done_at && !!c.pin && !c.pinned_at, due_at: dueAt(c.published_at, c.after_min) }));
 }
 // The 5-minute run: remind what is due, nudge what is still open 30 minutes later. Each row is claimed once.
+// 1.9.17: when a comment is due the app tries to post it itself on the right LinkedIn (LinkedIn's Comments API). It needs a LinkedIn post id (a post
+// marked live by hand has none) and a connection that can post. If LinkedIn says no, the reminder goes out as before and the app does not try
+// again for a day. AUTO_COMMENTS=0 switches this off. Pinning is not possible through any API: the person pins it.
+async function autoComment(env, c, now) {
+  if (env.AUTO_COMMENTS === '0' || !c.li_urn || !liReady(env)) return { done: false };
+  const target = publishTarget({ client_id: c.client_id, for_founder: c.for_founder, owner: c.owner });
+  let conn = null;
+  if (target.kind === 'client') conn = await liRow(env, 'client', target.id);
+  else {
+    const us = (await env.DB.prepare("SELECT id, name FROM users WHERE role = 'founder' AND active = 1").all()).results.filter((u) => ownerOf(u) === target.name);
+    if (us.length === 1) conn = await liRow(env, 'user', us[0].id);
+  }
+  const prob = commentConnProblem(conn, now);
+  if (prob) return { done: false, note: '(Not posted by itself: ' + prob + ')' };
+  const blk = await env.DB.prepare("SELECT last_run_at FROM integrations WHERE key = 'li_comments_blocked'").first();
+  if (blk && blockedRecently(blk.last_run_at, now)) return { done: false, note: '(LinkedIn does not let the app post comments yet.)' };
+  const req = commentRequest({ postUrn: c.li_urn, memberId: conn.member_id, text: c.text });
+  if (!req) return { done: false };
+  let token = '';
+  try { token = await decryptSecret(conn.token_enc, env.TOTP_KEY); } catch { return { done: false, note: '(Could not read the stored LinkedIn connection.)' }; }
+  let r;
+  try {
+    r = await fetch(endpoints(env).api + req.path, { method: 'POST', headers: { authorization: 'Bearer ' + token, 'linkedin-version': LI_VERSION, 'x-restli-protocol-version': '2.0.0', 'content-type': 'application/json' }, body: JSON.stringify(req.body), signal: AbortSignal.timeout(15000) });
+  } catch {
+    return { done: false, note: '(We could not tell if it went out by itself. Check LinkedIn before you post it.)' };   // it may be there: never retry
+  }
+  const v = commentVerdict(r.status);
+  if (v === 'ok') return { done: true };
+  if (v === 'blocked') {
+    await env.DB.prepare("INSERT INTO integrations(key,last_run_at,last_error) VALUES ('li_comments_blocked',?,?) ON CONFLICT(key) DO UPDATE SET last_run_at = excluded.last_run_at, last_error = excluded.last_error")
+      .bind(new Date(now).toISOString(), scrub('LinkedIn answered ' + r.status + ' to a comment', [token])).run();
+    return { done: false, note: '(LinkedIn does not let the app post comments yet.)' };
+  }
+  return { done: false, note: v === 'throttled' ? '(LinkedIn asked us to slow down, so it was not posted by itself.)' : v === 'down' ? '(LinkedIn did not answer well, so it was not posted by itself.)' : '(LinkedIn refused this comment.)' };
+}
 async function commentsTick(env, now = Date.now()) {
-  const rows = (await env.DB.prepare("SELECT c.*, p.published_at, p.ref_no, p.title, p.client_id, p.for_founder, p.owner FROM post_comment_plan c JOIN posts p ON p.id = c.post_id WHERE p.status = 'published' AND p.published_at IS NOT NULL AND (c.done_at IS NULL OR (c.pin = 1 AND c.pinned_at IS NULL)) AND (c.reminded_at IS NULL OR c.nudged_at IS NULL) LIMIT 500").all()).results;
+  const rows = (await env.DB.prepare("SELECT c.*, p.published_at, p.ref_no, p.title, p.client_id, p.for_founder, p.owner, p.li_urn FROM post_comment_plan c JOIN posts p ON p.id = c.post_id WHERE p.status = 'published' AND p.published_at IS NOT NULL AND (c.done_at IS NULL OR (c.pin = 1 AND c.pinned_at IS NULL)) AND (c.reminded_at IS NULL OR c.nudged_at IS NULL) LIMIT 500").all()).results;
   const send = whatToSend(rows, now), byId = new Map(rows.map((r) => [r.id, r])), t = new Date(now).toISOString();
   const names = new Map();
   const clientName = async (cid) => { if (!names.has(cid)) { const c = await env.DB.prepare('SELECT name FROM clients WHERE id = ?').bind(cid).first(); names.set(cid, c ? c.name : 'the client'); } return names.get(cid); };
@@ -2603,8 +2638,20 @@ async function commentsTick(env, now = Date.now()) {
       if (!claim.meta || claim.meta.changes < 1) continue;
       const ref = refLabel(c.ref_no), who = c.client_id ? await clientName(c.client_id) : (c.for_founder || c.owner);
       const where = c.client_id ? ', on ' + who + "'s client door" : ', for ' + who;
+      let why = '';
+      if (kind === 'remind') {
+        const a = await autoComment(env, c, now);
+        if (a.done) {
+          await env.DB.prepare("UPDATE post_comment_plan SET done_at = COALESCE(done_at, ?), done_by = COALESCE(done_by, 'auto') WHERE id = ?").bind(t, rid).run();
+          const msg = ref + ' "' + c.title + '": comment ' + c.n + ' was posted by itself on ' + who + "'s LinkedIn" + (c.pin ? '. Pin it yourself: LinkedIn lets no app pin a comment.' : '.');
+          await env.DB.prepare('INSERT INTO inbox_items(id,kind,text,post_id,client_id,read,created_by,created_at) VALUES (?,?,?,?,?,0,?,?)').bind(id('ib_'), 'comment', str(msg, 1000), c.post_id, c.client_id || null, 'App', t).run();
+          if (c.pin) await notify(env, 'alerts', ref + ' "' + c.title + '": comment ' + c.n + ' went out by itself on ' + who + "'s LinkedIn. Pin it.");
+          continue;
+        }
+        why = a.note ? ' ' + a.note : '';
+      }
       const text = kind === 'remind'
-        ? ref + ' "' + c.title + '": comment ' + c.n + ' is due now' + (c.pin ? ' (pin it after posting)' : '') + where + ': "' + str(c.text, 300) + '"'
+        ? ref + ' "' + c.title + '": comment ' + c.n + ' is due now' + (c.pin ? ' (pin it after posting)' : '') + where + ': "' + str(c.text, 300) + '"' + why
         : ref + ' "' + c.title + '": comment ' + c.n + ' is still not done, due over 30 minutes ago' + where + '.';
       await env.DB.prepare('INSERT INTO inbox_items(id,kind,text,post_id,client_id,read,created_by,created_at) VALUES (?,?,?,?,?,0,?,?)').bind(id('ib_'), 'comment', str(text, 1000), c.post_id, c.client_id || null, 'App', t).run();
       if (kind === 'remind') await notify(env, 'alerts', ref + ' "' + c.title + '": comment ' + c.n + ' is due now on ' + who + "'s LinkedIn" + (c.pin ? ' (pin it)' : '') + '.');

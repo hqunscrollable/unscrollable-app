@@ -57,3 +57,43 @@ test('whatToSend: a comment never reminded is not nudged in the same run', () =>
   const rows = [{ id: 'a', after_min: 0, published_at: LIVE, reminded_at: null, nudged_at: null, done_at: null }];
   assert.deepEqual(whatToSend(rows, at(500)), { remind: ['a'], nudge: [] });
 });
+
+// ---- 1.9.17: the app posts the comment itself when LinkedIn lets it, and falls back to the reminder when not
+import { commentRequest, commentVerdict, blockedRecently, BLOCKED_HOURS, commentConnProblem } from '../../src/comments.js';
+test('commentRequest: the LinkedIn address and body for one comment on a live post', () => {
+  const r = commentRequest({ postUrn: 'urn:li:share:7000000000000000001', memberId: 'abc123', text: '  Thanks all!  ' });
+  assert.equal(r.path, '/socialActions/urn%3Ali%3Ashare%3A7000000000000000001/comments');
+  assert.deepEqual(r.body, { actor: 'urn:li:person:abc123', object: 'urn:li:share:7000000000000000001', message: { text: 'Thanks all!' } });
+  assert.ok(commentRequest({ postUrn: 'urn:li:ugcPost:123', memberId: 'm', text: 'x' }));
+});
+test('commentRequest: refuses anything that is not a real post, member or text', () => {
+  const ok = { postUrn: 'urn:li:share:123', memberId: 'm', text: 'hi' };
+  assert.ok(commentRequest(ok));
+  for (const bad of [{ postUrn: null }, { postUrn: 'urn:li:share:../x' }, { postUrn: 'urn:li:person:1' }, { postUrn: 'https://evil.example' }, { memberId: '' }, { memberId: 'a/b' }, { memberId: 'x'.repeat(200) }, { text: '' }, { text: '   ' }, { text: 5 }, { text: 'x'.repeat(1251) }])
+    assert.equal(commentRequest({ ...ok, ...bad }), null, JSON.stringify(bad).slice(0, 40));
+});
+test('commentVerdict: what each LinkedIn answer means', () => {
+  for (const s of [200, 201]) assert.equal(commentVerdict(s), 'ok');
+  for (const s of [401, 403]) assert.equal(commentVerdict(s), 'blocked');      // no permission for comments, or the connection is gone
+  assert.equal(commentVerdict(429), 'throttled');
+  for (const s of [400, 404, 409, 422]) assert.equal(commentVerdict(s), 'refused');
+  for (const s of [500, 502, 503]) assert.equal(commentVerdict(s), 'down');
+  assert.equal(commentVerdict(0), 'down'); assert.equal(commentVerdict(undefined), 'down');
+});
+test('blockedRecently: after LinkedIn says no, do not try again for a day', () => {
+  const now = Date.parse('2026-12-02T10:00:00Z');
+  assert.equal(BLOCKED_HOURS, 24);
+  assert.equal(blockedRecently('2026-12-02T09:00:00.000Z', now), true);
+  assert.equal(blockedRecently('2026-12-01T10:00:01.000Z', now), true);
+  assert.equal(blockedRecently('2026-12-01T09:59:59.000Z', now), false);
+  assert.equal(blockedRecently(null, now), false);
+  assert.equal(blockedRecently('nonsense', now), false);
+});
+test('commentConnProblem: a connection that can post can comment, others say why not', () => {
+  const now = Date.parse('2026-12-02T10:00:00Z'), good = { member_id: 'abc', scope: 'openid,profile,email,w_member_social', expires_at: '2027-01-01T00:00:00Z' };
+  assert.equal(commentConnProblem(good, now), null);
+  assert.match(commentConnProblem(null, now), /not connected/);
+  assert.match(commentConnProblem({ ...good, expires_at: '2026-12-01T00:00:00Z' }, now), /ran out/);
+  assert.match(commentConnProblem({ ...good, scope: 'openid profile email' }, now), /sign-in only/);
+  assert.match(commentConnProblem({ ...good, member_id: '' }, now), /member id/);
+});
