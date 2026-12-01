@@ -2865,7 +2865,7 @@ async function googleCallback(env, req, url) {
     await log(env, 'google', 'google_failed', 'user', null, scrub(e && e.message, [code, env.GOOGLE_CLIENT_SECRET]));
     return back('failed');
   }
-  const cols = 'SELECT u.id, u.login_id, u.name, u.role, u.active, u.email, u.google_sub, c.locked_until FROM users u JOIN credentials c ON c.user_id = u.id';
+  const cols = 'SELECT u.id, u.login_id, u.name, u.role, u.client_id, u.active, u.email, u.google_sub, c.locked_until FROM users u JOIN credentials c ON c.user_id = u.id';
   const [bySub, byEmail] = await Promise.all([
     env.DB.prepare(cols + ' WHERE u.google_sub = ?').bind(claims.sub).first(),
     env.DB.prepare(cols + ' WHERE lower(u.email) = ?').bind(claims.email).all()]);
@@ -2881,7 +2881,8 @@ async function googleCallback(env, req, url) {
     await log(env, u.login_id, 'google_linked', 'user', u.id);
   }
   const known = await trustedValid(env, u.id, cookieOf(req, TRUST_COOKIE));
-  await env.DB.prepare('UPDATE credentials SET failed_count = 0, locked_until = NULL WHERE user_id = ?').bind(u.id).run();
+  // Google has proved who this is, so a person who never set a password (setup link unused) is let in too: the flag that blocks their session is cleared.
+  await env.DB.prepare('UPDATE credentials SET failed_count = 0, locked_until = NULL, must_reset = 0 WHERE user_id = ?').bind(u.id).run();
   const ck = await startSession(env, req, u.id);
   await log(env, u.login_id, 'login', 'user', u.id, 'google');
   if (!known) await notify(env, 'alerts', `${u.name} signed in with Google.`);

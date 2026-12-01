@@ -54,7 +54,7 @@
   });
   /* Sign in with Google (1.9.15). Founders and team. The server sends the answer back here as #g=<word>; only these fixed messages are ever shown. */
   var G_MSG = {
-    nolink: 'This Google account is not on the team here. Ask Tabish to add your email, or sign in with your password.',
+    nolink: 'This Google account is not set up here. Ask Tabish to add your email, or sign in with your password or private link.',
     expired: 'That Google sign-in ran out or was already used. Press Continue with Google again.',
     cancel: 'Google sign-in was cancelled.',
     failed: 'Google did not answer as expected. Try again, or sign in with your password.',

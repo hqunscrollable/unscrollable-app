@@ -1,10 +1,10 @@
-// 1.9.15: Sign in with Google for founders and team. Pure functions, unit tested (test/unit/google.test.mjs).
+// 1.9.15: Sign in with Google for founders and team. 1.9.15.1: and for clients who were given a sign-in. Pure functions, unit tested (test/unit/google.test.mjs).
 // The worker does the database and network work; every decision lives here.
-// Google never creates an account. It only proves which email is yours. The email must already be on a founder or team user.
+// Google never creates an account. It only proves which email is yours. The email must already be on a founder, team or client sign-in.
 
 export const GOOGLE_SCOPE = 'openid email profile';
 export const GOOGLE_MESSAGES = {
-  nolink: 'This Google account is not on the team here. Ask Tabish to add your email, or sign in with your password.',
+  nolink: 'This Google account is not set up here. Ask Tabish to add your email, or sign in with your password or private link.',
   locked: 'Too many tries. Wait and try again.',
   expired: 'That Google sign-in ran out or was already used. Press Sign in with Google again.',
   cancel: 'Google sign-in was cancelled.',
@@ -60,7 +60,9 @@ export function readIdToken(answer, { clientId, nonce, now = Date.now() }) {
 }
 
 const ms = (v) => Date.parse(String(v || '').replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(v || '')) ? '' : 'Z'));
-const TEAM = ['founder', 'contractor'];
+const TEAM = ['founder', 'contractor', 'client'];
+// A client sign-in is tied to one client. Without that tie it is not a real client sign-in.
+const roleOk = (u) => TEAM.includes(u.role) && (u.role !== 'client' || !!u.client_id);
 /**
  * Who this Google account is. bySub: the user already pinned to this Google id. byEmail: users whose email matches.
  * First time: the email finds the user and the Google id is pinned to them, so a later email swap cannot hand the account over.
@@ -69,13 +71,13 @@ export function chooseUser(claims, { bySub, byEmail }, now = Date.now()) {
   let user = null, pin = false;
   if (bySub) user = bySub;
   else {
-    const list = (byEmail || []).filter((x) => x && x.active && TEAM.includes(x.role));
+    const list = (byEmail || []).filter((x) => x && x.active && roleOk(x));
     if (list.length !== 1) return { refusal: 'nolink' };
     user = list[0];
     if (user.google_sub && user.google_sub !== claims.sub) return { refusal: 'nolink' };
     pin = !user.google_sub;
   }
-  if (!user.active || !TEAM.includes(user.role)) return { refusal: 'nolink' };
+  if (!user.active || !roleOk(user)) return { refusal: 'nolink' };
   if (user.locked_until && ms(user.locked_until) > now) return { refusal: 'locked' };
   return { user, pin };
 }

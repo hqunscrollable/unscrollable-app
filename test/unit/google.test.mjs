@@ -46,7 +46,7 @@ test('name falls back, is trimmed and capped', () => {
   assert.equal(read({ ...good, name: 'x'.repeat(500) }).name.length, 120);
 });
 
-const u = (o) => ({ id: 'u1', role: 'founder', active: 1, email: 'ali@example.com', google_sub: null, locked_until: null, ...o });
+const u = (o) => ({ id: 'u1', role: 'founder', client_id: null, active: 1, email: 'ali@example.com', google_sub: null, locked_until: null, ...o });
 const claims = { sub: 'S1', email: 'ali@example.com', name: 'Ali' };
 test('chooseUser: match by email the first time and pin the Google id', () => {
   assert.deepEqual(chooseUser(claims, { bySub: null, byEmail: [u()] }, NOW), { user: u(), pin: true });
@@ -61,8 +61,9 @@ test('chooseUser: a pinned account refuses a different Google id with the same e
 test('chooseUser: unknown, shared, client and inactive are refused', () => {
   assert.deepEqual(chooseUser(claims, { bySub: null, byEmail: [] }, NOW), { refusal: 'nolink' });
   assert.deepEqual(chooseUser(claims, { bySub: null, byEmail: [u(), u({ id: 'u2' })] }, NOW), { refusal: 'nolink' });
-  assert.deepEqual(chooseUser(claims, { bySub: null, byEmail: [u({ role: 'client' })] }, NOW), { refusal: 'nolink' });
+  assert.deepEqual(chooseUser(claims, { bySub: null, byEmail: [u({ role: 'client' })] }, NOW), { refusal: 'nolink' });   // a client without a client tie
   assert.deepEqual(chooseUser(claims, { bySub: u({ role: 'client', google_sub: 'S1' }), byEmail: [] }, NOW), { refusal: 'nolink' });
+  assert.deepEqual(chooseUser(claims, { bySub: null, byEmail: [u({ role: 'admin' })] }, NOW), { refusal: 'nolink' });
   assert.deepEqual(chooseUser(claims, { bySub: null, byEmail: [u({ active: 0 })] }, NOW), { refusal: 'nolink' });
 });
 test('chooseUser: contractor (team) may sign in', () => {
@@ -74,4 +75,11 @@ test('chooseUser: a locked account is refused', () => {
 });
 test('fixed messages exist for every refusal and say nothing about who exists', () => {
   for (const k of ['nolink', 'locked', 'expired', 'cancel', 'failed']) assert.ok(GOOGLE_MESSAGES[k] && !/@/.test(GOOGLE_MESSAGES[k]), k);
+});
+test('chooseUser: a client with a real client tie may sign in', () => {
+  const c = u({ role: 'client', client_id: 'cl_1' });
+  assert.deepEqual(chooseUser(claims, { bySub: null, byEmail: [c] }, NOW), { user: c, pin: true });
+});
+test('chooseUser: the same email on a founder and a client is refused, nobody is guessed', () => {
+  assert.deepEqual(chooseUser(claims, { bySub: null, byEmail: [u(), u({ id: 'u2', role: 'client', client_id: 'cl_1' })] }, NOW), { refusal: 'nolink' });
 });

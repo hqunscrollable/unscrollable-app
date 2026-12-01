@@ -82,10 +82,25 @@ r = await flow({ email: mail('gt'), sub: 'gsub-t-' + run });
 ok('team: contractor signs in', r.s === 302 && r.loc === B + '/app/' && !!r.session, r);
 const me2 = await call(r.session, 'GET', '/me'); ok('team: session role is contractor', me2.j && me2.j.role === 'contractor', me2.j);
 
+// ---- a client with a sign-in
+r = await flow({ email: mail('gc'), sub: 'gsub-c-' + run });
+ok('client: signs in and lands in the app', r.s === 302 && r.loc === B + '/app/' && !!r.session, r);
+const cme = await call(r.session, 'GET', '/me');
+ok('client: the session is the client role', cme.s === 200 && cme.j.role === 'client' && cme.j.login_id === 'gc' + run, cme);
+const cdata = await call(r.session, 'GET', '/leads');
+ok('client: still cannot read founder data', cdata.s === 403 || cdata.s === 401, cdata.s);
+const cdoor = await call(r.session, 'GET', '/door');
+ok('client: gets her own space, tied to her client', cdoor.s === 200 && cdoor.j && JSON.stringify(cdoor.j).includes('Google Client ' + run), cdoor.s);
+r = await flow({ email: mail('gc'), sub: 'gsub-c-other-' + run });
+ok('client: a different Google id with her email is refused', hash(r) === 'g=nolink' && !r.session, r);
+sql("UPDATE users SET active = 0 WHERE login_id = 'gc" + run + "'");
+r = await flow({ email: mail('gc'), sub: 'gsub-c-' + run });
+ok('client: a switched-off client is refused', hash(r) === 'g=nolink' && !r.session, r);
+sql("UPDATE users SET active = 1 WHERE login_id = 'gc" + run + "'");
+
 // ---- who is refused
 for (const [label, o] of [
   ['unknown email', { email: 'nobody' + run + '@example.com', sub: 'gsub-u-' + run }],
-  ['client email', { email: mail('gc'), sub: 'gsub-c-' + run }],
   ['shared email (two users)', { email: mail('dup'), sub: 'gsub-d-' + run }],
   ['email near-miss with a wildcard', { email: '%' + run + '@example.com', sub: 'gsub-w-' + run }]]) {
   r = await flow(o); ok('refused: ' + label + ' goes back with nolink and no session', hash(r) === 'g=nolink' && !r.session, r);
@@ -100,6 +115,7 @@ sql("UPDATE credentials SET locked_until = NULL WHERE user_id = '" + X.id + "'")
 const fresh = await call(tab, 'POST', '/admin/users', { login_id: 'gf' + run, name: 'Fresh', role: 'contractor' });
 sql("UPDATE users SET email = '" + mail('gf') + "' WHERE id = '" + fresh.j.id + "'");
 r = await flow({ email: mail('gf'), sub: 'gsub-f-' + run }); ok('a person who has not set a password yet can sign in with Google', r.s === 302 && r.loc === B + '/app/' && !!r.session, r);
+const fme = await call(r.session, 'GET', '/me'); ok('...and that session really works', fme.s === 200 && fme.j.login_id === 'gf' + run, fme);
 // wrong sign-in, then a password sign-in still works for the founder (Google is an extra door)
 const pw = await login(A.login); ok('password sign-in still works for the same person', pw.status === 200, pw.status);
 

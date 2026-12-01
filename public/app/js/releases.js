@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.15.1', date: '1 Dec 2026', title: 'Google sign-in for clients too',
+    what: 'Clients who were given a sign-in can now press Continue with Google on the sign-in page. It also fixes a gap: a person who never set a password can now get in with Google.',
+    does: 'A client signs in with the Google account whose email is on her sign-in (Clients, Client sign-in), and lands in her own space. She sees only her own client, exactly as with a password. Her private link works as before.',
+    friction: 'No setup link and no password for a client: give her a sign-in with her Google email, tell her to press Continue with Google.',
+    where: 'The sign-in page. For a client, her email must be on her sign-in.' },
   { v: '1.9.15', date: '1 Dec 2026', title: 'Sign in with Google',
     what: 'The sign-in page has a new button, Continue with Google. Founders and team press it, pick their Google account, and they are in. No password, no setup link, no code to type, on any phone or laptop.',
     does: 'It works for any founder or team person whose email in Unscrollable matches their Google email. The first time, Unscrollable remembers that Google account for that person, so nobody else can take over the email later. Clients keep their private link and are not affected. The password sign-in and Sign in with LinkedIn stay as backups.',
