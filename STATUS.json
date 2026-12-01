@@ -1,10 +1,10 @@
 {
   "updated": "2026-12-01",
-  "live": "1.9.18",
+  "live": "1.9.19",
   "built": "1.9.19",
   "next": "Phase 4",
   "pending_on_pc": [
-    "1.9.19 (branch claude/posts-screen-ui-74b27b) is built, not deployed: Analytics with six pills, one block at a time. Look at the screenshots and say yes before it goes live. Front end only, no migration.",
+    "1.9.19 and 1.9.18 are live: open Analytics on phone and computer (tap the six pills, try Add numbers on one post), and Posts in light and dark.",
     "1.9.18 is live: open Posts on phone and computer (light and dark) and check the menu has no View as.",
     "1.9.17 is live: try it on one real post. Plan a comment, switch on Post these comments by themselves, publish, and see whether LinkedIn takes it (if not, the Inbox says LinkedIn does not let the app post comments yet).",
     "1.9.16 is live: watch the first own post that goes out by itself (PO-0020 at 20:00 Pakistan time on 1 Dec): it must appear once on LinkedIn and an Inbox note must say it went out. Then run the integration test: node test/run.mjs own-autopost.",
@@ -27,7 +27,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.18 is live (1 Dec 2026, version bb6b6561): calmer Posts screen, View as removed. Before it 1.9.17: planned comments can post by themselves when switched on (client posts only after approval). Next: try a real auto comment, then Phase 4.",
+  "right_now": "1.9.19 is live (1 Dec 2026): Analytics in pills, one block at a time. 1.9.18 (calmer Posts screen, View as removed) and 1.9.17 (planned comments post by themselves, migration 0029) went live earlier the same day.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -446,7 +446,7 @@
     },
     {
       "name": "Analytics in pills: Today, Posts, Leads, Tasks, Clients, Other, one block at a time",
-      "state": "Built",
+      "state": "Live",
       "ver": "1.9.19"
     }
   ],
@@ -461,6 +461,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.19 live (1 Dec 2026, main 427b0c6): Analytics in pills. No migration. Full npm test green before the merge.",
     "1.9.19 built (1 Dec 2026): Analytics redesign. One person switch, six pills with a red count of what needs us, one block at a time at full width. Four big numbers per block coloured by meaning, progress bars for watchlist comments, live posts without numbers listed first with Add numbers, explainers behind What is this?, tables become cards below 800px wide. Pill remembered per device. Rules in public/app/js/anview.js, tests in test/unit/anview.test.mjs. No migration, no server change.",
     "1.9.18 live (1 Dec 2026): version bb6b6561, no migration",
     "1.9.18 built (1 Dec 2026): Posts screen redesign. The Numbers strip above Posts is gone; the header says what needs us (needs us, past its date, due in 7 days), the five filters are tiles with their counts in one row at every width, work to do has a coloured edge by who acts next, live posts fold to three per person, and on a computer a side panel shows Coming up (next 7 days, past their date first) and Live (last 30 days). The View as switch (Back end or Client door) is removed from the menu. Tested on phone, tablet and computer, light, dark and creator mode. No migration, no server change.",
