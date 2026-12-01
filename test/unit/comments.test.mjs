@@ -97,3 +97,14 @@ test('commentConnProblem: a connection that can post can comment, others say why
   assert.match(commentConnProblem({ ...good, scope: 'openid profile email' }, now), /sign-in only/);
   assert.match(commentConnProblem({ ...good, member_id: '' }, now), /member id/);
 });
+
+import { autoCommentProblem } from '../../src/comments.js';
+test('autoCommentProblem: a comment is only posted by itself when it is switched on and, for a client, approved', () => {
+  assert.equal(autoCommentProblem({ auto_comments: 1, client_id: null }), null);                                   // our own post, switched on
+  assert.equal(autoCommentProblem({ auto_comments: 0, client_id: null }), 'not_switched_on');                      // not switched on: the reminder only
+  assert.equal(autoCommentProblem({ auto_comments: null, client_id: 'c1', approved_version: 2, version: 2 }), 'not_switched_on');
+  assert.equal(autoCommentProblem({ auto_comments: 1, client_id: 'c1', approved_version: 2, version: 2 }), null);   // client post: switched on and approved
+  assert.equal(autoCommentProblem({ auto_comments: 1, client_id: 'c1', approved_version: 1, version: 2 }), 'client_not_approved');
+  assert.equal(autoCommentProblem({ auto_comments: 1, client_id: 'c1', approved_version: null, version: 1 }), 'client_not_approved');
+  assert.equal(autoCommentProblem(null), 'not_switched_on');
+});

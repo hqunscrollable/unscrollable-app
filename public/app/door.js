@@ -327,7 +327,7 @@
   function planCard() {
     var list = P.comment_plan || []; if (!list.length) return null;
     var box = el('section', { 'class': 'card' }, [el('h2', { text: 'Planned comments' }),
-      el('p', { 'class': 'mute', text: P.status === 'published' ? 'We remind you here when each one is due.' : 'These go under the post after it is live. We remind you here when each one is due.' })]);
+      el('p', { 'class': 'mute', text: (P.status === 'published' ? 'We remind you here when each one is due.' : 'These go under the post after it is live. We remind you here when each one is due.') + (P.comments_auto ? ' If LinkedIn allows it, we post each one ourselves from your LinkedIn first.' : '') })]);
     list.forEach(function (c) {
       box.appendChild(el('div', { 'class': 'cm' }, [el('div', { 'class': 'by' }, ['Comment ' + c.n + ' · ' + after(c.after_min) + (c.pin ? ' · pin this one' : ''), P.status === 'published' ? el('span', { 'class': 'tag', text: CP_LABEL[c.state] || c.state }) : null]),
         el('div', { 'class': 't', text: c.text })]));

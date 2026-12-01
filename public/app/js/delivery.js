@@ -206,6 +206,7 @@
   var CP_STATE = { waiting: ['Waiting', 'mut'], due: ['Due now', 'warn'], pin: ['Done, pin it', 'warn'], done: ['Done', 'good'] };
   function cpRead() {
     if (!D.cp) return;
+    var au = document.getElementById('cp_auto'); if (au) D.cp.auto = au.checked;
     D.cp.rows = D.cp.rows.map(function (r, i) {
       var t = document.getElementById('cp_t_' + i), m = document.getElementById('cp_m_' + i), pn = document.getElementById('cp_p_' + i);
       return { text: t ? t.value : r.text, after_min: m ? m.value : r.after_min, pin: pn ? pn.checked : r.pin };
@@ -215,21 +216,23 @@
   function planBlock(f) {
     if (!f.comment_plan) return '<div class="sm mut">Loading comments</div>';
     var editable = f.status === 'draft' || f.status === 'feedback';
-    var h = '<div><div class="sm mut" style="margin-bottom:8px">LinkedIn does not let the app post or pin comments yet. Plan them here: when each is due, the app reminds ' + (f.client_id ? 'the client on her door, and you in the Inbox and on Discord.' : 'you in the Inbox and on Discord.') + '</div>';
+    var h = '<div><div class="sm mut" style="margin-bottom:8px">Plan the comments here. When each is due, the app reminds ' + (f.client_id ? 'the client on her door, and you in the Inbox and on Discord.' : 'you in the Inbox and on Discord.') + ' If you switch on posting by themselves below, the app tries to post each one itself first, when LinkedIn allows it. Pinning is always done by hand.</div>';
     if (editable) {
-      if (!D.cp || D.cp.id !== f.id) D.cp = { id: f.id, rows: f.comment_plan.map(function (c) { return { text: c.text, after_min: c.after_min, pin: c.pin }; }) };
+      if (!D.cp || D.cp.id !== f.id) D.cp = { id: f.id, auto: !!f.auto_comments, rows: f.comment_plan.map(function (c) { return { text: c.text, after_min: c.after_min, pin: c.pin }; }) };
       h += D.cp.rows.map(function (r, i) {
         return '<div class="card tight" style="margin-bottom:8px"><div class="row" style="justify-content:space-between"><b>Comment ' + (i + 1) + '</b><button type="button" class="btn sm" data-act="dvcpdel" data-i="' + i + '">Remove</button></div>'
           + '<textarea id="cp_t_' + i + '" rows="2" maxlength="1250" style="margin-top:6px">' + esc(r.text || '') + '</textarea>'
           + '<div class="row" style="gap:12px;margin-top:6px;flex-wrap:wrap"><label class="row sm" style="gap:6px">Minutes after live <input id="cp_m_' + i + '" type="number" min="0" max="1440" step="1" inputmode="numeric" value="' + esc(String(r.after_min)) + '" style="width:90px"></label>'
           + '<label class="row sm" style="gap:6px"><input type="radio" name="cp_pin" id="cp_p_' + i + '"' + (r.pin ? ' checked' : '') + ' style="width:18px;height:18px;min-height:0;padding:0"> Pin this one</label></div></div>';
       }).join('');
+      h += '<label class="row sm" style="gap:8px;margin:4px 0 10px;align-items:flex-start"><input type="checkbox" id="cp_auto"' + (D.cp.auto ? ' checked' : '') + ' style="width:18px;height:18px;min-height:0;padding:0;margin-top:2px"> <span>Post these comments by themselves when each is due' + (f.client_id ? ' (only after the client approves the draft; she sees this on her approval link)' : '') + '</span></label>';
       h += '<div class="row" style="flex-wrap:wrap">' + (D.cp.rows.length < 5 ? '<button type="button" class="btn" data-act="dvcpadd">Add a comment</button>' : '')
         + (D.cp.rows.some(function (r) { return r.pin; }) ? '<button type="button" class="btn" data-act="dvcpnopin">No pin</button>' : '')
         + '<button type="button" class="btn pri" data-act="dvcpsave"' + (D.saving ? ' disabled' : '') + '>Save comments</button></div>';
       return h + '</div>';
     }
     if (!f.comment_plan.length) return h + '<div class="sm mut">No comments planned for this post.</div></div>';
+    h += '<div class="sm mut" style="margin-bottom:8px">' + (f.auto_comments ? 'Posting by themselves: on.' + (f.client_id ? ' Only after the client has approved the draft.' : '') : 'Posting by themselves: off, you get reminders.') + '</div>';
     h += f.comment_plan.map(function (c, i) {
       var st = CP_STATE[c.state] || [c.state, ''], act = c.state === 'due' || c.state === 'pin';
       return '<div class="card tight" style="margin-bottom:8px"><div class="row" style="justify-content:space-between;gap:8px"><b>Comment ' + c.n + '</b>' + pill(st[0], st[1]) + '</div>'
@@ -250,7 +253,7 @@
     if (D.saving || !D.post || !D.post.id || !D.cp) return; cpRead();
     var id = D.post.id, rows = D.cp.rows.map(function (r) { return { text: String(r.text || '').trim(), after_min: Math.round(Number(r.after_min)), pin: !!r.pin }; });
     D.saving = true;
-    api('PUT', '/posts/' + id + '/comment-plan', { comments: rows }).then(function () { D.saving = false; return refresh(); }).then(function () { U.toast('Comments saved.'); return reopen(id); }).catch(fail);
+    api('PUT', '/posts/' + id + '/comment-plan', { comments: rows, auto: !!D.cp.auto }).then(function () { D.saving = false; return refresh(); }).then(function () { U.toast('Comments saved.'); return reopen(id); }).catch(fail);
   };
   U.acts.dvcpcopy = function (el) {
     var c = D.post && D.post.comment_plan && D.post.comment_plan[Number(el.getAttribute('data-i'))]; if (!c) return;

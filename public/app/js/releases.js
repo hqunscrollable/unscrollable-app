@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.17', date: '1 Dec 2026', title: 'Planned comments can post by themselves',
+    what: 'The comments you plan under a post can now be posted by the app itself when each one is due, if you switch it on for that post. It is off by default.',
+    does: 'In the post editor, in the Comments block, tick "Post these comments by themselves". When a comment is due, the app tries to post it on the right LinkedIn (the client\'s for a client post, the founder\'s for ours). For a client post it only does this after the client approved the current draft, and she sees it on her approval link. If LinkedIn does not allow comments from the app yet, or says no, you get the normal reminder instead and nothing is lost. Pinning is still a tap in LinkedIn.',
+    friction: 'The first comment lands on time without anyone watching the clock.',
+    where: 'Posts: open a post, Comments, tick Post these comments by themselves, Save comments. The Inbox says when one was posted, or why it was not.' },
   { v: '1.9.16.1', date: '1 Dec 2026', title: 'Own posts now really go out by themselves',
     what: 'A fix for the last release. Our own scheduled posts were refused by the app itself, with the note "Only Tabish can post on their own LinkedIn", so none went out on their own.',
     does: 'The timer that publishes scheduled posts is now allowed to post a scheduled post of ours on the LinkedIn of the person it is for. Pressing Publish now is still only for that person.',

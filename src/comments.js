@@ -79,6 +79,13 @@ export function blockedRecently(lastAt, now = Date.now()) {
   const t = Date.parse(String(lastAt || ''));
   return Number.isFinite(t) && now - t < BLOCKED_HOURS * 3600000;
 }
+/** The approval rule for posting a comment by itself. Null when it may; otherwise why not. It must be switched on for this post, and a client post
+    also needs her approval of exactly the current draft (the plan is frozen from review on, so what she approved is what goes out). */
+export function autoCommentProblem(p) {
+  if (!p || !p.auto_comments) return 'not_switched_on';
+  if (p.client_id && (p.approved_version == null || p.approved_version !== p.version)) return 'client_not_approved';
+  return null;
+}
 /** Why the connection cannot take a comment, in plain words, or null. */
 export function commentConnProblem(conn, now = Date.now()) {
   if (!conn) return 'This LinkedIn is not connected.';

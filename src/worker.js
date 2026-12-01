@@ -21,7 +21,7 @@ import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween 
 import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
 import { googleEndpoints, googleAuthorizeUrl, readIdToken, chooseUser } from './google.js';
 import { pktDayStart, launchSummary } from './launchlist.js';
-import { cleanPlan, dueAt, commentState, whatToSend, commentRequest, commentVerdict, blockedRecently, commentConnProblem } from './comments.js';
+import { cleanPlan, dueAt, commentState, whatToSend, commentRequest, commentVerdict, blockedRecently, commentConnProblem, autoCommentProblem } from './comments.js';
 import { LI_VERSION, CLAIM_MINUTES, publishTarget, publishProblem, postBody, postLink, readUpload, readPostId } from './publish.js';
 import STATUS from '../STATUS.json';
 import HQ from '../HQ.json';
@@ -1673,6 +1673,7 @@ async function reviewView(env, req, token) {
     files: (await filesOf(env, post.id, link.version)).map((f) => ({ id: f.id, kind: f.kind, mime: f.mime, name: f.name, w: f.w, h: f.h })),
     approved: state === 'approved' ? { by: viaLink ? post.approved_by.replace(/ \(approval link\)$/, '') : 'the team', at: post.approved_at } : null,
     comments: cm.results.map((c) => ({ id: c.id, parent_id: c.parent_id, draft: c.version, quote: c.quote, text: c.text, by: c.side === 'us' ? 'Team' : c.by_name, side: c.side, resolved: !!c.resolved, at: c.created_at })),
+    comments_auto: !!post.auto_comments,
     comment_plan: (await planRows(env, post.id)).map((c) => ({ n: c.n, text: c.text, after_min: c.after_min, pin: !!c.pin }))
   }));
 }
@@ -1782,6 +1783,7 @@ async function doorPostView(env, req, pid) {
     files: hidden ? [] : (await filesOf(env, post.id, post.version)).map((f) => ({ id: f.id, kind: f.kind, mime: f.mime, name: f.name, w: f.w, h: f.h })),
     approved: post.approved_at ? { at: post.approved_at, version: post.approved_version } : null,
     comments: cm.results.map((c) => ({ id: c.id, parent_id: c.parent_id, draft: c.version, quote: c.quote, text: c.text, by: c.side === 'us' ? 'Team' : c.by_name, side: c.side, resolved: !!c.resolved, at: c.created_at })),
+    comments_auto: !hidden && !!post.auto_comments,
     comment_plan: hidden ? [] : planOut(await planRows(env, post.id), post).map((c) => ({ id: c.id, n: c.n, text: c.text, after_min: c.after_min, pin: c.pin, state: c.state, due_at: c.due_at }))
   }));
 }
@@ -2551,8 +2553,10 @@ async function commentPlanSave(env, user, pid, req) {
   if (!PLAN_OPEN.includes(post.status)) return bad(FROZEN_PLAN, 409);
   const c = cleanPlan(b.comments);
   if (c.err) return bad(c.err);
+  if ('auto' in b && typeof b.auto !== 'boolean') return bad('Send auto as yes or no.');
   const t = nowIso();
   await env.DB.batch([
+    ...('auto' in b ? [env.DB.prepare('UPDATE posts SET auto_comments = ? WHERE id = ?').bind(b.auto ? 1 : 0, pid)] : []),
     env.DB.prepare('DELETE FROM post_comment_plan WHERE post_id = ?').bind(pid),
     ...c.v.map((x) => env.DB.prepare('INSERT INTO post_comment_plan(id,post_id,n,text,after_min,pin,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').bind(id('cp_'), pid, x.n, x.text, x.after_min, x.pin ? 1 : 0, t, t)),
     env.DB.prepare("UPDATE posts SET first_comment = ?, updated_at = ? WHERE id = ? AND status IN ('draft','feedback')").bind(c.v.length ? c.v[0].text : null, t, pid)
@@ -2596,6 +2600,7 @@ async function doorCommentsDue(env, cid) {
 // again for a day. AUTO_COMMENTS=0 switches this off. Pinning is not possible through any API: the person pins it.
 async function autoComment(env, c, now) {
   if (env.AUTO_COMMENTS === '0' || !c.li_urn || !liReady(env)) return { done: false };
+  if (autoCommentProblem({ auto_comments: c.auto_comments, client_id: c.client_id, approved_version: c.approved_version, version: c.version })) return { done: false };   // not approved for this: the reminder only
   const target = publishTarget({ client_id: c.client_id, for_founder: c.for_founder, owner: c.owner });
   let conn = null;
   if (target.kind === 'client') conn = await liRow(env, 'client', target.id);
@@ -2627,7 +2632,7 @@ async function autoComment(env, c, now) {
   return { done: false, note: v === 'throttled' ? '(LinkedIn asked us to slow down, so it was not posted by itself.)' : v === 'down' ? '(LinkedIn did not answer well, so it was not posted by itself.)' : '(LinkedIn refused this comment.)' };
 }
 async function commentsTick(env, now = Date.now()) {
-  const rows = (await env.DB.prepare("SELECT c.*, p.published_at, p.ref_no, p.title, p.client_id, p.for_founder, p.owner, p.li_urn FROM post_comment_plan c JOIN posts p ON p.id = c.post_id WHERE p.status = 'published' AND p.published_at IS NOT NULL AND (c.done_at IS NULL OR (c.pin = 1 AND c.pinned_at IS NULL)) AND (c.reminded_at IS NULL OR c.nudged_at IS NULL) LIMIT 500").all()).results;
+  const rows = (await env.DB.prepare("SELECT c.*, p.published_at, p.ref_no, p.title, p.client_id, p.for_founder, p.owner, p.li_urn, p.auto_comments, p.approved_version, p.version FROM post_comment_plan c JOIN posts p ON p.id = c.post_id WHERE p.status = 'published' AND p.published_at IS NOT NULL AND (c.done_at IS NULL OR (c.pin = 1 AND c.pinned_at IS NULL)) AND (c.reminded_at IS NULL OR c.nudged_at IS NULL) LIMIT 500").all()).results;
   const send = whatToSend(rows, now), byId = new Map(rows.map((r) => [r.id, r])), t = new Date(now).toISOString();
   const names = new Map();
   const clientName = async (cid) => { if (!names.has(cid)) { const c = await env.DB.prepare('SELECT name FROM clients WHERE id = ?').bind(cid).first(); names.set(cid, c ? c.name : 'the client'); } return names.get(cid); };

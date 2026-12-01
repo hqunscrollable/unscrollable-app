@@ -21,10 +21,10 @@ const notes = (p) => sqlRows("SELECT text FROM inbox_items WHERE post_id = '" + 
 
 // a client whose LinkedIn takes comments, and a post that went out through Publish now
 const mkClient = async (label) => (await call(tab, 'POST', '/clients', { name: 'Cm ' + label + ' ' + run, owner: 'Tabish' })).j.id;
-async function livePost(cid, sub, comments) {
+async function livePost(cid, sub, comments, auto = true) {
   ok('LinkedIn connects for ' + sub, (await connect('/linkedin/clients/' + cid + '/connect', sub)) === 302);
   const p = (await call(tab, 'POST', '/posts', { title: 'Cm ' + run, body: 'Post for comments ' + Math.random(), client_id: cid })).j.id;
-  if (comments) { const r = await call(tab, 'PUT', '/posts/' + p + '/comment-plan', { comments }); if (r.s !== 200) throw new Error('plan: ' + JSON.stringify(r.j)); }
+  if (comments) { const r = await call(tab, 'PUT', '/posts/' + p + '/comment-plan', { comments, auto }); if (r.s !== 200) throw new Error('plan: ' + JSON.stringify(r.j)); }
   await call(tab, 'PATCH', '/posts/' + p, { status: 'review' });
   await call(tab, 'POST', '/posts/' + p + '/approve', { note: 'said yes on the call' });
   const r = await call(tab, 'POST', '/posts/' + p + '/publish', {});
@@ -83,9 +83,40 @@ ok('a post marked live by hand gets the reminder, no automatic comment', plan(p5
 const S6 = 'cmown' + run;
 ok('Tabish connects his LinkedIn', (await connect('/linkedin/me/connect', S6)) === 302);
 const p6 = (await call(tab, 'POST', '/posts', { title: 'Cm own ' + run, body: 'My own post ' + Math.random(), for_founder: 'Tabish' })).j.id;
-await call(tab, 'PUT', '/posts/' + p6 + '/comment-plan', { comments: [{ text: 'My own first comment', after_min: 0 }] });
+await call(tab, 'PUT', '/posts/' + p6 + '/comment-plan', { comments: [{ text: 'My own first comment', after_min: 0 }], auto: true });
 const pr = await call(tab, 'POST', '/posts/' + p6 + '/publish', {}); ok('his post goes out', pr.s === 200, pr.j);
 await tick();
 ok('his comment goes on his own LinkedIn', (await fakeComments(S6)).length === 1 && plan(p6)[0].done_by === 'auto', [await fakeComments(S6), plan(p6)]);
+
+// ---- 7. NOT approved for automatic posting: the plan alone is never enough (the rule for every post)
+const S7 = 'cmoff' + run, c7 = await mkClient('off');
+const p7 = await livePost(c7, S7, [{ text: 'Plan only, not switched on', after_min: 0 }], false);
+await tick();
+ok('a plan that is not switched on gets the reminder and nothing is posted', (await fakeComments(S7)).length === 0 && plan(p7)[0].done_at === null && notes(p7).some((t) => /is due now/.test(t)), [plan(p7), notes(p7)]);
+const p7b = (await call(tab, 'POST', '/posts', { title: 'Cm own off ' + run, body: 'Own post, comments not switched on ' + Math.random(), for_founder: 'Tabish' })).j.id;
+await call(tab, 'PUT', '/posts/' + p7b + '/comment-plan', { comments: [{ text: 'Own plan only', after_min: 0 }] });
+ok('Tabish post goes out', (await call(tab, 'POST', '/posts/' + p7b + '/publish', {})).s === 200);
+await tick();
+ok('his comment is not posted by itself either: it is the reminder only', (await fakeComments(S6)).length === 1 && plan(p7b)[0].done_at === null, plan(p7b));
+
+// ---- 8. a client post is switched on but the approval is not of the current draft: the reminder only
+const S8 = 'cmstale' + run, c8 = await mkClient('stale');
+const p8 = await livePost(c8, S8, [{ text: 'Approved draft was another one', after_min: 600 }]);
+sql("UPDATE posts SET approved_version = 0 WHERE id = '" + p8 + "'");
+sql("UPDATE post_comment_plan SET after_min = 0 WHERE post_id = '" + p8 + "'");
+await tick();
+ok('without her approval of the current draft nothing is posted by itself', (await fakeComments(S8)).length === 0 && plan(p8)[0].done_at === null, plan(p8));
+
+// ---- 9. the switch is a yes or no, and the client sees it
+let r = await call(tab, 'PUT', '/posts/' + (await call(tab, 'POST', '/posts', { title: 'Cm sw ' + run, body: 'x', client_id: c8 })).j.id + '/comment-plan', { comments: [], auto: 'yes' });
+ok('the switch must be yes or no', r.s === 400, r);
+const p9 = (await call(tab, 'POST', '/posts', { title: 'Cm link ' + run, body: 'Link post ' + Math.random(), client_id: c8 })).j.id;
+await call(tab, 'PUT', '/posts/' + p9 + '/comment-plan', { comments: [{ text: 'Hello', after_min: 5 }], auto: true });
+await call(tab, 'PATCH', '/posts/' + p9, { status: 'review' });
+const lk = await call(tab, 'POST', '/posts/' + p9 + '/link', {});
+const token = String(lk.j.url || lk.j.path || '').split('/').pop();
+r = await call('', 'GET', '/review/' + token);
+ok('the approval link tells the client the comments may be posted by themselves', r.s === 200 && r.j.comments_auto === true, r.j && Object.keys(r.j));
+r = await call(tab, 'GET', '/posts/' + p9); ok('the editor knows the switch is on', r.s === 200 && Number(r.j.post.auto_comments) === 1, r.j.post && r.j.post.auto_comments);
 
 done('auto comments');
