@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.19', date: '1 Dec 2026', title: 'Analytics, one block at a time',
+    what: 'Analytics is no longer one long page of twelve boxes. Pick Everyone or one person at the top, then one of six pills: Today, Posts, Leads, Tasks, Clients or Other. Only that block shows, across the full width.',
+    does: 'Each pill shows a red number when something needs us (late tasks, overdue follow-ups, live posts without numbers, overdue check-ins, unread inbox). Each block starts with four big numbers, red when late, green when on track. Today shows each person\'s watchlist comments as a progress bar. Posts lists the live posts that still need numbers first, with Add numbers right there. The explainer lines sit behind What is this?. On a phone the tables turn into cards, so nothing is cut off or scrolls sideways. The pill you used last opens next time on that device.',
+    friction: 'You open Analytics and see what needs you, not a wall of numbers.',
+    where: 'Analytics in the Daily menu, on phone, tablet and computer.' },
   { v: '1.9.18', date: '1 Dec 2026', title: 'A calmer Posts screen',
     what: 'The Numbers strip above Posts is gone. The header now says in one line what needs us, what is past its date and what is due in the next 7 days. The five filters are tiles that hold the counts, so each number shows once. The View as switch (Back end or Client door) is gone from the menu.',
     does: 'Work to do sits first in each person, with a coloured edge: blue needs us, amber waits on the client, green is approved or scheduled, red is past its date. Live posts fold to three per person with a Show more button. On a computer a panel on the right shows Coming up (the next 7 days, past their date first) and Live (posts that went live in the last 30 days, with All numbers). On a phone the tiles fit in one row and the status sits under each title.',
