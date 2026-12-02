@@ -1,6 +1,8 @@
 // site 1.0.0: the launch page. Opening animation, the countdown and the launch list form.
 // The page is complete without this script; it only adds motion, the live clock and sending the form.
+// site 1.1.0: the hook loader plays first (hookline.js), then the page opening.
 import { countdown } from './countdown.js';
+import { valuesAt, makeSwing, frame, lockupScale, INTRO_AT, END } from './hookline.js';
 
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -53,7 +55,12 @@ if (!reduce) requestAnimationFrame(loop);
 
 /* ---- the hook: draws in, catches, the feed stops ---- */
 const mark = $('mark'), outline = $('outline');
-if (!reduce && mark.animate) {
+const canAnimate = !reduce && !!mark.animate;
+function holdIntro() { if (canAnimate) stage.classList.add('intro'); }   // the page waits, still and hidden, under the loader
+let introStarted = false;
+function startIntro() {
+  if (introStarted) return; introStarted = true;
+  if (!canAnimate) { stage.classList.add('ready'); return; }
   stage.classList.add('intro');
   const len = outline.getTotalLength();
   outline.style.strokeDasharray = len; outline.style.strokeDashoffset = len;
@@ -76,8 +83,53 @@ if (!reduce && mark.animate) {
   }, 1650);
   setTimeout(() => word.classList.add('in'), 1950);
   setTimeout(() => { rest.classList.add('in'); stage.classList.add('ready'); }, 2550);
-} else {
-  stage.classList.add('ready');
+}
+
+/* ---- site 1.1.0: the hook loader (hookline.js has the timeline and the physics) ----
+   Once per visit, not with reduced motion. Tap, click or any key skips to the lift. */
+const ld = $('ld');
+let seen = false;
+try { seen = sessionStorage.getItem('uns-loader') === '1'; } catch { /* storage blocked: show it */ }
+if (!ld || !canAnimate || seen) { if (ld) ld.remove(); startIntro(); }
+else runLoader();
+
+function runLoader() {
+  try { sessionStorage.setItem('uns-loader', '1'); } catch { /* fine */ }
+  ld.classList.add('run');                                  // the script is here: no need for the fade-out safety net
+  holdIntro();
+  const sheet = $('ld-sheet'), lock = $('ld-lock'), word = $('ld-word'), lmk = $('ld-mk'), wire = $('ld-wire'), line = $('ld-line'), clip = $('ld-clip');
+  const hook = $('ld-hook'), hookB = $('ld-hookb');
+  const P = makeSwing(); let E = null;
+  function measure() {
+    const W = innerWidth, H = innerHeight, MS = lockupScale(W, H);
+    ld.style.setProperty('--ms', MS);
+    wire.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const r = lmk.getBoundingClientRect();
+    E = { W, H, MS, MX: r.left + r.width * 13 / 60, MY: r.top + r.height * 13 / 82 };
+  }
+  measure(); addEventListener('resize', measure);
+  let t0 = performance.now(), offset = 0, done = false;
+  function skip() { const t = (performance.now() - t0) / 1000 + offset; if (t < 7.0) offset += 7.0 - t; }   // jump to the catch, then the lift plays
+  addEventListener('pointerdown', skip); addEventListener('keydown', skip);
+  function draw(now) {
+    if (done) return;
+    const t = (now - t0) / 1000 + offset, f = frame(valuesAt(t), P, E, t);
+    lock.style.opacity = f.show; word.style.opacity = 1 - f.txt; word.style.transform = 'translateX(' + (10 * f.txt).toFixed(1) + 'px)';
+    lmk.style.transform = 'translateY(' + (2.5 * f.bob).toFixed(2) + 'px)'; lmk.style.visibility = f.hook.show || f.gone ? 'hidden' : 'visible';
+    sheet.style.transform = 'translate3d(0,' + f.sheetY.toFixed(1) + 'px,0)';
+    line.setAttribute('points', f.points.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '));
+    clip.style.display = f.clip.show ? '' : 'none'; clip.setAttribute('cx', f.clip.x.toFixed(1)); clip.setAttribute('cy', f.clip.y.toFixed(1));
+    const tf = 'translate3d(' + (f.hook.x - 11).toFixed(1) + 'px,' + (f.hook.y - 11).toFixed(1) + 'px,0) rotate(' + f.hook.rot.toFixed(2) + 'deg) scale(' + f.hook.scale.toFixed(3) + ')';
+    hook.style.transform = tf; hookB.style.transform = tf;
+    hook.style.visibility = f.hook.show ? 'visible' : 'hidden';
+    hookB.style.visibility = f.hook.show && f.hook.tucked ? 'visible' : 'hidden';
+    hook.style.clipPath = f.hook.tucked ? 'inset(0 23.6px 0 0)' : 'none';   // the stem in front of the screen, the point behind it
+    hookB.style.clipPath = 'inset(0 0 0 26.4px)';
+    if (t >= INTRO_AT) startIntro();
+    if (t >= END) { done = true; removeEventListener('pointerdown', skip); removeEventListener('keydown', skip); removeEventListener('resize', measure); ld.remove(); return; }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
 }
 
 /* ---- the countdown ---- */
