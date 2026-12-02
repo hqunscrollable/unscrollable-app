@@ -1,6 +1,6 @@
 import {
   randomHex, sha256hex, safeEqual, hashPassword, newSalt, ITERATIONS,
-  encryptSecret, decryptSecret, newTotpSecret, verifyTotp
+  encryptSecret, decryptSecret, newTotpSecret, totpStep
 } from './crypto.js';
 import { notify } from './discord.js';
 import { fldStage } from './stages.js';
@@ -31,7 +31,11 @@ const TZ = 'Asia/Karachi';             // assumption: the founders' working day.
 const SESSION_DAYS = 30;
 const COOKIE = 'uns_app';
 const TRUST_COOKIE = 'uns_dev', TRUST_DAYS = 30;     // remembered device: skips the authenticator code, never the password
-const LOCK_AFTER = 5, LOCK_MINUTES = 15;
+// 1.9.23: the account lock is above the per-address limit, so one stranger with 5 tries can no longer lock a founder out.
+const LOCK_AFTER = 10, LOCK_MINUTES = 15;
+const TRY_PER_ID = 5, TRY_MINUTES = 15;            // sign-in tries per address and ID
+const FORGOT_PER_IP_HOUR = 5, RESET_FAILS = 20;    // forgot password per address per hour, wrong reset links per address per 15 minutes
+const PW_TRIES = 5;                                // wrong current passwords per person per 15 minutes (setup, change password, codes, email)
 const PUBLIC_PAGES = new Set(['/app/door.js', '/app/door.css', '/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/js/feed.js', '/app/js/calview.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
   '/app/sw.js', '/app/favicon.svg', '/app/icon-180.png', '/app/icon-192.png', '/app/icon-512.png', '/app/icon-maskable-512.png', '/app/manifest.webmanifest']);
 const OWNERS = ['Tabish', 'Ali', 'Mehak'];
@@ -184,9 +188,15 @@ function passwordProblem(pw, loginId) {
 // ---------- auth routes ----------
 async function login(env, req) {
   const b = await readJson(req);
-  const loginId = String(b.login_id || '').trim().toLowerCase().slice(0, 60);
-  const pw = String(b.password || '');
   const generic = () => bad('Wrong ID, password or code.', 401);
+  const wait = () => json({ error: 'Too many tries. Wait and try again.' }, 429);
+  // a list or an object is never an ID or a password (a list of one ID used to be read as that ID)
+  if (typeof b.login_id !== 'string' || typeof b.password !== 'string') { await hashPassword('', newSalt()); return generic(); }
+  const loginId = b.login_id.trim().toLowerCase().slice(0, 60);
+  const pw = b.password;
+  // 1.9.23: 5 tries per address and ID, counted before any other work, the same for IDs that do not exist
+  const tryKey = (await sha256hex((await ipKey(req)) + '|' + loginId)).slice(0, 32);
+  if (await addTry(env, 'login', tryKey, TRY_MINUTES) > TRY_PER_ID) { await hashPassword(pw, newSalt()); return wait(); }
   const u = await env.DB.prepare(
     `SELECT u.id, u.name, u.active, c.* FROM users u JOIN credentials c ON c.user_id = u.id WHERE u.login_id = ?`)
     .bind(loginId).first();
@@ -196,7 +206,7 @@ async function login(env, req) {
   }
   if (u.locked_until && u.locked_until > nowIso()) {
     await hashPassword(pw, newSalt());
-    return json({ error: 'Too many tries. Wait and try again.' }, 429);
+    return wait();
   }
   const ok = safeEqual(await hashPassword(pw, u.salt, u.iterations), u.password_hash);
   let codeOk = true, trusted = false, usedRecovery = false;
@@ -204,13 +214,16 @@ async function login(env, req) {
     const n = normCode(b.code);
     if (await trustedValid(env, u.id, cookieOf(req, TRUST_COOKIE))) trusted = true;
     else if (isRecovery(n)) { codeOk = await useRecoveryCode(env, u.id, n); usedRecovery = codeOk; }
-    else codeOk = await verifyTotp(await decryptSecret(u.totp_secret_enc, env.TOTP_KEY), b.code);
+    else codeOk = await useTotp(env, u, b.code);
   }
   if (!ok || !codeOk) {
     await countFailure(env, u, loginId, null);   // shared with the LinkedIn code step (1.9.3)
     return generic();
   }
-  await env.DB.prepare('UPDATE credentials SET failed_count = 0, locked_until = NULL WHERE user_id = ?').bind(u.id).run();
+  await env.DB.batch([
+    env.DB.prepare('UPDATE credentials SET failed_count = 0, locked_until = NULL WHERE user_id = ?').bind(u.id),
+    env.DB.prepare("DELETE FROM auth_tries WHERE kind = 'login' AND k = ?").bind(tryKey)
+  ]);
   if (u.must_reset) return json({ must_reset: true, error: 'Your password has to be set first. Open the setup link Tabish sent you, or ask him for a new one.' }, 403);
   const cookies = [await startSession(env, req, u.id)];
   if (u.totp_enabled && !trusted && b.remember === true) cookies.push(await trustDevice(env, req, u.id));
@@ -230,11 +243,19 @@ async function logout(env, req) {
   return json({ ok: true }, 200, { 'set-cookie': clearCookie });
 }
 
+// 1.9.23: the current password, checked with a limit, so a stolen session cannot guess it over and over.
+// Gives null when right, or the answer to send back.
+async function currentPwProblem(env, user, cred, given) {
+  const k = 'u:' + user.id;
+  if (await addTry(env, 'pw', k, TRY_MINUTES) > PW_TRIES) return json({ error: 'Too many tries. Wait and try again.' }, 429);
+  if (!cred || typeof given !== 'string' || !safeEqual(await hashPassword(given, cred.salt, cred.iterations), cred.password_hash)) return bad('Current password is wrong.', 403);
+  await env.DB.prepare("DELETE FROM auth_tries WHERE kind = 'pw' AND k = ?").bind(k).run();
+  return null;
+}
 async function changePassword(env, user, req) {
   const b = await readJson(req);
   const cred = await env.DB.prepare('SELECT * FROM credentials WHERE user_id = ?').bind(user.id).first();
-  if (!safeEqual(await hashPassword(String(b.current || ''), cred.salt, cred.iterations), cred.password_hash))
-    return bad('Current password is wrong.', 403);
+  const cp = await currentPwProblem(env, user, cred, b.current); if (cp) return cp;
   const p = passwordProblem(b.new, user.login_id); if (p) return bad(p);
   const salt = newSalt();
   await env.DB.prepare('UPDATE credentials SET password_hash=?, salt=?, iterations=?, updated_at=? WHERE user_id=?')
@@ -250,11 +271,13 @@ async function changePassword(env, user, req) {
 
 async function resetWithToken(env, req) {
   const b = await readJson(req);
+  const ik = await ipKey(req);
+  if (await countTries(env, 'reset', ik, TRY_MINUTES) >= RESET_FAILS) return json({ error: 'Too many tries. Wait and try again.' }, 429);
   const th = await sha256hex(String(b.token || ''));
   const row = await env.DB.prepare(
     'SELECT r.user_id, u.login_id FROM reset_tokens r JOIN users u ON u.id = r.user_id WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > ?')
     .bind(th, nowIso()).first();
-  if (!row) return bad('This link is not valid any more.', 400);
+  if (!row) { await addTry(env, 'reset', ik, TRY_MINUTES); return bad('This link is not valid any more.', 400); }
   const p = passwordProblem(b.password, row.login_id); if (p) return bad(p);
   const salt = newSalt();
   await env.DB.batch([
@@ -274,6 +297,8 @@ async function forgot(env, req, ctx) {
   const b = await readJson(req);
   const loginId = String(b.login_id || '').trim().toLowerCase().slice(0, 60);
   const done = () => json({ ok: true });
+  // 1.9.23: 5 requests per address per hour, so one address cannot use up the hourly budget for everyone
+  if (await addTry(env, 'forgot', await ipKey(req), 60) > FORGOT_PER_IP_HOUR) return done();
   if (!loginId) return done();
   const u = await env.DB.prepare('SELECT id, login_id, name, email, active FROM users WHERE login_id = ?').bind(loginId).first();
   if (!u || !u.active || !emailOk(u.email)) return done();
@@ -300,7 +325,7 @@ async function forgot(env, req, ctx) {
 async function setMyEmail(env, user, req) {
   const b = await readJson(req);
   const cred = await env.DB.prepare('SELECT * FROM credentials WHERE user_id = ?').bind(user.id).first();
-  if (!safeEqual(await hashPassword(String(b.current || ''), cred.salt, cred.iterations), cred.password_hash)) return bad('Current password is wrong.', 403);
+  const cp = await currentPwProblem(env, user, cred, b.current); if (cp) return cp;
   const e = String(b.email || '').trim().toLowerCase();
   if (e && !emailOk(e)) return bad('That email address does not look right.');
   await env.DB.prepare('UPDATE users SET email = ?, google_sub = NULL WHERE id = ?').bind(e || null, user.id).run();
@@ -349,21 +374,32 @@ async function adminResetLink(env, user, req) {
   return json({ path: `/app/reset.html#${tok}`, expires_minutes: 60 });
 }
 
-async function twofaSetup(env, user) {
+// 1.9.23: setup never turns two-factor off. The new secret waits in totp_pending_enc until its first code is typed.
+// When two-factor is already on, changing the authenticator needs the current password.
+async function twofaSetup(env, user, req) {
+  const b = await readJson(req);
+  const cred = await env.DB.prepare('SELECT * FROM credentials WHERE user_id = ?').bind(user.id).first();
+  if (!cred) return bad('Not allowed.', 403);
+  if (cred.totp_enabled) { const cp = await currentPwProblem(env, user, cred, b.current); if (cp) return cp; }
   const secret = newTotpSecret();
-  await env.DB.prepare('UPDATE credentials SET totp_secret_enc=?, totp_enabled=0 WHERE user_id=?')
+  await env.DB.prepare('UPDATE credentials SET totp_pending_enc = ? WHERE user_id = ?')
     .bind(await encryptSecret(secret, env.TOTP_KEY), user.id).run();
   const label = encodeURIComponent('Unscrollable:' + user.login_id);
   return json({ secret, uri: `otpauth://totp/${label}?secret=${secret}&issuer=Unscrollable&digits=6&period=30` });
 }
 async function twofaEnable(env, user, req) {
   const b = await readJson(req);
-  const c = await env.DB.prepare('SELECT totp_secret_enc FROM credentials WHERE user_id=?').bind(user.id).first();
-  if (!c || !c.totp_secret_enc) return bad('Start setup first.');
-  if (!(await verifyTotp(await decryptSecret(c.totp_secret_enc, env.TOTP_KEY), b.code))) return bad('That code is wrong.', 400);
-  await env.DB.prepare('UPDATE credentials SET totp_enabled=1 WHERE user_id=?').bind(user.id).run();
+  const c = await env.DB.prepare('SELECT totp_pending_enc, totp_enabled FROM credentials WHERE user_id=?').bind(user.id).first();
+  if (!c || !c.totp_pending_enc) return bad('Start setup first.');
+  const step = await totpStep(await decryptSecret(c.totp_pending_enc, env.TOTP_KEY), b.code);
+  if (step === null) return bad('That code is wrong.', 400);
+  // only the request that moves the waiting secret in goes on, so two at once make one set of recovery codes
+  const moved = await env.DB.prepare('UPDATE credentials SET totp_secret_enc = totp_pending_enc, totp_pending_enc = NULL, totp_enabled = 1, totp_last_step = ? WHERE user_id = ? AND totp_pending_enc = ?')
+    .bind(step, user.id, c.totp_pending_enc).run();
+  if (!(moved.meta && moved.meta.changes > 0)) return bad('Start setup first.');
   const codes = await makeRecoveryCodes(env, user.id);
-  await log(env, user.login_id, '2fa_enabled', 'user', user.id);
+  await log(env, user.login_id, c.totp_enabled ? '2fa_changed' : '2fa_enabled', 'user', user.id);
+  if (c.totp_enabled) await notify(env, 'alerts', `${user.name} changed their authenticator app.`);
   return json({ ok: true, codes });
 }
 // New recovery codes replace every old one. Needs the current password, so a stolen session cannot read or reset them.
@@ -371,7 +407,7 @@ async function recoveryNew(env, user, req) {
   const b = await readJson(req);
   const cred = await env.DB.prepare('SELECT * FROM credentials WHERE user_id = ?').bind(user.id).first();
   if (!cred || !cred.totp_enabled) return bad('Turn on two-factor first.');
-  if (!safeEqual(await hashPassword(String(b.current || ''), cred.salt, cred.iterations), cred.password_hash)) return bad('Current password is wrong.', 403);
+  const cp = await currentPwProblem(env, user, cred, b.current); if (cp) return cp;
   const codes = await makeRecoveryCodes(env, user.id);
   await log(env, user.login_id, 'recovery_codes_made', 'user', user.id);
   return json({ ok: true, codes });
@@ -1634,6 +1670,27 @@ const noIndex = (res) => { res.headers.set('x-robots-tag', 'noindex, nofollow');
 const FAIL_LIMIT = 30;   // wrong link guesses per address per minute
 
 async function ipKey(req) { return (await sha256hex('ip:' + (req.headers.get('cf-connecting-ip') || 'local'))).slice(0, 32); }
+// 1.9.23: tries per address (hashed). The row goes in and is counted in one step, so tries sent at once cannot all slip through.
+async function addTry(env, kind, k, minutes) {
+  const now = Date.now();
+  const r = await env.DB.batch([
+    env.DB.prepare('INSERT INTO auth_tries(k, kind, at) VALUES (?, ?, ?)').bind(k, kind, new Date(now).toISOString()),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM auth_tries WHERE kind = ? AND k = ? AND at > ?').bind(kind, k, new Date(now - minutes * 60000).toISOString()),
+    env.DB.prepare('DELETE FROM auth_tries WHERE at < ?').bind(new Date(now - 86400000).toISOString())
+  ]);
+  return r[1].results[0].n;
+}
+async function countTries(env, kind, k, minutes) {
+  const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM auth_tries WHERE kind = ? AND k = ? AND at > ?').bind(kind, k, new Date(Date.now() - minutes * 60000).toISOString()).first();
+  return r ? r.n : 0;
+}
+// A two-factor code works once: its 30 second step is written only when newer than the last one used.
+async function useTotp(env, u, code) {
+  const step = await totpStep(await decryptSecret(u.totp_secret_enc, env.TOTP_KEY), code);
+  if (step === null) return false;
+  const r = await env.DB.prepare('UPDATE credentials SET totp_last_step = ? WHERE user_id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)').bind(step, u.id, step).run();
+  return !!(r.meta && r.meta.changes > 0);
+}
 async function reviewFail(env, req) {
   const k = await ipKey(req), since = new Date(Date.now() - 60000).toISOString();
   const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM public_hits WHERE ip_hash = ? AND at > ?').bind(k, since).first();
@@ -2772,10 +2829,15 @@ async function postPublish(env, user, ctx, pid, req) {
   return json({ ok: true, url: link, first_comment: c.post.first_comment || null });
 }
 // Wrong password or wrong code: one count toward the same lock. Returns true when this try locked the account.
+// 1.9.23: counted in the database in one step, so tries sent at the same moment each count; only one of them writes the lock.
 async function countFailure(env, u, actor, via) {
-  const n = u.failed_count + 1;
-  const lock = n >= LOCK_AFTER ? new Date(Date.now() + LOCK_MINUTES * 60000).toISOString() : null;
-  await env.DB.prepare('UPDATE credentials SET failed_count = ?, locked_until = ? WHERE user_id = ?').bind(lock ? 0 : n, lock, u.id).run();
+  const row = await env.DB.prepare('UPDATE credentials SET failed_count = failed_count + 1 WHERE user_id = ? RETURNING failed_count').bind(u.id).first();
+  let lock = null;
+  if (row && row.failed_count >= LOCK_AFTER) {
+    const until = new Date(Date.now() + LOCK_MINUTES * 60000).toISOString();
+    const r = await env.DB.prepare('UPDATE credentials SET failed_count = 0, locked_until = ? WHERE user_id = ? AND failed_count >= ?').bind(until, u.id, LOCK_AFTER).run();
+    if (r.meta && r.meta.changes > 0) lock = until;
+  }
   await log(env, actor, 'login_failed', 'user', u.id, [via, lock ? 'locked' : null].filter(Boolean).join(', ') || null);
   if (lock) await notify(env, 'alerts', `Sign-in locked for ${u.name} after ${LOCK_AFTER} failed tries.`);
   return !!lock;
@@ -2964,7 +3026,7 @@ async function liTwoFactor(env, req) {
   const n = normCode(b.code);
   let codeOk = false, usedRecovery = false;
   if (isRecovery(n)) { codeOk = await useRecoveryCode(env, u.id, n); usedRecovery = codeOk; }
-  else codeOk = await verifyTotp(await decryptSecret(u.totp_secret_enc, env.TOTP_KEY), b.code);
+  else codeOk = await useTotp(env, u, b.code);
   if (!codeOk) {
     if (await countFailure(env, u, u.login_id, 'linkedin code')) await env.DB.prepare('UPDATE linkedin_tickets SET used_at = ? WHERE ticket_hash = ?').bind(nowIso(), th).run();
     return bad('Wrong code.', 401);
@@ -3155,7 +3217,7 @@ async function route(req, env, ctx) {
     if (api === '/me' && method === 'GET') { const ck = user.claude ? null : await renewSession(env, req).catch(() => null); return json({ id: user.id, name: ownerOf(user), full_name: user.name, login_id: user.login_id, role: user.role, is_dev: !!user.is_dev, totp_enabled: !!user.totp_enabled, recovery_left: user.claude ? 0 : await recoveryLeft(env, user.id), ...(user.claude ? { email: null, seen_release: null } : (await env.DB.prepare('SELECT email, seen_release, avatar_v FROM users WHERE id = ?').bind(user.id).first()) || {}) }, 200, ck ? { 'set-cookie': ck } : {}); }
     if (api === '/logout' && method === 'POST') return logout(env, req);
     if (api === '/password' && method === 'POST') return changePassword(env, user, req);
-    if (api === '/2fa/setup' && method === 'POST') return twofaSetup(env, user);
+    if (api === '/2fa/setup' && method === 'POST') return twofaSetup(env, user, req);
     if (api === '/2fa/enable' && method === 'POST') return twofaEnable(env, user, req);
     if (api === '/2fa/recovery' && method === 'POST') return recoveryNew(env, user, req);
     if (api === '/2fa/forget-devices' && method === 'POST') return forgetDevices(env, user);

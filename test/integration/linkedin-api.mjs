@@ -185,10 +185,14 @@ r = await call('', 'POST', '/linkedin/2fa', { code: '123456' }); ok('code with n
 r = await call('uns_li2=' + 'e'.repeat(64), 'POST', '/linkedin/2fa', { code: await totpNow(T2) }); ok('code with a made-up ticket: refused', r.s === 401, r.s);
 for (const v of [null, 123456, ['1'], { a: 1 }, 'x'.repeat(5000)]) { r = await call(tk, 'POST', '/linkedin/2fa', { code: v }); ok('code = ' + JSON.stringify(v).slice(0, 12) + ': 400 or 401, never 500', r.s === 400 || r.s === 401, r.s); }
 r = await call(tk, 'POST', '/linkedin/2fa', { code: '000000' }); ok('wrong code: refused, no session', r.s === 401 && !pick({ headers: r.h }, 'uns_app'), r.s);
-r = await call(tk, 'POST', '/linkedin/2fa', { code: await totpNow(T2) });
+// the code used to turn two-factor on cannot be used again (1.9.23), so this is the next step's code
+const liCode = await totpNow(T2, Date.now() + 30000);
+r = await call(tk, 'POST', '/linkedin/2fa', { code: liCode });
 ok('right code: signed in', r.s === 200 && r.j.ok === true && !!pick({ headers: r.h }, 'uns_app'), r);
 const tSession = pick({ headers: r.h }, 'uns_app');
 r = await call(tSession, 'GET', '/me'); ok('that session is the two-factor person', r.j && r.j.login_id === T.login, r.j);
+r = await signIn(subT);
+r = await call(r.ticket, 'POST', '/linkedin/2fa', { code: liCode }); ok('the same code on a new ticket: refused (a code works once)', r.s === 401 && !pick({ headers: r.h }, 'uns_app'), r.s);
 r = await call(tk, 'POST', '/linkedin/2fa', { code: await totpNow(T2) }); ok('ticket replay: refused', r.s === 401, r.s);
 r = await signIn(subT); tk = r.ticket;
 r = await call(tk, 'POST', '/linkedin/2fa', { code: recov[0], remember: true });
@@ -201,8 +205,8 @@ sql("UPDATE linkedin_tickets SET expires_at = '2000-01-01T00:00:00.000Z' WHERE u
 r = await call(tk, 'POST', '/linkedin/2fa', { code: await totpNow(T2) }); ok('expired ticket: refused', r.s === 401, r.s);
 r = await signIn(subT); tk = r.ticket;
 const tries = [];
-for (let i = 0; i < 5; i++) tries.push((await call(tk, 'POST', '/linkedin/2fa', { code: '000000' })).s);
-ok('five wrong codes: the last one locks', tries.slice(0, 4).every((s) => s === 401) && (tries[4] === 401 || tries[4] === 429), tries);
+for (let i = 0; i < 10; i++) tries.push((await call(tk, 'POST', '/linkedin/2fa', { code: '000000' })).s);
+ok('ten wrong codes: the last one locks (1.9.23: the lock moved from 5 to 10)', tries.slice(0, 9).every((s) => s === 401) && (tries[9] === 401 || tries[9] === 429), tries);
 r = await call(tk, 'POST', '/linkedin/2fa', { code: await totpNow(T2) }); ok('locked: even the right code is refused', r.s === 429 || r.s === 401, r.s);
 r = await login(T.login); ok('wrong LinkedIn codes count toward the same lock as passwords', r.status === 429, r.status);
 r = await signIn(subT); ok('locked person: LinkedIn sign-in refused too', r.loc === L('/app/login.html#li=locked') && !r.session, r.loc);
@@ -210,7 +214,7 @@ logs = sql("SELECT action, detail FROM activity_log WHERE actor = '" + T.login +
 ok('wrong LinkedIn codes are logged as failed sign-ins', /login_failed/.test(logs), logs);
 
 // ---- more two-factor attacks (security pass)
-sql("UPDATE credentials SET locked_until = NULL, failed_count = 0 WHERE user_id = '" + T.id + "'");
+sql("UPDATE credentials SET locked_until = NULL, failed_count = 0, totp_last_step = NULL WHERE user_id = '" + T.id + "'");
 r = await signIn(subT); tk = r.ticket;
 const code = await totpNow(T2);
 const pair = await Promise.all([call(tk, 'POST', '/linkedin/2fa', { code }), call(tk, 'POST', '/linkedin/2fa', { code })]);

@@ -1,11 +1,11 @@
 {
   "updated": "2026-12-02",
   "live": "1.9.22",
-  "built": "1.9.22",
+  "built": "1.9.23",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] 1.9.23 Sign-in hardening is built on branch security-signin, with migration 0031 (two new columns, one new table). Deploy only when Tabish says go. After deploy: sign in once with your code to check.",
     "1.9.22 is live: open Inspiration, tap a visual, try Computer and Phone. 1.9.21 is live: tag this week's posts (post editor, Details, Funnel stage) and check Calendar, Week.",
-    "[main] 1.9.20 Download the creative is built on branch download-creative (no migration). Deploy only when Tabish says go, after a preview.",
     "1.9.19 and 1.9.18 are live: open Analytics on phone and computer (tap the six pills, try Add numbers on one post), and Posts in light and dark.",
     "1.9.18 is live: open Posts on phone and computer (light and dark) and check the menu has no View as.",
     "1.9.17 is live: try it on one real post. Plan a comment, switch on Post these comments by themselves, publish, and see whether LinkedIn takes it (if not, the Inbox says LinkedIn does not let the app post comments yet).",
@@ -29,7 +29,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.22 is live (2 Dec 2026): Inspiration in rows, with the visual small on the right and a tap to see the post at LinkedIn size. 1.9.21 Funnel stages went live earlier the same day.",
+  "right_now": "[main] 1.9.23 Sign-in hardening is built and fully tested, waiting for Tabish to say go. 1.9.22 Inspiration in rows is live.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -472,6 +472,11 @@
       "name": "Inspiration in rows: small visual on the right, tap to see the post at LinkedIn size (computer or phone)",
       "state": "Deployed",
       "ver": "1.9.22"
+    },
+    {
+      "name": "Sign-in hardening: two-factor cannot be switched off with a stolen session, a code works once, limits per address on sign-in, forgot password and reset links",
+      "state": "Built",
+      "ver": "1.9.23"
     }
   ],
   "risks": [
@@ -485,6 +490,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "[main] 1.9.23 built (2 Dec 2026): Sign-in hardening. Setting up two-factor no longer turns it off: the new authenticator waits until its first code, and changing it while on needs the password. A two-factor code works once. Wrong tries sent at once all count. 5 tries per address and ID, then wait 15 minutes, the same answer for IDs that do not exist. The account lock moved from 5 to 10 tries, so a stranger cannot lock a founder out. A login ID sent as a list is refused. Limits per address on forgot password (5 an hour) and wrong reset links (20 per 15 minutes). The current password can be guessed 5 times per 15 minutes on any page that asks for it. Migration 0031. Tests written first and seen failing.",
     "1.9.22 live (2 Dec 2026, version f1ccbe8e): Inspiration in rows. No migration. Live database backed up to E: first. Full npm test green before deploy (344 unit, 1807 API checks).",
     "[main] 1.9.22 built (2 Dec 2026): Inspiration in rows. One post per row, the visual small on the right in its real shape, tap it (or See it as on LinkedIn) to open the post in the LinkedIn feed card at 555 pixels (computer) or phone size. No migration. Previewed first on a local copy with the 6 real saved posts. Unit test test/unit/insview.test.mjs (8) and 12 new checks in test/integration/inspiration-api.mjs; the new screen checks were seen failing on the 1.9.21 code, then passing.",
     "1.9.21 live (2 Dec 2026, version 4da9d9cc): Funnel stages. Migration 0030 applied. Live database backed up to E: first. Full npm test green before deploy (336 unit, 1795 API checks).",

@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.23', date: '2 Dec 2026', title: 'Safer sign-in',
+    what: 'A set of fixes to how you sign in and to two-factor. Nothing looks different.',
+    does: 'Two-factor can no longer be switched off by someone who only has your open session. A code from your authenticator works once. After 5 wrong tries from one place, that place waits 15 minutes, while you can still sign in from your own phone or laptop. Forgot password and reset links have limits too.',
+    friction: 'None for you. It makes it much harder for a stranger to guess their way in or to lock you out.',
+    where: 'The sign-in page and My account, Two-factor. If you ever see Too many tries, wait 15 minutes.' },
   { v: '1.9.22', date: '2 Dec 2026', title: 'Inspiration in rows, and big at LinkedIn size',
     what: 'Inspiration now shows one saved post per row. The text is on the left and the visual sits small on the right, in its real shape.',
     does: 'Tap the visual, or See it as on LinkedIn, and the post opens big in a LinkedIn card: 555 pixels wide like the feed on a computer, or switch to Phone to see it like the LinkedIn app. The text cuts off with see more, just like LinkedIn. Close, Escape or a tap outside closes it.',
