@@ -1,10 +1,10 @@
 {
   "updated": "2026-12-02",
-  "live": "1.9.20",
+  "live": "1.9.21",
   "built": "1.9.21",
   "next": "Phase 4",
   "pending_on_pc": [
-    "[main] 1.9.21 Funnel stages is built on branch funnel-stages, with migration 0030 (one new column, stage, on posts). Deploy only when Tabish says go, after a preview. Site 1.1.0 (launch page hook loader) is also built and not live.",
+    "1.9.21 is live: tag this week's posts in the post editor (Details, Funnel stage), then open Calendar, Week and check This week's mix. Site 1.1.0 (launch page hook loader) is built and not live.",
     "[main] 1.9.20 Download the creative is built on branch download-creative (no migration). Deploy only when Tabish says go, after a preview.",
     "1.9.19 and 1.9.18 are live: open Analytics on phone and computer (tap the six pills, try Add numbers on one post), and Posts in light and dark.",
     "1.9.18 is live: open Posts on phone and computer (light and dark) and check the menu has no View as.",
@@ -29,7 +29,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.19 is live (1 Dec 2026): Analytics in pills, one block at a time. 1.9.18 (calmer Posts screen, View as removed) and 1.9.17 (planned comments post by themselves, migration 0029) went live earlier the same day.",
+  "right_now": "1.9.21 is live (2 Dec 2026): Funnel stages on posts (Attract, Nurture, Close), stage dots and This week's mix on the calendar. Migration 0030 applied. 1.9.20 Download the creative went live earlier the same day.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -459,7 +459,7 @@
     },
     {
       "name": "Funnel stages on posts (Attract, Nurture, Close), stage dots and This week's mix on the calendar",
-      "state": "Built, not deployed",
+      "state": "Deployed",
       "ver": "1.9.21"
     },
     {
@@ -480,6 +480,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.21 live (2 Dec 2026, version 4da9d9cc): Funnel stages. Migration 0030 applied. Live database backed up to E: first. Full npm test green before deploy (336 unit, 1795 API checks).",
     "[main] 1.9.21 built (2 Dec 2026): Funnel stages. A post can be tagged Attract, Nurture or Close in the post editor or when scheduling from the calendar, live posts too. The calendar dot is the stage colour, the row says the stage, and Week shows This week's mix. Client door and approval link never get it. Migration 0030. Unit test test/unit/stages.test.mjs and API test test/integration/funnel-stages-api.mjs written first, seen failing, then passing (53 checks, security pass included).",
     "1.9.20 live (2 Dec 2026, version f27ce82c): Download the creative. No migration. Live database backed up first. Full npm test green after merging main (1742 checks).",
     "[main] 1.9.20 built (1 Dec 2026): Download the creative for founders and clients. Unit test test/unit/download.test.mjs and API test test/integration/download-api.mjs written first, seen failing, then passing. No migration.",
