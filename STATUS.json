@@ -1,11 +1,10 @@
 {
   "updated": "2026-12-02",
-  "live": "1.9.21",
+  "live": "1.9.22",
   "built": "1.9.22",
   "next": "Phase 4",
   "pending_on_pc": [
-    "[main] 1.9.22 Inspiration in rows is built on branch inspiration-rows (no migration).",
-    "1.9.21 is live: tag this week's posts in the post editor (Details, Funnel stage), then open Calendar, Week and check This week's mix. Site 1.1.0 (launch page hook loader) is built and not live.",
+    "1.9.22 is live: open Inspiration, tap a visual, try Computer and Phone. 1.9.21 is live: tag this week's posts (post editor, Details, Funnel stage) and check Calendar, Week.",
     "[main] 1.9.20 Download the creative is built on branch download-creative (no migration). Deploy only when Tabish says go, after a preview.",
     "1.9.19 and 1.9.18 are live: open Analytics on phone and computer (tap the six pills, try Add numbers on one post), and Posts in light and dark.",
     "1.9.18 is live: open Posts on phone and computer (light and dark) and check the menu has no View as.",
@@ -30,7 +29,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.21 is live (2 Dec 2026): Funnel stages on posts (Attract, Nurture, Close), stage dots and This week's mix on the calendar. Migration 0030 applied. 1.9.20 Download the creative went live earlier the same day.",
+  "right_now": "1.9.22 is live (2 Dec 2026): Inspiration in rows, with the visual small on the right and a tap to see the post at LinkedIn size. 1.9.21 Funnel stages went live earlier the same day.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -471,7 +470,7 @@
     },
     {
       "name": "Inspiration in rows: small visual on the right, tap to see the post at LinkedIn size (computer or phone)",
-      "state": "Built, not deployed",
+      "state": "Deployed",
       "ver": "1.9.22"
     }
   ],
@@ -486,6 +485,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.22 live (2 Dec 2026, version f1ccbe8e): Inspiration in rows. No migration. Live database backed up to E: first. Full npm test green before deploy (344 unit, 1807 API checks).",
     "[main] 1.9.22 built (2 Dec 2026): Inspiration in rows. One post per row, the visual small on the right in its real shape, tap it (or See it as on LinkedIn) to open the post in the LinkedIn feed card at 555 pixels (computer) or phone size. No migration. Previewed first on a local copy with the 6 real saved posts. Unit test test/unit/insview.test.mjs (8) and 12 new checks in test/integration/inspiration-api.mjs; the new screen checks were seen failing on the 1.9.21 code, then passing.",
     "1.9.21 live (2 Dec 2026, version 4da9d9cc): Funnel stages. Migration 0030 applied. Live database backed up to E: first. Full npm test green before deploy (336 unit, 1795 API checks).",
     "[main] 1.9.21 built (2 Dec 2026): Funnel stages. A post can be tagged Attract, Nurture or Close in the post editor or when scheduling from the calendar, live posts too. The calendar dot is the stage colour, the row says the stage, and Week shows This week's mix. Client door and approval link never get it. Migration 0030. Unit test test/unit/stages.test.mjs and API test test/integration/funnel-stages-api.mjs written first, seen failing, then passing (53 checks, security pass included).",
