@@ -1,9 +1,10 @@
 {
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "live": "1.9.22",
   "built": "1.9.22",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] site 1.1.1 Hook loader fix is built on branch hook-fix (site only, no migration, app untouched). Deploy only when Tabish says go: wrangler deploy -c site/wrangler.toml. After deploy: open unscrollable.studio on your phone in a private tab and watch the hook.",
     "1.9.22 is live: open Inspiration, tap a visual, try Computer and Phone. 1.9.21 is live: tag this week's posts (post editor, Details, Funnel stage) and check Calendar, Week.",
     "[main] 1.9.20 Download the creative is built on branch download-creative (no migration). Deploy only when Tabish says go, after a preview.",
     "1.9.19 and 1.9.18 are live: open Analytics on phone and computer (tap the six pills, try Add numbers on one post), and Posts in light and dark.",
@@ -464,7 +465,7 @@
     },
     {
       "name": "Launch page hook loader: a line clips into the hook in the UNS lockup, lowers it, catches the screen edge and lifts the screen to reveal the countdown page",
-      "state": "Built",
+      "state": "Live",
       "ver": "site 1.1.0",
       "note": "On unscrollable.studio, before the countdown page opens. A line is paid out from above the screen, swinging like a pendulum with a small wiggle, and its clip drops into the eye of the hook in the lockup; the word fades; the line lowers the hook past the bottom edge, brings it back up so the edge sits in the bend (stem in front, point behind), pulls taut and lifts the screen away; then the page plays its own hook opening. Dark, like the page. Once per visit, never with reduced motion, tap or any key skips to the lift. If the script fails the screen fades by itself after 3.5 s. No outside scripts (the page rules allow only its own): the timeline and physics are in site/public/launch/hookline.js, unit tested on eight screen sizes from 320x568 to 2560x1440, and checked in a browser at 320x568, 375x812, 768x1024, 1024x768, 1440x900 and 1920x1080. Designed in the UNS Hook Reveal artifact."
     },
@@ -472,6 +473,12 @@
       "name": "Inspiration in rows: small visual on the right, tap to see the post at LinkedIn size (computer or phone)",
       "state": "Deployed",
       "ver": "1.9.22"
+    },
+    {
+      "name": "Launch page hook loader fix: the line goes into the eye of the hook, the eye stays whole at the catch, the point hides behind the screen, and the line is smooth",
+      "state": "Built",
+      "ver": "site 1.1.1",
+      "note": "The three hook pictures in site/public/index.html now use viewBox 0 0 60 82. The symbol uns-mk already shifts itself by 18 3, so the old viewBox 18 3 60 82 shifted it twice and drew the hook about 12 px left of where the line ended. The line now has a point about every 5 px (up to 240) instead of 31 points, so its waves are round. Two new unit tests: the eye of every hook picture lands where launch.js aims the line, and the line has no gap over 8 px and no corner over 15 degrees."
     }
   ],
   "risks": [
@@ -485,6 +492,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "[main] site 1.1.1 built (3 Dec 2026): the hook on the launch page no longer looks crooked. The hook picture was drawn about 12 px left of where the line ended (a double viewBox), so the line landed in the middle of the U, the eye was cut in half at the catch and the point showed in front of the screen. The line is now drawn with a point every 5 px, so it no longer zig-zags. No migration. Tests written first and seen failing. Also corrected: site 1.1.0 is live (it was still marked Built).",
     "1.9.22 live (2 Dec 2026, version f1ccbe8e): Inspiration in rows. No migration. Live database backed up to E: first. Full npm test green before deploy (344 unit, 1807 API checks).",
     "[main] 1.9.22 built (2 Dec 2026): Inspiration in rows. One post per row, the visual small on the right in its real shape, tap it (or See it as on LinkedIn) to open the post in the LinkedIn feed card at 555 pixels (computer) or phone size. No migration. Previewed first on a local copy with the 6 real saved posts. Unit test test/unit/insview.test.mjs (8) and 12 new checks in test/integration/inspiration-api.mjs; the new screen checks were seen failing on the 1.9.21 code, then passing.",
     "1.9.21 live (2 Dec 2026, version 4da9d9cc): Funnel stages. Migration 0030 applied. Live database backed up to E: first. Full npm test green before deploy (336 unit, 1795 API checks).",

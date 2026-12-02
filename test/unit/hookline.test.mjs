@@ -64,3 +64,45 @@ test('the line hangs from just above the screen and has no nonsense in it', () =
   const f = frame(valuesAt(2), makeSwing(), env(375, 812), 2);
   assert.ok(f.points.length > 10 && f.points.every((p) => p.every(Number.isFinite)));
 });
+
+// site 1.1.1: the hook looked crooked. The drawn hook sat 12 px left of where the line ended, and the line was a zig-zag.
+import { readFileSync } from 'node:fs';
+const HTML = readFileSync(new URL('../../site/public/index.html', import.meta.url), 'utf8');
+const LAUNCH = readFileSync(new URL('../../site/public/launch/launch.js', import.meta.url), 'utf8');
+
+test('the eye of every drawn hook is where the line ends (13/60 across, 13/82 down the box)', () => {
+  // the symbol: its viewBox and the centre of its eye
+  const sym = HTML.match(/<symbol id="uns-mk" viewBox="([^"]+)">([\s\S]*?)<\/symbol>/);
+  assert.ok(sym, 'symbol found');
+  const [sx, sy, sw, sh] = sym[1].split(/\s+/).map(Number);
+  const eye = sym[2].match(/<circle[^>]*cx="([\d.]+)" cy="([\d.]+)" r="11"/);
+  const cx = Number(eye[1]) - sx, cy = Number(eye[2]) - sy;          // the eye inside the symbol's own box
+  // launch.js aims the line at this spot of each box
+  assert.ok(LAUNCH.includes('r.width * 13 / 60') && LAUNCH.includes('r.height * 13 / 82'));
+  assert.equal(cx / sw, 13 / 60); assert.equal(cy / sh, 13 / 82);
+  // each picture that uses the symbol: the symbol is placed at 0,0 of the picture, so its viewBox must start at 0 0
+  const uses = [...HTML.matchAll(/<svg[^>]*id="(ld-mk|ld-hookb|ld-hook)"[^>]*viewBox="([^"]+)"[^>]*>\s*<use href="#uns-mk"\/>/g)];
+  assert.equal(uses.length, 3, 'three hook pictures');
+  for (const [, id, vb] of uses) {
+    const [ox, oy, ow, oh] = vb.split(/\s+/).map(Number);
+    const fx = (cx * ow / sw - ox) / ow, fy = (cy * oh / sh - oy) / oh;   // where the eye lands, as a share of the box
+    assert.ok(Math.abs(fx - 13 / 60) < 1e-9 && Math.abs(fy - 13 / 82) < 1e-9, id + ' eye at ' + fx.toFixed(3) + ', ' + fy.toFixed(3));
+  }
+});
+
+test('the line is smooth while it is lowered: points close together and no sharp corners', () => {
+  for (const [W, H] of [[375, 812], [402, 870], [1440, 900]]) {
+    const F = run(env(W, H));
+    let worst = 0, gap = 0;
+    for (const f of F.filter((x) => x.t > 3.4 && x.t < 7.2)) {
+      const p = f.points;
+      for (let i = 1; i < p.length; i++) gap = Math.max(gap, Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+      for (let i = 1; i < p.length - 1; i++) {
+        const a = Math.atan2(p[i][1] - p[i - 1][1], p[i][0] - p[i - 1][0]), b = Math.atan2(p[i + 1][1] - p[i][1], p[i + 1][0] - p[i][0]);
+        let d = Math.abs(a - b) * 180 / Math.PI; if (d > 180) d = 360 - d; worst = Math.max(worst, d);
+      }
+    }
+    assert.ok(gap <= 8, W + 'x' + H + ' points up to ' + gap.toFixed(1) + ' px apart');
+    assert.ok(worst < 15, W + 'x' + H + ' sharpest corner ' + worst.toFixed(1) + ' degrees');
+  }
+});

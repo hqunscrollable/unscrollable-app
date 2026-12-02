@@ -98,8 +98,10 @@ export function frame(S, P, E, t) {
   const bow = Math.max(-14, Math.min(14, -0.09 * L * P.w * 0.35));
   const A = Math.min(9, Math.abs(P.vL) * 0.034) * (1 - S.taut) * (L > 30 ? 1 : L / 30);
   const points = [];
-  if (!gone && L > 0) for (let i = 0; i <= N; i++) {
-    const s = i / N, wig = A * Math.pow(Math.sin(Math.PI * s), 1.2) * (1 - 0.45 * s) * Math.sin(2 * Math.PI * (s * L) / 92 - t * 9);
+  // site 1.1.1: a point about every 5 px (at least N), so the waves stay round instead of a zig-zag
+  const n = Math.max(N, Math.min(240, Math.ceil(L / 5)));
+  if (!gone && L > 0) for (let i = 0; i <= n; i++) {
+    const s = i / n, wig = A * Math.pow(Math.sin(Math.PI * s), 1.2) * (1 - 0.45 * s) * Math.sin(2 * Math.PI * (s * L) / 92 - t * 9);
     points.push([MX + (ex - MX) * s + (bow * Math.sin(Math.PI * s) + wig) * Math.cos(P.th), AY + (ey - AY) * s]);
   }
   return {

@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: 'site 1.1.1', date: '3 Dec 2026', title: 'The hook on the launch page hangs straight',
+    what: 'A fix to the hook animation that opens unscrollable.studio.',
+    does: 'The line now goes into the eye of the hook. When the hook catches the bottom of the screen the eye stays whole and the point hides behind the screen. The line moves in smooth waves instead of a zig-zag.',
+    friction: 'None. The first thing a visitor sees looks finished instead of slightly off.',
+    where: 'unscrollable.studio, the first time you open it in a visit.' },
   { v: '1.9.22', date: '2 Dec 2026', title: 'Inspiration in rows, and big at LinkedIn size',
     what: 'Inspiration now shows one saved post per row. The text is on the left and the visual sits small on the right, in its real shape.',
     does: 'Tap the visual, or See it as on LinkedIn, and the post opens big in a LinkedIn card: 555 pixels wide like the feed on a computer, or switch to Phone to see it like the LinkedIn app. The text cuts off with see more, just like LinkedIn. Close, Escape or a tap outside closes it.',
