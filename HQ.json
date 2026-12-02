@@ -483,7 +483,7 @@
         },
         {
           "label": "Live version",
-          "value": "1.9.21 (Funnel stages: Attract, Nurture, Close on posts, stage dots and This week mix on the calendar), deployed 2 Dec 2026, version 4da9d9cc, migration 0030. Before it 1.9.20 Download the creative, 1.9.19 Analytics in pills, 1.9.18 Posts screen, 1.9.17 auto comments (all 1 Dec). Migrations up to 0030 on the live database. main is pushed to GitHub at 8b2b16d."
+          "value": "1.9.22 (Inspiration in rows, tap a visual to see it at LinkedIn size), deployed 2 Dec 2026, version f1ccbe8e, no migration. Before it 1.9.21 Funnel stages (migration 0030), 1.9.20 Download the creative, 1.9.19 Analytics in pills, 1.9.18 Posts screen, 1.9.17 auto comments (all 1 Dec). Migrations up to 0030 on the live database. main is pushed to GitHub at 9030d67."
         },
         {
           "label": "Built and live on 28 Nov",
