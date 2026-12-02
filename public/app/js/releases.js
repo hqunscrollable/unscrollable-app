@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.22', date: '2 Dec 2026', title: 'Inspiration in rows, and big at LinkedIn size',
+    what: 'Inspiration now shows one saved post per row. The text is on the left and the visual sits small on the right, in its real shape.',
+    does: 'Tap the visual, or See it as on LinkedIn, and the post opens big in a LinkedIn card: 555 pixels wide like the feed on a computer, or switch to Phone to see it like the LinkedIn app. The text cuts off with see more, just like LinkedIn. Close, Escape or a tap outside closes it.',
+    friction: 'You see more saved posts at once, and you judge a visual at the size people really see it, not squashed into a box.',
+    where: 'Inspiration. Tap the small visual on the right of a row.' },
   { v: '1.9.21', date: '2 Dec 2026', title: 'Funnel stages on posts',
     what: 'Every post can now carry one funnel stage: Attract (new people find us), Nurture (they get to trust us) or Close (they buy). Only we see it. Clients never do.',
     does: 'On the calendar, a post dot takes the colour of its stage, and the row says Attract, Nurture or Close. Week shows This week\'s mix: a bar with how many posts sit in each stage, and how many have no stage yet. The owner filter (All, Tabish, Ali, Mehak) applies to the mix too.',

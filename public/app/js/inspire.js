@@ -24,19 +24,72 @@
     return '<option value="">Whose post?</option><optgroup label="Us">' + PEOPLE.map(function (p) { return '<option value="f:' + esc(p) + '">' + esc(p) + '</option>'; }).join('') + '</optgroup>'
       + ((I.clients || []).length ? '<optgroup label="Clients">' + I.clients.map(function (c) { return '<option value="c:' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('') + '</optgroup>' : '');
   }
-  function card(x) {
-    var img = x.files && x.files[0] ? '<img src="/app/api/inspiration/' + encodeURIComponent(x.id) + '/files/' + encodeURIComponent(x.files[0].id) + '" alt="" loading="lazy" style="width:100%;max-height:260px;object-fit:cover;border-radius:10px;display:block;background:var(--tint)">' : '';
-    var h = '<div class="card stack" style="gap:10px">' + img
-      + '<div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start"><div><b>' + esc(x.author || 'Someone on LinkedIn') + '</b><div class="sm mut">Posted ' + esc(day(x.posted_at)) + ' · saved by ' + esc(x.saved_by || '') + '</div></div>'
-      + (x.used ? pill('Used ' + x.used + (x.used === 1 ? ' time' : ' times'), 'good') : '') + '</div>'
-      + (x.text ? '<div class="priv" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:9.5em;overflow:hidden;font-size:14px;line-height:1.45">' + esc(x.text) + '</div>' : '<div class="sm mut">No text was saved for this one.</div>')
-      + '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="flex:0 0 140px">Tag<select data-insp-tag="' + esc(x.id) + '"><option value="">No tag</option>' + TAGS.map(function (t) { return '<option value="' + t[0] + '"' + (x.tag === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></label>'
-      + '<label class="f" style="flex:1 1 200px">Why we liked it<textarea rows="2" maxlength="500" data-insp-note="' + esc(x.id) + '" placeholder="The hook. Copy the first line format.">' + esc(x.note || '') + '</textarea></label></div>';
-    if (I.use === x.id) h += '<div class="row" style="gap:8px;flex-wrap:wrap"><select id="insp_whose">' + whoseOpts() + '</select><button type="button" class="btn pri sm" data-act="inspgo" data-id="' + esc(x.id) + '">Start the draft</button><button type="button" class="btn sm" data-act="inspuse" data-id="">Cancel</button></div>';
-    else h += '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri sm" data-act="inspuse" data-id="' + esc(x.id) + '">Use this</button><a class="btn sm" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">Open on LinkedIn</a>'
-      + (I.confirm === x.id ? '<button type="button" class="btn sm" data-act="inspdel" data-id="' + esc(x.id) + '" style="margin-left:auto">Yes, remove it</button>' : '<button type="button" class="btn sm" data-act="inspask" data-id="' + esc(x.id) + '" style="margin-left:auto">Remove</button>') + '</div>';
-    return h + '</div>';
+  /* 1.9.22: one post per row. Text on the left, the visual small on the right. Tap the visual (or See it as on LinkedIn)
+     to open the post big, in the same LinkedIn card the post editor uses, at the size LinkedIn shows it. */
+  var css = document.createElement('style');
+  css.textContent = '.ins-list{display:flex;flex-direction:column;gap:12px}'
+    + '.ins-row{display:grid;grid-template-columns:minmax(0,1fr) 168px;gap:20px;align-items:start;padding:18px 20px}'
+    + '.ins-row.noimg{grid-template-columns:minmax(0,1fr)}'
+    + '.ins-hd{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}'
+    + '.ins-tx{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:8px 0 0}'
+    + '.ins-ctl{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px;margin-top:12px;align-items:end}.ins-ctl textarea{min-height:44px;resize:vertical}'
+    + '.ins-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}'
+    + '.ins-th{position:relative;display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--tint);cursor:zoom-in;min-height:0}'
+    + '.ins-th img{display:block;width:100%;height:100%;object-fit:cover}'
+    + '.ins-th .ins-b{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;border-radius:999px;font-size:12px;font-weight:600;padding:3px 9px;display:flex;gap:5px;align-items:center}'
+    + '.ins-th:focus-visible{outline:3px solid var(--brand);outline-offset:2px}'
+    + '@media(max-width:640px){.ins-row{grid-template-columns:minmax(0,1fr) 92px;gap:12px;padding:14px}.ins-ctl{grid-template-columns:1fr}}'
+    + '.ins-ov{position:fixed;inset:0;z-index:80;background:rgba(10,12,20,.78);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 12px 40px}'
+    + '.ins-ovb{max-width:600px;margin:0 auto;display:flex;flex-direction:column;gap:12px}'
+    + '.ins-ovt{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;z-index:2}'
+    + '.ins-ovt .tabs{background:rgba(255,255,255,.12);border-color:transparent}.ins-ovt .tabs button{color:#fff}.ins-ovt .tabs button[aria-pressed="true"]{background:#fff;color:#111}'
+    + '.ins-x{min-height:44px;border-radius:999px;border:0;background:#fff;color:#111;font-weight:600;padding:0 18px}'
+    + '.ins-ovn{color:rgba(255,255,255,.75);font-size:13px;text-align:center}';
+  document.head.appendChild(css);
+  var N = window.UNSInsp;
+  function fileUrl(x, f) { return N.fileUrl(x.id, f.id); }
+  function thumb(x) {
+    var f = x.files && x.files[0]; if (!f) return '';
+    var r = N.thumbRatio(f), n = x.files.length;
+    return '<button type="button" class="ins-th" data-act="inspview" data-id="' + esc(x.id) + '" aria-label="' + esc('See the post by ' + (x.author || 'someone') + ' big, as on LinkedIn') + '" style="aspect-ratio:1 / ' + r.toFixed(3) + '">'
+      + '<img src="' + fileUrl(x, f) + '" alt="" loading="lazy"><span class="ins-b" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>' + esc(N.badge(n)) + '</span></button>';
   }
+  function card(x) {
+    var th = thumb(x);
+    var h = '<div class="card ins-row' + (th ? '' : ' noimg') + '"><div style="min-width:0">'
+      + '<div class="ins-hd"><div><b>' + esc(x.author || 'Someone on LinkedIn') + '</b><div class="sm mut">Posted ' + esc(day(x.posted_at)) + ' · saved by ' + esc(x.saved_by || '') + '</div></div>'
+      + (x.used ? pill('Used ' + x.used + (x.used === 1 ? ' time' : ' times'), 'good') : '') + '</div>'
+      + (x.text ? '<div class="ins-tx priv">' + esc(x.text) + '</div>' : '<div class="sm mut" style="margin-top:8px">No text was saved for this one.</div>')
+      + '<div class="ins-ctl"><label class="f">Tag<select data-insp-tag="' + esc(x.id) + '"><option value="">No tag</option>' + TAGS.map(function (t) { return '<option value="' + t[0] + '"' + (x.tag === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></label>'
+      + '<label class="f">Why we liked it<textarea rows="1" maxlength="500" data-insp-note="' + esc(x.id) + '" placeholder="The hook. Copy the first line format.">' + esc(x.note || '') + '</textarea></label></div>';
+    if (I.use === x.id) h += '<div class="ins-act"><select id="insp_whose">' + whoseOpts() + '</select><button type="button" class="btn pri sm" data-act="inspgo" data-id="' + esc(x.id) + '">Start the draft</button><button type="button" class="btn sm" data-act="inspuse" data-id="">Cancel</button></div>';
+    else h += '<div class="ins-act"><button type="button" class="btn pri sm" data-act="inspuse" data-id="' + esc(x.id) + '">Use this</button><button type="button" class="btn sm" data-act="inspview" data-id="' + esc(x.id) + '">See it as on LinkedIn</button><a class="btn sm" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">Open on LinkedIn</a>'
+      + (I.confirm === x.id ? '<button type="button" class="btn sm" data-act="inspdel" data-id="' + esc(x.id) + '" style="margin-left:auto">Yes, remove it</button>' : '<button type="button" class="btn sm" data-act="inspask" data-id="' + esc(x.id) + '" style="margin-left:auto">Remove</button>') + '</div>';
+    return h + '</div>' + th + '</div>';
+  }
+  /* the big view: built with DOM calls (the feed card never turns text into HTML), on top of the page, closed by Close, Escape or a tap outside */
+  var OV = { id: null, size: null, back: null };
+  function sizeNow() { return OV.size || N.sizeFor(window.innerWidth); }
+  function closeBig() { var o = document.getElementById('ins_ov'); if (o) o.remove(); document.body.style.overflow = ''; OV.id = null; if (OV.back && OV.back.focus) OV.back.focus(); }
+  function openBig(id) {
+    var x = (I.data || []).filter(function (y) { return y.id === id; })[0]; if (!x || !window.UNSFeed) return;
+    var old = document.getElementById('ins_ov'); if (old) old.remove();
+    OV.id = id; var size = sizeNow();
+    var ov = document.createElement('div'); ov.id = 'ins_ov'; ov.className = 'ins-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Post by ' + (x.author || 'someone') + ', as on LinkedIn');
+    var box = document.createElement('div'); box.className = 'ins-ovb';
+    var top = document.createElement('div'); top.className = 'ins-ovt';
+    var seg = document.createElement('div'); seg.className = 'tabs'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Size');
+    [['desktop', 'Computer'], ['phone', 'Phone']].forEach(function (v) { var b = document.createElement('button'); b.type = 'button'; b.textContent = v[1]; b.setAttribute('aria-pressed', String(size === v[0])); b.onclick = function () { OV.size = v[0]; openBig(id); }; seg.appendChild(b); });
+    var x0 = document.createElement('button'); x0.type = 'button'; x0.className = 'ins-x'; x0.textContent = 'Close'; x0.onclick = closeBig;
+    top.appendChild(seg); top.appendChild(x0); box.appendChild(top);
+    var files = N.feedFiles(x.files);
+    box.appendChild(window.UNSFeed.card({ name: x.author || 'Someone on LinkedIn', sub: 'Posted ' + day(x.posted_at), body: x.text || '', files: files, urlOf: function (f) { return fileUrl(x, f); }, size: size }));
+    var n = document.createElement('div'); n.className = 'ins-ovn'; n.textContent = size === 'desktop' ? 'As it shows in the LinkedIn feed on a computer (555 pixels wide).' : 'As it shows in the LinkedIn app on a phone.'; box.appendChild(n);
+    ov.appendChild(box);
+    ov.addEventListener('click', function (e) { if (e.target === ov) closeBig(); });
+    document.body.appendChild(ov); document.body.style.overflow = 'hidden'; x0.focus();
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.getElementById('ins_ov')) closeBig(); });
   U.screens.inspiration = function () {
     load(false);
     var h = '<div class="stack"><div class="head"><div><h1>Inspiration</h1><div class="sub">Posts we liked on LinkedIn. In Chrome, press Inspiration under any post. Tag it, say why, and press Use this to start a draft from it. Clients never see this.</div></div></div>';
@@ -46,11 +99,12 @@
     var xs = I.data.filter(function (x) { return (I.tag === 'all' || (I.tag === 'none' ? !x.tag : x.tag === I.tag)) && (I.who === 'All' || x.saved_by === I.who); });
     if (!I.data.length) return h + '<div class="card empty">Nothing saved yet. In Chrome on LinkedIn, press Inspiration under a post you like. Get the button in My account, Save to UNS button.</div></div>';
     if (!xs.length) return h + '<div class="card empty">Nothing here with these filters.</div></div>';
-    return h + '<div class="grid g2" style="align-items:start">' + xs.map(card).join('') + '</div></div>';
+    return h + '<div class="ins-list">' + xs.map(card).join('') + '</div></div>';
   };
   var A = U.acts;
   A.insptag = function (el) { I.tag = el.getAttribute('data-v'); U.render(); };
   A.inspwho = function (el) { I.who = el.getAttribute('data-v'); U.render(); };
+  A.inspview = function (el) { OV.back = el; OV.size = null; openBig(el.getAttribute('data-id')); };
   A.inspuse = function (el) { I.use = el.getAttribute('data-id') || null; U.render(); };
   A.inspask = function (el) { I.confirm = el.getAttribute('data-id'); U.render(); };
   A.inspdel = function (el) {

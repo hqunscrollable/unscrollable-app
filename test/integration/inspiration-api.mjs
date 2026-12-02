@@ -80,6 +80,25 @@ ok('the client door never shows inspiration', !door.includes('Jane Stranger') &&
 const an = JSON.stringify((await call(tab, 'GET', '/analytics')).j);
 ok('Analytics never counts inspiration as our posts', !an.includes(id1));
 
+// ---- 1.9.22: rows with a small visual, and the big view at LinkedIn size
+const getF = async (p) => { const x = await fetch(B + p, { headers: { cookie: tab } }); return { s: x.status, t: await x.text() }; };
+const boot = await getF('/app/js/boot.js'), sw = await getF('/app/sw.js'), ins = await getF('/app/js/inspire.js'), nv = await getF('/app/js/insview.js');
+ok('1.9.22: the row rules file is served and loads before inspire.js and after feed.js', nv.s === 200 && /UNSInsp/.test(nv.t) && boot.t.indexOf("'insview.js'") > boot.t.indexOf("'feed.js'") && boot.t.indexOf("'insview.js'") < boot.t.indexOf("'inspire.js'"));
+ok('1.9.22: the offline cache lists it', /\/app\/js\/insview\.js/.test(sw.t));
+ok('1.9.22: the list is rows, not a two-column grid', /ins-list/.test(ins.t) && /ins-row/.test(ins.t) && !/grid g2/.test(ins.t));
+ok('1.9.22: the visual opens the big view, built by the LinkedIn feed card (DOM only)', /data-act="inspview"/.test(ins.t) && /UNSFeed\.card/.test(ins.t) && /window\.UNSInsp/.test(ins.t) && /N\.feedFiles\(/.test(ins.t));
+ok('1.9.22: the big view adds no text as HTML', !/\.innerHTML\s*=/.test(ins.t.slice(ins.t.indexOf('function openBig'), ins.t.indexOf('function openBig') + 3000)));
+r = await call(tab, 'GET', '/inspiration'); const it1 = r.j.items.find((x) => x.id === i1);
+ok('1.9.22: the list gives each image its id, width and height, and never its storage key', it1 && it1.files.length >= 1 && it1.files.every((f) => typeof f.id === 'string' && 'w' in f && 'h' in f && !('r2_key' in f)), it1 && it1.files);
+const f1 = it1.files[0];
+let fr = await fetch(B + '/app/api/inspiration/' + i1 + '/files/' + f1.id, { headers: { cookie: tab } });
+ok('1.9.22: the big view image loads for a founder', fr.status === 200 && /^image\//.test(fr.headers.get('content-type') || ''), fr.status);
+fr = await fetch(B + '/app/api/inspiration/' + i1 + '/files/' + f1.id); ok('1.9.22: the image is 401 signed out', fr.status === 401, fr.status);
+fr = await fetch(B + '/app/api/inspiration/' + i1 + '/files/' + f1.id, { headers: { cookie: con } }); ok('1.9.22: the image is 403 for a contractor', fr.status === 403, fr.status);
+fr = await fetch(B + '/app/api/inspiration/' + i1 + '/files/' + f1.id, { headers: { 'x-door': token } }); ok('1.9.22: a client door token cannot load it', fr.status === 401 || fr.status === 403, fr.status);
+fr = await fetch(B + '/app/api/inspiration/in_nothere/files/' + f1.id, { headers: { cookie: tab } }); ok('1.9.22: an image under the wrong idea is 404', fr.status === 404, fr.status);
+fr = await fetch(B + '/app/api/inspiration/' + i1 + '/files/..%2F..%2Fx', { headers: { cookie: tab } }); ok('1.9.22: a made-up file path is refused', fr.status === 404 || fr.status === 400, fr.status);
+
 // ---- removing
 r = await call(tab, 'DELETE', '/inspiration/' + i1); ok('an idea can be removed', r.s === 200, r.s);
 r = await call(tab, 'GET', '/inspiration'); ok('and it leaves the list', !r.j.items.some((x) => x.id === i1));
