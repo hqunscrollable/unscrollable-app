@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01",
+  "updated": "2026-12-02",
   "tasks": [
     {
       "priority": "P1",
@@ -496,6 +496,10 @@
         {
           "label": "In progress",
           "value": "trap layer and secret scanning (UNS Command brief), in its own session and worktree"
+        },
+        {
+          "label": "Built, not live",
+          "value": "1.9.20 Download the creative (founders and clients), branch download-creative, HANDOVER.md in its worktree"
         },
         {
           "label": "Next",

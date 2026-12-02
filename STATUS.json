@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-01",
-  "live": "1.9.19",
-  "built": "1.9.20",
+  "live": "1.9.20",
+  "built": "site 1.1.0",
   "next": "Phase 4",
   "pending_on_pc": [
     "[main] 1.9.20 Download the creative is built on branch download-creative (no migration). Deploy only when Tabish says go, after a preview.",
@@ -452,7 +452,7 @@
     },
     {
       "name": "Download the creative",
-      "state": "Built",
+      "state": "Live",
       "ver": "1.9.20",
       "note": "A Download button for each image and PDF: in the post editor for founders, under the preview on the approval link and in the client space. ?download=1 on the three file routes saves the file (Content-Disposition attachment) under a cleaned name with its real ending (src/files.js downloadName, contentDisposition). Same access rules as viewing: a client reaches only their own posts, the approval link only its draft. No migration."
     },
@@ -474,6 +474,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "1.9.20 live (2 Dec 2026, version f27ce82c): Download the creative. No migration. Live database backed up first. Full npm test green after merging main (1742 checks).",
     "[main] 1.9.20 built (1 Dec 2026): Download the creative for founders and clients. Unit test test/unit/download.test.mjs and API test test/integration/download-api.mjs written first, seen failing, then passing. No migration.",
     "site 1.1.0 built (1 Dec 2026): hook loader on the launch page. No migration. Not deployed",
     "1.9.19 live (1 Dec 2026, main 427b0c6): Analytics in pills. No migration. Full npm test green before the merge.",
