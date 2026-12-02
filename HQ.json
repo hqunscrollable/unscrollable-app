@@ -483,7 +483,7 @@
         },
         {
           "label": "Live version",
-          "value": "1.9.18, deployed 1 Dec 2026 (calmer Posts screen, View as removed). Before it 1.9.17 the same day (planned comments post by themselves when switched on). Migrations up to 0029 on the live database"
+          "value": "1.9.20 (Download the creative), deployed 2 Dec 2026, version f27ce82c, no migration. Before it 1.9.19 Analytics in pills, 1.9.18 Posts screen, 1.9.17 auto comments (all 1 Dec). Migrations up to 0029 on the live database. main and download-creative are pushed to GitHub at 414760c."
         },
         {
           "label": "Built and live on 28 Nov",
@@ -499,7 +499,7 @@
         },
         {
           "label": "Built, not live",
-          "value": "1.9.20 Download the creative (founders and clients), branch download-creative, HANDOVER.md in its worktree"
+          "value": "site 1.1.0 (launch page hook loader, by the launch page session); [main] 1.9.21 Funnel stages (Attract, Nurture, Close tags on posts, stage dots and This week mix on the calendar), branch funnel-stages, migration 0030"
         },
         {
           "label": "Next",
@@ -520,6 +520,18 @@
         {
           "label": "Waiting on Tabish",
           "value": "update the Save to UNS button in Chrome, give each client a sign-in (Clients, Client sign-in)"
+        },
+        {
+          "label": "OPEN, own posts on LinkedIn (2 Dec)",
+          "value": "PO-0021 (long 540-frame GIF, 36 s) went out by the app twice (auto at 18:00 and Publish now) and LinkedIn answered Post not found both times, so Tabish posted it by hand. A small test GIF (PO-0022, 48 frames) posted fine by the auto publisher at 19:05, so the cause is probably that file, not the app. Cause not proven. Idea: an \"I deleted this on LinkedIn\" button (the app cannot know, it has no read permission)."
+        },
+        {
+          "label": "OPEN, fix list from the five test agents (reports in E",
+          "value": "\\uns-local-env\\findings\\): lockout race and rate limits on /login /forgot /reset; /2fa/setup turns 2FA off without a code; parallel Save duplicates files (PO-0021 had the GIF twice); approval survives a client or owner change; auto publish gives up after 3 ticks and not-connected burns a try; 20 suggestions a day bypassed in parallel; lists not paged (1 to 2 s at 1000 posts); duplicate emails across users; weak passwords at the setup link. UX review agent was stopped unfinished. Tests first."
+        },
+        {
+          "label": "Whiteboard post format",
+          "value": "made from the zip Tabish gave, files in D:\\Unscrollable\\whiteboard-stand-out\\ (MP4, light GIF at 6 fps, still). The build needs python playwright and ffmpeg, installed on this PC with pip, and builds with Chrome. Scratch copy D:\\tmp-wb can be deleted."
         }
       ]
     },
