@@ -37,18 +37,16 @@ test('moving by days, weeks and months', () => {
   deq(K.addMonths(2026, 0, -1), { y: 2025, m: 11 });
 });
 
-test('founder dots: posts are filled, everything else is a ring; the colour comes from one function', () => {
-  deq({ ...K.founderDot({ kind: 'post', who: 'Ali' }) }, { hollow: false, tone: 'o-ali' });
-  assert.equal(K.founderDot({ kind: 'post', who: 'Someone Else' }).tone, 'o-us');
-  assert.equal(K.founderDot({ kind: 'post', who: 'Tabish', client: true }).tone, 'o-client');
+test('founder dots: posts are filled, everything else is a ring; since 1.9.21 the colour is the funnel stage', () => {
+  deq({ ...K.founderDot({ kind: 'post', who: 'Ali' }) }, { hollow: false, tone: 'st-none' });
+  assert.equal(K.founderDot({ kind: 'post', who: 'Ali', stage: 'nurture' }).tone, 'st-nurture');
+  assert.equal(K.founderDot({ kind: 'post', who: 'Tabish', client: true, stage: 'close' }).tone, 'st-close');
   for (const kind of ['call', 'task', 'meeting', 'lead', 'client', 'pilot', 'event', 'deadline', 'reminder']) assert.equal(K.founderDot({ kind }).hollow, true, kind);
-  // stage colours plug in later by replacing this one function
-  const was = K.founderTone; K.founderTone = () => 'st-attract';
-  assert.equal(K.founderDot({ kind: 'post', who: 'Ali' }).tone, 'st-attract'); K.founderTone = was;
 });
 
-test('owner names never become CSS by accident', () => {
-  assert.equal(K.founderDot({ kind: 'post', who: '"><img src=x onerror=1>' }).tone, 'o-us');
+test('owner names and stage text never become CSS by accident', () => {
+  assert.equal(K.founderDot({ kind: 'post', who: '"><img src=x onerror=1>' }).tone, 'st-none');
+  assert.equal(K.founderDot({ kind: 'post', stage: '"><img src=x onerror=1>' }).tone, 'st-none');
 });
 
 test('dots in one day: at most three, then a count', () => {

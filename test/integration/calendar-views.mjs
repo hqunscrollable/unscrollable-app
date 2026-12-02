@@ -27,7 +27,7 @@ ok('the client page has the yes banner and Suggest a post', /needs your yes/.tes
 const cj = await getF('/app/js/calendar.js');
 ok('the founders calendar has Month, Week and Agenda', cj.t.includes("['month', 'Month'], ['week', 'Week'], ['agenda', 'Agenda']") && /data-act="calview"/.test(cj.t));
 ok('the founders calendar builds dots through UNSCal.founderDot only', /UNSCal\.founderDot/.test(cj.t));
-ok('no stage tags, no mix bar and no new column were added (that is the next patch)', !/This week's mix|Attract|Nurture|funnel/i.test(cj.t + dj.t));
+ok('1.9.21: the founders calendar has the funnel stages and the week mix; the client page has neither', /This week(&#39;|')s mix/.test(cj.t) && /K\.STAGES/.test(cj.t) && !/This week's mix|Attract|Nurture|funnel/i.test(dj.t));
 const css = await get('/app/door.css');
 ok('the client page styles have the three views in dark and light', /\.cv-seg/.test(css.t) && /prefers-color-scheme:\s*light/.test(css.t));
 

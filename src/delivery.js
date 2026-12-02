@@ -58,10 +58,10 @@ export const TYPE_LABEL = { text: 'Single text post', link: 'Single text post wi
 const OLD_TYPE = { image: 'static', pdf: 'carousel' };
 /** Any stored type, old or new, as one of the seven. */
 export const newType = (t) => (POST_TYPES.includes(t) ? t : OLD_TYPE[t] || 'text');
-// What a live post still takes: its type, title, text and who wrote it. Its link, day, time, owner and status stay as they went out.
-const LIVE_OK = new Set(['post_type', 'title', 'body', 'owner']);
+// What a live post still takes: its type, title, text, who wrote it and (1.9.21) its funnel stage. Its link, day, time, owner and status stay as they went out.
+const LIVE_OK = new Set(['post_type', 'title', 'body', 'owner', 'stage']);
 export function liveEditProblem(b) {
-  for (const k of Object.keys(b || {})) if (!LIVE_OK.has(k)) return 'A live post keeps its link, date, time and owner. You can still change its type, title, text and visuals.';
+  for (const k of Object.keys(b || {})) if (!LIVE_OK.has(k)) return 'A live post keeps its link, date, time and owner. You can still change its type, title, text, stage and visuals.';
   return null;
 }
 /** The number a post is known by everywhere, like PO-0042. */

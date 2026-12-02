@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.21', date: '2 Dec 2026', title: 'Funnel stages on posts',
+    what: 'Every post can now carry one funnel stage: Attract (new people find us), Nurture (they get to trust us) or Close (they buy). Only we see it. Clients never do.',
+    does: 'On the calendar, a post dot takes the colour of its stage, and the row says Attract, Nurture or Close. Week shows This week\'s mix: a bar with how many posts sit in each stage, and how many have no stage yet. The owner filter (All, Tabish, Ali, Mehak) applies to the mix too.',
+    friction: 'One look at the week tells you if we only attract and never close, before the week is gone.',
+    where: 'Post editor, Details block (Funnel stage). Calendar, Schedule a post (Funnel stage). Calendar, Week (This week\'s mix).' },
   { v: '1.9.20', date: '1 Dec 2026', title: 'Download the creative',
     what: 'Every image and PDF on a post now has a Download button. Founders find it next to each file in the post editor. Clients find it under the post preview, on the approval link and in their own space.',
     does: 'One tap saves the file with a clean name that keeps its real ending (for example .png or .pdf), so it opens straight away. With several images, each gets its own button (Download image 1, 2, 3). The same rules as viewing apply: a client only reaches their own posts.',

@@ -32,7 +32,7 @@
     + '.cv-cell.today{border-color:var(--brand)}.cv-cell.sel{background:var(--brand);color:var(--brand-fg);border-color:var(--brand)}.cv-cell.sel .cv-dot{box-shadow:0 0 0 1.5px var(--brand-fg)}.cv-cell.sel .cv-dot.h{border-color:var(--brand-fg)}'
     + '.cv-dots{display:flex;gap:4px;height:9px;align-items:center;justify-content:center}.cv-lns{display:none}'
     + '.cv-dot{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;background:var(--dc,var(--muted))}.cv-dot.h{background:none;border:2px solid var(--muted)}'
-    + '.o-tabish{--dc:#4A5BD6}.o-us{--dc:#4A5BD6}.o-ali{--dc:#0F9D8A}.o-mehak{--dc:#D14D8B}.o-client{--dc:#8A8F98}'
+    + '.st-attract{--dc:#4A5BD6}.st-nurture{--dc:#17795A}.st-close{--dc:#A35A0B}.st-none{--dc:#9AA0AA}:root[data-theme="dark"] .st-attract{--dc:#8C9EFF}:root[data-theme="dark"] .st-nurture{--dc:#4CC9A4}:root[data-theme="dark"] .st-close{--dc:#F0A257}:root[data-theme="dark"] .st-none{--dc:#7D8494}.cv-rk.st-attract,.cv-rk.st-nurture,.cv-rk.st-close{color:var(--dc)}.cv-mix{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:10px}.cv-mixh{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)}.cv-bar{display:flex;gap:4px;height:10px}.cv-bar i{display:block;height:100%;border-radius:99px;background:var(--dc)}.cv-mixk{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}.cv-mixk span{display:inline-flex;align-items:center;gap:6px}.o-tabish{--dc:#4A5BD6}.o-us{--dc:#4A5BD6}.o-ali{--dc:#0F9D8A}.o-mehak{--dc:#D14D8B}.o-client{--dc:#8A8F98}'
     + ':root[data-theme="dark"] .o-tabish,:root[data-theme="dark"] .o-us{--dc:#8C9EFF}:root[data-theme="dark"] .o-ali{--dc:#4CC9A4}:root[data-theme="dark"] .o-mehak{--dc:#F08AB8}:root[data-theme="dark"] .o-client{--dc:#A9B0C0}'
     + '.cv-key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}.cv-key span{display:inline-flex;align-items:center;gap:6px}'
     + '.cv-acts{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 6px}.cv-dh3{margin:0;font:800 20px/1.2 var(--fd);letter-spacing:-.02em}'
@@ -114,11 +114,11 @@
   /* ---------- 1.9.14: dots, rows, Month, Week, Agenda ---------- */
   var K = window.UNSCal;
   /* one description of an entry, so the dot colour is decided in one place (UNSCal.founderDot) */
-  function spec(x) { return x.src === 'event' ? { kind: x.e.kind || 'event' } : x.it.kind === 'post' ? { kind: 'post', who: x.it.who, client: !!x.it.client } : { kind: x.it.kind }; }
+  function spec(x) { return x.src === 'event' ? { kind: x.e.kind || 'event' } : x.it.kind === 'post' ? { kind: 'post', who: x.it.who, client: !!x.it.client, stage: x.it.stage || null } : { kind: x.it.kind }; }
   function dot(x) { var d = K.founderDot(spec(x)); return '<span class="cv-dot ' + esc(d.tone) + (d.hollow ? ' h' : '') + '" aria-hidden="true"></span>'; }
   function isLate(x, date) { return date < today() && (x.src === 'item') && !(x.it.kind === 'post' && x.it.status === 'published'); }
   function crow(x, date, o) {
-    o = o || {}; var t, parts = [], right, act, extra = '';
+    o = o || {}; var t, parts = [], right, act, extra = '', rk = '';
     if (x.src === 'event') {
       var e = x.e; t = e.title; right = lab(KINDS, e.kind);
       act = 'data-act="caledit" data-id="' + esc(e.id) + '"';
@@ -132,11 +132,11 @@
       }
     } else {
       var it = x.it; t = it.title; act = 'data-act="calgo" data-kind="' + esc(it.kind) + '" data-ref="' + esc(it.ref) + '"';
-      if (it.kind === 'post') { right = 'Post'; parts.push(esc(it.who)); if (!o.timecol && it.time) parts.push(esc(it.time)); parts.push(esc(PSTAT[it.status] || it.status)); }
+      if (it.kind === 'post') { right = K.stageLabel(it.stage) || 'Post'; rk = K.stageLabel(it.stage) ? ' ' + K.founderTone({ stage: it.stage }) : ''; parts.push(esc(it.who)); if (!o.timecol && it.time) parts.push(esc(it.time)); parts.push(esc(PSTAT[it.status] || it.status)); }
       else { right = ITEM_LAB[it.kind] || ''; if (it.sub) parts.push(esc(it.sub)); if (it.owner) parts.push(esc(it.owner)); }
     }
     var tm = o.timecol ? '<span class="cv-tc">' + esc((x.time || '') || 'All day') + '</span>' : '';
-    return '<button type="button" class="cv-row" ' + act + '>' + tm + dot(x) + '<span class="cv-rb"><span class="cv-rt priv">' + esc(t) + '</span><span class="cv-rs">' + parts.join(' · ') + (isLate(x, date) ? ' · <span class="bad">late</span>' : '') + '</span>' + extra + '</span><span class="cv-rk">' + esc(right) + '</span></button>';
+    return '<button type="button" class="cv-row" ' + act + '>' + tm + dot(x) + '<span class="cv-rb"><span class="cv-rt priv">' + esc(t) + '</span><span class="cv-rs">' + parts.join(' · ') + (isLate(x, date) ? ' · <span class="bad">late</span>' : '') + '</span>' + extra + '</span><span class="cv-rk' + rk + '">' + esc(right) + '</span></button>';
   }
 
   /* ---------- month ---------- */
@@ -153,7 +153,7 @@
     return h + '</div>';
   }
   function legend() {
-    return '<div class="cv-key">' + PEOPLE.map(function (p) { return '<span><i class="cv-dot ' + esc(K.founderTone({ who: p })) + '"></i>' + esc(p) + '</span>'; }).join('') + '<span><i class="cv-dot o-client"></i>Clients</span><span><i class="cv-dot h"></i>Call, task or event</span></div>';
+    return '<div class="cv-key">' + K.STAGES.map(function (x) { return '<span><i class="cv-dot st-' + x[0] + '"></i>' + x[1] + '</span>'; }).join('') + '<span><i class="cv-dot st-none"></i>No stage</span><span><i class="cv-dot h"></i>Call, task or event</span></div>';
   }
 
   /* ---------- one day (Month panel, and the chosen day in Week) ---------- */
@@ -180,7 +180,8 @@
     var f = C.pform, log = f.mode === 'log';
     var h = '<div class="card tight stack" style="gap:10px;margin:10px 0;border-color:var(--brand)"><div class="row" style="justify-content:space-between"><b>' + (log ? 'Log a post that is already live' : 'Schedule a post') + '</b><button type="button" class="btn sm" data-act="calpostx">Close</button></div>'
       + (f.added ? '<div class="banner">' + esc(f.added) + ' Add another for this day, or close.</div>' : '')
-      + '<div class="cal-form"><label class="f">Whose post<select id="pf_who">' + whoseOpts(f.who) + '</select></label>' + inputF('Time', 'pf_time', f.time, 'type="time"');
+      + '<div class="cal-form"><label class="f">Whose post<select id="pf_who">' + whoseOpts(f.who) + '</select></label>' + inputF('Time', 'pf_time', f.time, 'type="time"')
+      + '<label class="f">Funnel stage<select id="pf_stage">' + opts([['', 'No stage']].concat(K.STAGES), f.stage || '') + '</select></label>';
     if (log) h += '<div class="w">' + inputF('LinkedIn link of the post', 'pf_url', f.url, 'type="url" placeholder="https://www.linkedin.com/posts/..." autocomplete="off"') + '</div>';
     h += '<div class="w">' + inputF('Title (for us' + (log ? ', optional' : '') + ')', 'pf_title', f.title, 'maxlength="160" autocomplete="off"') + '</div>'
       + '<div class="w"><label class="f">Post text (optional)<textarea id="pf_body" rows="4" maxlength="3000">' + esc(f.body || '') + '</textarea></label></div></div>'
@@ -189,12 +190,12 @@
     h += '</div><div class="sm mut">' + (log ? 'The LinkedIn file brings the link, date, time and every number in one go. On LinkedIn open the post, press View analytics, then Export.' : 'Our own posts go straight to Scheduled. A client post starts as a draft and still needs the client\'s yes.') + '</div></div>';
     return h;
   }
-  function pfRead() { var f = C.pform; if (!f) return; ['who', 'time', 'url', 'title', 'body'].forEach(function (k) { var e = document.getElementById('pf_' + k); if (e) f[k] = e.value; }); }
+  function pfRead() { var f = C.pform; if (!f) return; ['who', 'time', 'url', 'title', 'body', 'stage'].forEach(function (k) { var e = document.getElementById('pf_' + k); if (e) f[k] = e.value; }); }
   function whoBody(v) { return v.indexOf('c:') === 0 ? { client_id: v.slice(2) } : v.indexOf('f:') === 0 ? { for_founder: v.slice(2) } : null; }
   function defaultWho() { var w = C.owner === 'Me' ? ME.name : C.owner; return PEOPLE.indexOf(w) >= 0 ? 'f:' + w : (PEOPLE.indexOf(ME.name) >= 0 ? 'f:' + ME.name : ''); }
   function pfDone(msg) {
     var f = C.pform; C.saving = false;
-    C.pform = { mode: f.mode, date: f.date, who: f.who, time: '', url: '', title: '', body: '', added: msg };
+    C.pform = { mode: f.mode, date: f.date, who: f.who, stage: f.stage, time: '', url: '', title: '', body: '', added: msg };
     return refresh().then(function () { U.toast(msg); });
   }
   A_post();
@@ -208,10 +209,11 @@
       C.saving = true;
       if (f.mode === 'log') {
         api('POST', '/posts/log', Object.assign({ url: (f.url || '').trim(), date: f.date, time: f.time || null, tz: 'Asia/Karachi', title: (f.title || '').trim() || null, body: f.body || '' }, who))
+          .then(function (r) { return f.stage && r && r.id ? api('PATCH', '/posts/' + r.id, { stage: f.stage }) : null; })
           .then(function () { return pfDone('Post logged.'); }).catch(fail);
         return;
       }
-      var b = Object.assign({ title: (f.title || '').trim() || 'Post for ' + shortDay(f.date), body: f.body || '', scheduled_date: f.date, post_time: f.time || null, tz: 'Asia/Karachi' }, who);
+      var b = Object.assign({ title: (f.title || '').trim() || 'Post for ' + shortDay(f.date), body: f.body || '', scheduled_date: f.date, post_time: f.time || null, tz: 'Asia/Karachi', stage: f.stage || null }, who);
       api('POST', '/posts', b).then(function (r) { return who.for_founder ? api('PATCH', '/posts/' + r.id, { status: 'scheduled' }) : null; })
         .then(function () { return pfDone(who.for_founder ? 'Post scheduled.' : 'Draft added. Send it to the client for approval from Posts.'); }).catch(fail);
     };
@@ -226,6 +228,17 @@
       U.fileBase64(file).then(function (b64) { return api('POST', '/posts/log-file', Object.assign({ file: b64, title: (C.pform.title || '').trim() || null }, who)); })
         .then(function (r) { var d = r && r.date; return pfDone('Post logged from the LinkedIn file, with its numbers.'); }).catch(fail);
     });
+  }
+  /* ---------- 1.9.21: this week's mix of funnel stages, for the posts that show (owner filter applies) ---------- */
+  function mix() {
+    var posts = [];
+    K.weekDays(C.day).forEach(function (d) { entries(d).forEach(function (x) { if (x.src === 'item' && x.it.kind === 'post') posts.push(spec(x)); }); });
+    var m = K.weekMix(posts);
+    if (!m.total) return '';
+    var parts = K.STAGES.map(function (x) { return [x[0], x[1], m[x[0]]]; }).concat([['none', 'No stage', m.none]]).filter(function (x) { return x[2] > 0; });
+    return '<div class="cv-mix" role="group" aria-label="This week&#39;s mix"><div class="cv-mixh"><span>This week&#39;s mix</span><span>' + m.total + ' post' + (m.total === 1 ? '' : 's') + '</span></div>'
+      + '<div class="cv-bar" aria-hidden="true">' + parts.map(function (x) { return '<i class="st-' + x[0] + '" style="flex:' + x[2] + ' 1 0"></i>'; }).join('') + '</div>'
+      + '<div class="cv-mixk">' + parts.map(function (x) { return '<span><i class="cv-dot st-' + x[0] + '"></i>' + esc(x[1]) + ' ' + x[2] + '</span>'; }).join('') + '</div></div>';
   }
   /* ---------- week: one card per day ---------- */
   function week() {
@@ -289,7 +302,7 @@
     if (C.err) h += '<div class="banner warn">Could not load the calendar. ' + esc(C.err) + ' <button type="button" class="btn sm" data-act="calretry">Try again</button></div>';
     if (C.form) h += formCard();
     if (!C.data && !C.err) h += '<div class="sk" style="height:320px"></div>';
-    else if (C.data) h += C.view === 'month' ? month() + legend() + dayPanel() : C.view === 'week' ? week() + legend() : agenda();
+    else if (C.data) h += C.view === 'month' ? month() + legend() + dayPanel() : C.view === 'week' ? mix() + week() + legend() : agenda();
     return h + '</div>';
   };
 

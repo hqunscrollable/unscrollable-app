@@ -1,9 +1,10 @@
 {
-  "updated": "2026-12-01",
+  "updated": "2026-12-02",
   "live": "1.9.20",
-  "built": "site 1.1.0",
+  "built": "1.9.21",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] 1.9.21 Funnel stages is built on branch funnel-stages, with migration 0030 (one new column, stage, on posts). Deploy only when Tabish says go, after a preview. Site 1.1.0 (launch page hook loader) is also built and not live.",
     "[main] 1.9.20 Download the creative is built on branch download-creative (no migration). Deploy only when Tabish says go, after a preview.",
     "1.9.19 and 1.9.18 are live: open Analytics on phone and computer (tap the six pills, try Add numbers on one post), and Posts in light and dark.",
     "1.9.18 is live: open Posts on phone and computer (light and dark) and check the menu has no View as.",
@@ -38,7 +39,7 @@
     "Set next action dates on the 34 new leads; confirm which founders got a request"
   ],
   "next_three": [
-    "Funnel stage tags on posts (Attract, Nurture, Close): adds the stage dots and the This week mix bar to the calendar. The colours plug into UNSCal.founderTone in public/app/js/calview.js",
+    "Tag this week's posts Attract, Nurture or Close (post editor, Details), then check the mix on Calendar, Week",
     "Try Save to UNS on your real LinkedIn and tell Claude what it missed",
     "One real Publish now test post on your own LinkedIn, with your OK"
   ],
@@ -457,6 +458,11 @@
       "note": "A Download button for each image and PDF: in the post editor for founders, under the preview on the approval link and in the client space. ?download=1 on the three file routes saves the file (Content-Disposition attachment) under a cleaned name with its real ending (src/files.js downloadName, contentDisposition). Same access rules as viewing: a client reaches only their own posts, the approval link only its draft. No migration."
     },
     {
+      "name": "Funnel stages on posts (Attract, Nurture, Close), stage dots and This week's mix on the calendar",
+      "state": "Built, not deployed",
+      "ver": "1.9.21"
+    },
+    {
       "name": "Launch page hook loader: a line clips into the hook in the UNS lockup, lowers it, catches the screen edge and lifts the screen to reveal the countdown page",
       "state": "Built",
       "ver": "site 1.1.0",
@@ -474,6 +480,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "[main] 1.9.21 built (2 Dec 2026): Funnel stages. A post can be tagged Attract, Nurture or Close in the post editor or when scheduling from the calendar, live posts too. The calendar dot is the stage colour, the row says the stage, and Week shows This week's mix. Client door and approval link never get it. Migration 0030. Unit test test/unit/stages.test.mjs and API test test/integration/funnel-stages-api.mjs written first, seen failing, then passing (53 checks, security pass included).",
     "1.9.20 live (2 Dec 2026, version f27ce82c): Download the creative. No migration. Live database backed up first. Full npm test green after merging main (1742 checks).",
     "[main] 1.9.20 built (1 Dec 2026): Download the creative for founders and clients. Unit test test/unit/download.test.mjs and API test test/integration/download-api.mjs written first, seen failing, then passing. No migration.",
     "site 1.1.0 built (1 Dec 2026): hook loader on the launch page. No migration. Not deployed",

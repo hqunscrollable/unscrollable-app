@@ -3,6 +3,7 @@ import {
   encryptSecret, decryptSecret, newTotpSecret, verifyTotp
 } from './crypto.js';
 import { notify } from './discord.js';
+import { fldStage } from './stages.js';
 import { sendMail, emailOk } from './mail.js';
 import { wordDiff } from './diff.js';
 import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, imageSize, canAdd, contentDisposition } from './files.js';
@@ -695,11 +696,11 @@ async function calendarAll(env, url) {
     env.DB.prepare("SELECT id, title, owner, due FROM tasks WHERE due BETWEEN ? AND ? AND status <> 'done'").bind(from, to).all(),
     env.DB.prepare("SELECT id, name, owner, next_step, next_checkin, pilot_end FROM clients WHERE stage <> 'ended' AND ((next_checkin BETWEEN ? AND ?) OR (pilot_end BETWEEN ? AND ?))").bind(from, to, from, to).all(),
     env.DB.prepare("SELECT id, name FROM clients WHERE stage <> 'ended' ORDER BY name").all(),
-    env.DB.prepare("SELECT p.id, p.title, p.owner, p.for_founder, p.client_id, c.name AS client_name, p.status, p.post_time, COALESCE(p.scheduled_date, substr(p.published_at, 1, 10)) AS day FROM posts p LEFT JOIN clients c ON c.id = p.client_id WHERE COALESCE(p.scheduled_date, substr(p.published_at, 1, 10)) BETWEEN ? AND ? ORDER BY p.post_time IS NULL, p.post_time").bind(from, to).all()
+    env.DB.prepare("SELECT p.id, p.title, p.owner, p.for_founder, p.client_id, c.name AS client_name, p.status, p.post_time, p.stage, COALESCE(p.scheduled_date, substr(p.published_at, 1, 10)) AS day FROM posts p LEFT JOIN clients c ON c.id = p.client_id WHERE COALESCE(p.scheduled_date, substr(p.published_at, 1, 10)) BETWEEN ? AND ? ORDER BY p.post_time IS NULL, p.post_time").bind(from, to).all()
   ]);
   const items = [];
   // 1.9.7: every post, live ones too, under the person it belongs to (a client's post shows under the founder who runs it).
-  for (const x of pp.results) items.push({ kind: 'post', ref: x.id, date: x.day, time: x.post_time || null, status: x.status, title: x.title, who: x.client_id ? (x.client_name || 'Client') : x.for_founder, client: !!x.client_id, sub: statusLabel(x.status) + (x.post_time ? ' ' + x.post_time : ''), owner: x.for_founder || x.owner });
+  for (const x of pp.results) items.push({ kind: 'post', ref: x.id, date: x.day, time: x.post_time || null, status: x.status, title: x.title, who: x.client_id ? (x.client_name || 'Client') : x.for_founder, client: !!x.client_id, stage: x.stage || null, sub: statusLabel(x.status) + (x.post_time ? ' ' + x.post_time : ''), owner: x.for_founder || x.owner });
   for (const l of ld.results) items.push({ kind: 'lead', ref: l.id, date: l.next_due, title: l.name, sub: l.next_action || '', owner: l.owner });
   for (const t of tk.results) items.push({ kind: 'task', ref: t.id, date: t.due, title: t.title, sub: '', owner: t.owner });
   for (const c of cl.results) {
@@ -1330,9 +1331,9 @@ function fldType(b) {
 async function postCreate(env, user, req) {
   const b = await readJson(req);
   const title = fld(b, 'title', 160), body = fld(b, 'body', 3000, false), ow = fldOwner(b), sd = fldDate(b, 'scheduled_date'), fc = fld(b, 'first_comment', 1250, false);
-  const tm = fldTime(b), tz = fldTz(b), ty = fldType(b), fo = fldFounder(b);
+  const tm = fldTime(b), tz = fldTz(b), ty = fldType(b), fo = fldFounder(b), st = fldStage(b);
   const cid = await refField(env, b, 'client_id', 'clients', 'client');
-  const err = firstErr(title, body, ow, sd, fc, tm, tz, ty, fo, cid); if (err) return bad(err);
+  const err = firstErr(title, body, ow, sd, fc, tm, tz, ty, fo, cid, st); if (err) return bad(err);
   if (!title.has || !title.v) return bad('Title needed.');
   if (cid.v && fo.v) return bad('A post belongs to a client or to a founder, not both.');
   if (!cid.v && !fo.v) return bad('Choose whose post it is first: a client or one of us.');
@@ -1340,8 +1341,8 @@ async function postCreate(env, user, req) {
   if ('source' in b && b.source !== null) { if (b.source !== 'client' && b.source !== 'us') return bad('Bad source.'); source = b.source; }
   const pid = id('po_'), t = nowIso(), owner = ow.has ? ow.v : ownerOf(user), text = body.has ? body.v : '';
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,scheduled_date,post_time,tz,first_comment,post_type,version,ref_no,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?)')
-      .bind(pid, cid.v, fo.has ? fo.v : null, title.v, text, 'draft', owner, sd.has ? sd.v : null, tm.has ? tm.v : null, tz.has ? tz.v : null, fc.has ? fc.v : null, ty.has ? ty.v : 'text', 1, ownerOf(user), t, t),
+    env.DB.prepare('INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,scheduled_date,post_time,tz,first_comment,post_type,stage,version,ref_no,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?)')
+      .bind(pid, cid.v, fo.has ? fo.v : null, title.v, text, 'draft', owner, sd.has ? sd.v : null, tm.has ? tm.v : null, tz.has ? tz.v : null, fc.has ? fc.v : null, ty.has ? ty.v : 'text', st.has ? st.v : null, 1, ownerOf(user), t, t),
     env.DB.prepare('INSERT INTO post_versions(post_id,n,body,at,by,source) VALUES (?,?,?,?,?,?)').bind(pid, 1, text, t, ownerOf(user), source),
     ...(fc.has && fc.v ? firstCommentStmts(env, pid, fc.v, t) : [])
   ]);
@@ -1374,14 +1375,15 @@ async function postCompare(env, pid, url) {
 // 1.9.8: a live post can still be finished: its type, title, text and who wrote it. The text changes in place, no new draft.
 async function postLiveUpdate(env, user, cur, b) {
   const problem = liveEditProblem(b); if (problem) return bad(problem, 409);
-  const title = fld(b, 'title', 160), body = fld(b, 'body', 3000, false), ty = fldType(b), ow = fldOwner(b);
-  const err = firstErr(title, body, ty, ow); if (err) return bad(err);
+  const title = fld(b, 'title', 160), body = fld(b, 'body', 3000, false), ty = fldType(b), ow = fldOwner(b), st = fldStage(b);
+  const err = firstErr(title, body, ty, ow, st); if (err) return bad(err);
   if (title.has && !title.v) return bad('Title needed.');
   const set = [], vals = [], t = nowIso();
   if (title.has) { set.push('title = ?'); vals.push(title.v); }
   if (body.has) { set.push('body = ?'); vals.push(body.v); }
   if (ty.has) { set.push('post_type = ?'); vals.push(ty.v); }
   if (ow.has) { set.push('owner = ?'); vals.push(ow.v); }
+  if (st.has) { set.push('stage = ?'); vals.push(st.v); }
   if (!set.length) return bad('Nothing to change.');
   set.push('updated_at = ?'); vals.push(t);
   const stmts = [env.DB.prepare('UPDATE posts SET ' + set.join(', ') + " WHERE id = ? AND status = 'published'").bind(...vals, cur.id)];
@@ -1410,9 +1412,9 @@ async function postUpdate(env, user, ctx, pid, req) {
   // 1.9.4: while Publish now is sending this post, nothing may change it (text, status, a hand-pasted link).
   if (cur.li_started_at && Date.parse(cur.li_started_at) > Date.now() - CLAIM_MINUTES * 60000) return bad('This post is going out to LinkedIn right now. Wait a minute.', 409);
   const title = fld(b, 'title', 160), body = fld(b, 'body', 3000, false), ow = fldOwner(b), sd = fldDate(b, 'scheduled_date'), url = fld(b, 'url', 300), fc = fld(b, 'first_comment', 1250, false);
-  const tm = fldTime(b), tz = fldTz(b), ty = fldType(b), fo = fldFounder(b);
+  const tm = fldTime(b), tz = fldTz(b), ty = fldType(b), fo = fldFounder(b), st = fldStage(b);
   const cid = await refField(env, b, 'client_id', 'clients', 'client');
-  const err = firstErr(title, body, ow, sd, cid, url, fc, tm, tz, ty, fo); if (err) return bad(err);
+  const err = firstErr(title, body, ow, sd, cid, url, fc, tm, tz, ty, fo, st); if (err) return bad(err);
   const fcChanged = fc.has && (fc.v || null) !== (cur.first_comment || null);   // 1.9.5
   if (fcChanged && !PLAN_OPEN.includes(cur.status)) return bad(FROZEN_PLAN, 409);
   if (title.has && !title.v) return bad('Title needed.');
@@ -1454,6 +1456,7 @@ async function postUpdate(env, user, ctx, pid, req) {
   if (tm.has) add('post_time', tm.v);
   if (tz.has) add('tz', tz.v);
   if (ty.has) add('post_type', ty.v);
+  if (st.has) add('stage', st.v);
   if (newClient !== cur.client_id) add('client_id', newClient);
   if (newFounder !== cur.for_founder) add('for_founder', newFounder);
   if (status !== cur.status) add('status', status);

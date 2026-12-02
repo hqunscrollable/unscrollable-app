@@ -28,10 +28,19 @@
   };
 
   /* ---------- dots: ONE place decides the colour of a dot ---------- */
-  var OWNERS = { Tabish: 'o-tabish', Ali: 'o-ali', Mehak: 'o-mehak' };
-  /* founders side. Today the colour says whose post it is. When posts get funnel stages, replace this one function
-     (K.founderTone) to return 'st-attract', 'st-nurture' or 'st-close'; nothing else has to change. */
-  K.founderTone = function (e) { return e.client ? 'o-client' : (Object.prototype.hasOwnProperty.call(OWNERS, e.who) ? OWNERS[e.who] : 'o-us'); };
+  /* founders side. 1.9.21: a post's colour is its funnel stage, Attract, Nurture or Close. A post with no stage is plain grey.
+     Who the post belongs to is in the row text and the owner filter. The client side never uses any of this. */
+  K.STAGES = [['attract', 'Attract'], ['nurture', 'Nurture'], ['close', 'Close']];
+  var STAGE = { attract: 'Attract', nurture: 'Nurture', close: 'Close' };
+  function stageKey(s) { return typeof s === 'string' && Object.prototype.hasOwnProperty.call(STAGE, s) ? s : null; }
+  K.stageLabel = function (s) { var k = stageKey(s); return k ? STAGE[k] : ''; };
+  K.founderTone = function (e) { var k = stageKey(e && e.stage); return k ? 'st-' + k : 'st-none'; };
+  /* the week's mix: how many posts sit in each stage, plus the ones with none */
+  K.weekMix = function (items) {
+    var m = { total: 0, attract: 0, nurture: 0, close: 0, none: 0 };
+    (Array.isArray(items) ? items : []).forEach(function (e) { if (!e || e.kind !== 'post') return; m.total++; m[stageKey(e.stage) || 'none']++; });
+    return m;
+  };
   K.founderDot = function (e) { return e.kind === 'post' ? { hollow: false, tone: K.founderTone(e) } : { hollow: true, tone: 'o-none' }; };
   /* client side: the colour says where the post is */
   var CSTAT = { yes: 's-yes', up: 's-up', live: 's-live' };
