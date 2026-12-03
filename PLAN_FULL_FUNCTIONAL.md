@@ -158,3 +158,16 @@ Needs from Tabish: nothing new. No LinkedIn change, no secrets.
 
 ## Phase 5h: Post editor redesign (28 Nov 2026, build 1.9.11)
 - From a design critique: sections with contrast (public/app/js/editorview.js decides which and in what order), status first, results first on live posts, sticky Save bar, sticky preview, team strip hidden while editing.
+
+## Phase 4a: UNS Sign, agreements signed on a phone (4 Dec 2026, build 1.9.24, branch uns-sign)
+
+Why: nobody could sign a UNS agreement in the app. First real use: Katarzyna's LinkedIn access agreement. Only the signing part of Contracts; money screens stay blocked on Tabish.
+
+- Owner side (founders only, never a Claude token, never contractors or clients): Agreements, Contracts. Upload the final PDF (up to 10 MB) to the private R2 bucket under sign/, add up to 6 signers (name and email, UNS included), make one private link per signer, see Not sent, Sent, Viewed, Signed, Link off, Link expired. New link (the old one says "switched off"), Switch off, Remove (only before anyone signs), Withdraw, Delete (only if nobody signed). The sample cards stay below, marked as prototype data.
+- Signer page /app/s/<token>: no sign-in, the link token is the only credential (sg_ plus 64 hex, only a hash stored), works 7 days. Shows the PDF with the pdf.js copy on this site, works out the file's SHA-256 in the browser, then: optional email code (6 digits, 10 minutes, 5 tries, 3 sends an hour), tick "I agree to sign this electronically", type the full name, draw the signature with a finger, Sign. Built with textContent only.
+- Evidence per signer: typed name, email, time (UTC), IP, browser name, consent time, first opened time, the SHA-256 the page showed (must match the stored one), whether the email code was checked, the signature image (JPEG in R2) and its hash.
+- When the last person signs: the signed PDF is the original bytes untouched plus a certificate page (who, when, IP, device, code, hash, signature), added as a PDF update, kept in R2 under sign/, never in git. Both sides download it: founders from Contracts, each signer from their link for 30 days after it is complete.
+- Security: rate limit on wrong tokens (shared with approval links), x-uns header and same origin on every write, size limits, one signature per person even with requests at the same moment, ids from another agreement are 404, HTML in names and titles stays text.
+- Limits: PDFs saved with a compressed index or a password are refused with a plain reason (Chrome's Save as PDF works; all six agreement templates and Katarzyna's draft were checked and pass). The signature sits on the certificate page, not drawn on the agreement's own signature lines.
+- Decisions taken without Tabish, to confirm: founders (Tabish, Ali, Mehak) can all create links; the email code is a per agreement switch, on by default; links last 7 days; download after signing lasts 30 days.
+- Migration 0032_sign (adds sign_docs, sign_signers, sign_old_links). Not applied anywhere yet.

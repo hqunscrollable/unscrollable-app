@@ -8,6 +8,8 @@ import { sendMail, emailOk } from './mail.js';
 import { wordDiff } from './diff.js';
 import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, imageSize, canAdd, contentDisposition } from './files.js';
 import { LINK_HOURS, MAX_COMMENTS, isLinkToken, linkExpiry, linkState, cleanQuote, cleanName } from './review.js';
+import { isSignToken, signLinkExpiry, signerState, signerStatus, cleanSignerName, cleanSignerEmail, readSignature, maskEmail, isCode, codeSendCheck, MAX_SIGNERS, MAX_PDF_BYTES, CODE_MINUTES, CODE_TRIES } from './sign.js';
+import { pdfInfo, appendCertificate } from './pdfsign.js';
 import { computeAnalytics, mondayOf, FOUNDERS } from './analytics.js';
 import { cleanStats, statTotals, teamToday, STAT_KEYS } from './stats.js';
 import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.js';
@@ -39,7 +41,7 @@ const LOCK_AFTER = 10, LOCK_MINUTES = 15;
 const TRY_PER_ID = 5, TRY_MINUTES = 15;            // sign-in tries per address and ID
 const FORGOT_PER_IP_HOUR = 5, RESET_FAILS = 20;    // forgot password per address per hour, wrong reset links per address per 15 minutes
 const PW_TRIES = 5;                                // wrong current passwords per person per 15 minutes (setup, change password, codes, email)
-const PUBLIC_PAGES = new Set(['/app/door.js', '/app/door.css', '/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/js/feed.js', '/app/js/calview.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
+const PUBLIC_PAGES = new Set(['/app/door.js', '/app/door.css', '/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/sign.js', '/app/sign.css', '/app/js/feed.js', '/app/js/calview.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
   '/app/sw.js', '/app/favicon.svg', '/app/icon-180.png', '/app/icon-192.png', '/app/icon-512.png', '/app/icon-maskable-512.png', '/app/manifest.webmanifest']);
 const OWNERS = ['Tabish', 'Ali', 'Mehak'];
 
@@ -2217,6 +2219,281 @@ async function reviewFile(env, req, token, fid) {
   return noIndex(fileResponse(obj, row, wantsDownload(req)));
 }
 
+// ---------- UNS Sign (1.9.24) ----------
+// Founders upload an agreement PDF, name the signers and make one private link each. The link token is the signer's only credential:
+// no sign-in, only a hash is stored, it lasts 7 days and can be switched off. All signer text is shown with textContent on the page.
+const SIGN_GONE = {
+  void: 'This agreement was withdrawn. Ask us if you have questions.',
+  revoked: 'This link was switched off. Ask us for a new one.',
+  expired: 'This link has expired. Signing links last 7 days. Ask us for a new one.'
+};
+const signGone = (state) => noIndex(json({ state, error: SIGN_GONE[state] }, 410));
+const bytesSha = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
+const signTitle = (v) => { if (typeof v !== 'string') return null; const t = v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim(); return t && t.length <= 200 ? t : null; };
+const pdfName = (v) => { const n = cleanFileName(v); return /\.pdf$/i.test(n) ? n : n + '.pdf'; };
+const pdfRow = (name, size) => ({ name, size, mime: 'application/pdf', kind: 'pdf' });
+const signerCols = 'id, doc_id, n, name, email, token_hash, link_at, expires_at, revoked, opened, first_opened_at, signed_at';
+function signDocOut(d, signers, nowMs = Date.now()) {
+  return {
+    id: d.id, title: d.title, file_name: d.file_name, size: d.size, sha256: d.sha256, pages: d.pages, email_code: !!d.email_code, status: d.status,
+    created_by: d.created_by, created_at: d.created_at, completed_at: d.completed_at || null, final_sha256: d.final_sha256 || null, final_size: d.final_size || null,
+    signers: signers.map((s) => ({ id: s.id, n: s.n, name: s.name, email: s.email, status: signerStatus(s, nowMs), opened: s.opened || 0, first_opened_at: s.first_opened_at || null, signed_at: s.signed_at || null, expires_at: s.token_hash ? s.expires_at : null }))
+  };
+}
+async function signNote(env, ctx, text) {
+  await env.DB.prepare('INSERT INTO inbox_items(id,kind,text,read,created_by,created_at) VALUES (?,?,?,0,?,?)').bind(id('ib_'), 'note', str(text, 1000), null, nowIso()).run();
+  if (ctx) ctx.waitUntil(Promise.resolve().then(() => notify(env, 'alerts', text)).catch(() => {}));
+}
+/** When everyone has signed: the original PDF plus the certificate page, kept in R2. Safe to run twice: the bytes come out the same and only one run marks it complete. */
+async function signFinalize(env, ctx, docId) {
+  const doc = await env.DB.prepare('SELECT * FROM sign_docs WHERE id = ?').bind(docId).first();
+  if (!doc || doc.status !== 'out') return !!doc && doc.status === 'completed';
+  const ss = (await env.DB.prepare('SELECT * FROM sign_signers WHERE doc_id = ? ORDER BY n').bind(docId).all()).results;
+  if (!ss.length || ss.some((s) => !s.signed_at)) return false;
+  const orig = await env.FILES.get(doc.r2_key);
+  if (!orig) throw new Error('UNS Sign: original PDF missing for ' + docId);
+  const bytes = new Uint8Array(await orig.arrayBuffer());
+  const signers = [];
+  for (const s of ss) {
+    const o = s.sig_key ? await env.FILES.get(s.sig_key) : null;
+    signers.push({ name: s.name, typed: s.signed_name, email: s.email, signed_at: s.signed_at, viewed_at: s.first_opened_at, ip: s.ip, ua: s.user_agent, code: !!s.otp_ok_at, sig: o ? new Uint8Array(await o.arrayBuffer()) : null });
+  }
+  const completed = ss.map((s) => s.signed_at).sort().pop();
+  const out = appendCertificate(bytes, { title: doc.title, file_name: doc.file_name, doc_id: doc.id, sha256: doc.sha256, pages: doc.pages, completed_at: completed, signers });
+  const key = 'sign/' + doc.id + '/signed.pdf', h = await bytesSha(out);
+  await env.FILES.put(key, out, { httpMetadata: { contentType: 'application/pdf' } });
+  const r = await env.DB.prepare("UPDATE sign_docs SET status = 'completed', completed_at = ?, final_key = ?, final_sha256 = ?, final_size = ? WHERE id = ? AND status = 'out'").bind(completed, key, h, out.length, doc.id).run();
+  if (r.meta && r.meta.changes > 0) {
+    await log(env, 'uns-sign', 'sign_completed', 'sign_doc', doc.id, doc.title);
+    await signNote(env, ctx, 'Agreement "' + doc.title + '" is signed by everyone. The signed PDF is in Agreements, Contracts.');
+  }
+  return true;
+}
+// ---- owner side (founders only, never Claude: these routes sit past both checks) ----
+async function signDocsList(env, ctx) {
+  const docs = (await env.DB.prepare('SELECT * FROM sign_docs ORDER BY created_at DESC LIMIT 100').all()).results;
+  if (!docs.length) return json({ docs: [] });
+  const ss = (await env.DB.prepare('SELECT ' + signerCols + ' FROM sign_signers WHERE doc_id IN (SELECT id FROM sign_docs ORDER BY created_at DESC LIMIT 100) ORDER BY n').all()).results;
+  for (const d of docs) {   // a finish that failed half way is tried again here
+    const mine = ss.filter((s) => s.doc_id === d.id);
+    if (d.status === 'out' && mine.length && mine.every((s) => s.signed_at)) { try { if (await signFinalize(env, ctx, d.id)) Object.assign(d, await env.DB.prepare('SELECT * FROM sign_docs WHERE id = ?').bind(d.id).first()); } catch (e) { console.error('UNS Sign finish', e && e.message); } }
+  }
+  return json({ docs: docs.map((d) => signDocOut(d, ss.filter((s) => s.doc_id === d.id))) });
+}
+async function signDocCreate(env, user, req) {
+  if (+(req.headers.get('content-length') || 0) > MAX_PDF_BYTES) return bad('Agreements can be up to 10 MB.', 413);
+  let rawTitle = req.headers.get('x-title') || '', rawName = req.headers.get('x-file-name') || '';
+  try { rawTitle = decodeURIComponent(rawTitle); } catch { rawTitle = ''; }
+  try { rawName = decodeURIComponent(rawName); } catch { /* keep it as sent */ }
+  const title = signTitle(rawTitle);
+  if (!title) return bad('Give the agreement a title (up to 200 characters).');
+  const buf = new Uint8Array(await req.arrayBuffer());
+  if (buf.length > MAX_PDF_BYTES) return bad('Agreements can be up to 10 MB.', 413);
+  if (!buf.length) return bad('The file is empty.');
+  let head = ''; for (let i = 0; i < Math.min(1024, buf.length); i++) head += String.fromCharCode(buf[i]);
+  if (!head.includes('%PDF-')) return bad('Upload the agreement as a PDF.', 415);
+  const info = pdfInfo(buf);
+  if (!info.ok) return bad(info.why === 'xrefstream' ? 'This PDF is saved in a way UNS Sign cannot add a certificate page to. Open it in Chrome, use Print, Save as PDF, and upload that file.'
+    : info.why === 'encrypted' ? 'This PDF is locked with a password. Upload an unlocked copy.' : 'We could not read this PDF. Export it again and upload the new file.', 422);
+  const did = id('sd_'), key = 'sign/' + did + '/original.pdf', t = nowIso(), h = await bytesSha(buf);
+  await env.FILES.put(key, buf, { httpMetadata: { contentType: 'application/pdf' } });
+  await env.DB.prepare('INSERT INTO sign_docs(id,title,file_name,r2_key,size,sha256,pages,email_code,status,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(did, title, pdfName(rawName), key, buf.length, h, info.pages, req.headers.get('x-email-code') === '1' ? 1 : 0, 'out', ownerOf(user), t).run();
+  await log(env, user.login_id, 'sign_doc_created', 'sign_doc', did, title);
+  return json(signDocOut(await env.DB.prepare('SELECT * FROM sign_docs WHERE id = ?').bind(did).first(), []));
+}
+const signDocGet = (env, did) => env.DB.prepare('SELECT * FROM sign_docs WHERE id = ?').bind(did).first();
+const signerGet = (env, did, sid) => env.DB.prepare('SELECT * FROM sign_signers WHERE id = ? AND doc_id = ?').bind(sid, did).first();
+const anySigned = async (env, did) => !!(await env.DB.prepare('SELECT 1 AS x FROM sign_signers WHERE doc_id = ? AND signed_at IS NOT NULL LIMIT 1').bind(did).first());
+async function signerAdd(env, user, did, req) {
+  const b = await readJson(req);
+  const doc = await signDocGet(env, did);
+  if (!doc) return bad('Not found.', 404);
+  const name = cleanSignerName(b.name), email = cleanSignerEmail(b.email);
+  if (!name) return bad('Type the signer\'s full name.');
+  if (!email) return bad('Type the signer\'s email address.');
+  if (doc.status !== 'out') return bad('This agreement is ' + (doc.status === 'void' ? 'withdrawn' : 'already signed') + '.', 409);
+  const sid = id('ss_');
+  // all the checks again inside one statement, so two adds at the same moment cannot pass them both
+  const r = await env.DB.prepare(`INSERT INTO sign_signers(id,doc_id,n,name,email)
+    SELECT ?,?,(SELECT COALESCE(MAX(n),0)+1 FROM sign_signers WHERE doc_id = ?),?,?
+    WHERE (SELECT status FROM sign_docs WHERE id = ?) = 'out'
+      AND (SELECT COUNT(*) FROM sign_signers WHERE doc_id = ?) < ?
+      AND NOT EXISTS (SELECT 1 FROM sign_signers WHERE doc_id = ? AND (signed_at IS NOT NULL OR email = ?))`)
+    .bind(sid, did, did, name, email, did, did, MAX_SIGNERS, did, email).run();
+  if (!r.meta || r.meta.changes < 1) {
+    if (await anySigned(env, did)) return bad('Someone has signed already, so the list of signers is fixed.', 409);
+    if (await env.DB.prepare('SELECT 1 AS x FROM sign_signers WHERE doc_id = ? AND email = ?').bind(did, email).first()) return bad('This email is already a signer on this agreement.', 409);
+    return bad('An agreement can have up to ' + MAX_SIGNERS + ' signers.', 409);
+  }
+  await log(env, user.login_id, 'sign_signer_added', 'sign_doc', did, name);
+  const s = await env.DB.prepare('SELECT ' + signerCols + ' FROM sign_signers WHERE id = ?').bind(sid).first();
+  return json(signDocOut(doc, [s]).signers[0]);
+}
+async function signerRemove(env, user, did, sid) {
+  const s = await signerGet(env, did, sid);
+  if (!s) return bad('Not found.', 404);
+  if (await anySigned(env, did)) return bad('Someone has signed already, so the list of signers is fixed.', 409);
+  await env.DB.prepare('DELETE FROM sign_old_links WHERE signer_id = ?').bind(sid).run();
+  const r = await env.DB.prepare('DELETE FROM sign_signers WHERE id = ? AND signed_at IS NULL AND NOT EXISTS (SELECT 1 FROM sign_signers WHERE doc_id = ? AND signed_at IS NOT NULL)').bind(sid, did).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Someone has signed already, so the list of signers is fixed.', 409);
+  await log(env, user.login_id, 'sign_signer_removed', 'sign_doc', did, s.name);
+  return json({ ok: true });
+}
+async function signerLink(env, user, did, sid, origin) {
+  const doc = await signDocGet(env, did), s = doc && await signerGet(env, did, sid);
+  if (!doc || !s) return bad('Not found.', 404);
+  if (doc.status !== 'out') return bad('This agreement is ' + (doc.status === 'void' ? 'withdrawn' : 'already signed') + '.', 409);
+  if (s.signed_at) return bad('This person has signed already.', 409);
+  const token = 'sg_' + randomHex(32), t = nowIso(), exp = signLinkExpiry(Date.now());
+  if (s.token_hash) await env.DB.prepare('INSERT OR IGNORE INTO sign_old_links(token_hash, signer_id, at) VALUES (?,?,?)').bind(s.token_hash, sid, t).run();
+  const r = await env.DB.prepare("UPDATE sign_signers SET token_hash = ?, link_at = ?, expires_at = ?, revoked = 0, opened = 0 WHERE id = ? AND signed_at IS NULL AND (SELECT status FROM sign_docs WHERE id = ?) = 'out'")
+    .bind(await sha256hex(token), t, exp, sid, did).run();
+  if (!r.meta || r.meta.changes < 1) return bad('This person has signed already.', 409);
+  await log(env, user.login_id, 'sign_link_created', 'sign_doc', did, s.name);
+  return json({ url: origin + '/app/s/' + token, expires_at: exp });
+}
+async function signerRevoke(env, user, did, sid) {
+  const s = await signerGet(env, did, sid);
+  if (!s) return bad('Not found.', 404);
+  if (s.signed_at) return bad('This person has signed already. Their signature stays.', 409);
+  await env.DB.prepare('UPDATE sign_signers SET revoked = 1 WHERE id = ? AND signed_at IS NULL').bind(sid).run();
+  await log(env, user.login_id, 'sign_link_revoked', 'sign_doc', did, s.name);
+  return json({ ok: true });
+}
+async function signDocVoid(env, user, did) {
+  const doc = await signDocGet(env, did);
+  if (!doc) return bad('Not found.', 404);
+  if (doc.status !== 'out') return bad(doc.status === 'completed' ? 'Everyone has signed. A signed agreement cannot be withdrawn here.' : 'This agreement is already withdrawn.', 409);
+  const r = await env.DB.prepare("UPDATE sign_docs SET status = 'void', voided_at = ?, voided_by = ? WHERE id = ? AND status = 'out'").bind(nowIso(), ownerOf(user), did).run();
+  if (!r.meta || r.meta.changes < 1) return bad('This agreement changed. Reload and try again.', 409);
+  await env.DB.prepare('UPDATE sign_signers SET revoked = 1 WHERE doc_id = ? AND signed_at IS NULL').bind(did).run();
+  await log(env, user.login_id, 'sign_doc_void', 'sign_doc', did, doc.title);
+  return json({ ok: true });
+}
+async function signDocDelete(env, user, did) {
+  const doc = await signDocGet(env, did);
+  if (!doc) return bad('Not found.', 404);
+  if (doc.status === 'completed' || await anySigned(env, did)) return bad('Someone has signed this agreement, so it is kept. You can withdraw it instead.', 409);
+  const r = await env.DB.prepare("DELETE FROM sign_docs WHERE id = ? AND status != 'completed' AND NOT EXISTS (SELECT 1 FROM sign_signers WHERE doc_id = ? AND signed_at IS NOT NULL)").bind(did, did).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Someone has signed this agreement, so it is kept.', 409);
+  await env.DB.prepare('DELETE FROM sign_old_links WHERE signer_id IN (SELECT id FROM sign_signers WHERE doc_id = ?)').bind(did).run();
+  await env.DB.prepare('DELETE FROM sign_signers WHERE doc_id = ?').bind(did).run();
+  await env.FILES.delete(doc.r2_key);
+  await log(env, user.login_id, 'sign_doc_deleted', 'sign_doc', did, doc.title);
+  return json({ ok: true });
+}
+async function signDocFile(env, did, which) {
+  const doc = await signDocGet(env, did);
+  if (!doc) return bad('Not found.', 404);
+  if (which === 'final' && (doc.status !== 'completed' || !doc.final_key)) return bad('Not everyone has signed yet.', 409);
+  const obj = await env.FILES.get(which === 'final' ? doc.final_key : doc.r2_key);
+  if (!obj) return bad('Not found.', 404);
+  const name = which === 'final' ? doc.file_name.replace(/\.pdf$/i, '') + ' (signed).pdf' : doc.file_name;
+  return fileResponse(obj, pdfRow(name, which === 'final' ? doc.final_size : doc.size), true);
+}
+// ---- signer side (no sign-in: the token in the address is the credential) ----
+async function signLoad(env, req, token) {
+  if (!isSignToken(token)) return { res: await reviewFail(env, req) };
+  const s = await env.DB.prepare('SELECT * FROM sign_signers WHERE token_hash = ?').bind(await sha256hex(token)).first();
+  if (!s) {
+    const old = await env.DB.prepare('SELECT 1 AS x FROM sign_old_links WHERE token_hash = ?').bind(await sha256hex(token)).first();
+    return { res: old ? signGone('revoked') : await reviewFail(env, req) };
+  }
+  const doc = await signDocGet(env, s.doc_id);
+  const state = signerState({ doc, signer: s, nowMs: Date.now() });
+  if (state === 'invalid') return { res: noIndex(bad('This link is not valid.', 404)) };
+  return { s, doc, state };
+}
+async function signView(env, ctx, req, token) {
+  const x = await signLoad(env, req, token); if (x.res) return x.res;
+  if (SIGN_GONE[x.state]) return signGone(x.state);
+  const { s, doc } = x, t = nowIso();
+  await env.DB.prepare('UPDATE sign_signers SET opened = opened + 1, first_opened_at = COALESCE(first_opened_at, ?), last_opened_at = ? WHERE id = ?').bind(t, t, s.id).run();
+  let state = x.state, final = doc.status === 'completed';
+  if (state === 'signed' && !final) { try { final = await signFinalize(env, ctx, doc.id); if (final) state = 'completed'; } catch (e) { console.error('UNS Sign finish', e && e.message); } }
+  const others = (await env.DB.prepare('SELECT name, signed_at FROM sign_signers WHERE doc_id = ? AND id != ? ORDER BY n').bind(doc.id, s.id).all()).results;
+  return noIndex(json({
+    state, title: doc.title, file_name: doc.file_name, pages: doc.pages, sha256: doc.sha256, email_code: !!doc.email_code, code_ok: !!s.otp_ok_at,
+    signer: { name: s.name, email: maskEmail(s.email) }, others: others.map((o) => ({ name: o.name, signed: !!o.signed_at })),
+    expires_at: s.expires_at, signed_at: s.signed_at || null, final_ready: final
+  }));
+}
+async function signPdf(env, req, token, which) {
+  const x = await signLoad(env, req, token); if (x.res) return x.res;
+  if (SIGN_GONE[x.state]) return signGone(x.state);
+  if (which === 'final' && x.state !== 'completed') return noIndex(bad('Not everyone has signed yet.', 409));
+  return noIndex(await signDocFile(env, x.doc.id, which));
+}
+async function signCode(env, req, token) {
+  const x = await signLoad(env, req, token); if (x.res) return x.res;
+  if (SIGN_GONE[x.state]) return signGone(x.state);
+  const { s, doc } = x;
+  if (!doc.email_code) return noIndex(bad('This agreement does not use email codes.', 409));
+  if (x.state !== 'open') return noIndex(bad('You have signed already.', 409));
+  if (s.otp_ok_at) return noIndex(bad('Your email is already checked.', 409));
+  if (!env.RESEND_API_KEY && !env.SMTP_PASS) return noIndex(bad('Email codes are not set up yet. Ask us to send you a new link.', 503));
+  const nowMs = Date.now(), c = codeSendCheck({ sends: s.otp_sends, window: s.otp_window }, nowMs);
+  if (!c.ok) return noIndex(bad('We sent 3 codes in the last hour. Wait a little and try again.', 429));
+  const n = new Uint32Array(1); let code;
+  do { crypto.getRandomValues(n); } while (n[0] >= 4294000000);   // no bias toward low numbers
+  code = String(n[0] % 1000000).padStart(6, '0');
+  const r = await env.DB.prepare('UPDATE sign_signers SET otp_hash = ?, otp_expires_at = ?, otp_tries = 0, otp_sends = ?, otp_window = ? WHERE id = ? AND signed_at IS NULL AND otp_ok_at IS NULL')
+    .bind(await sha256hex('otp:' + s.id + ':' + code), new Date(nowMs + CODE_MINUTES * 60e3).toISOString(), c.sends, c.window, s.id).run();
+  if (!r.meta || r.meta.changes < 1) return noIndex(bad('You have signed already.', 409));
+  try {
+    await sendMail(env, { to: s.email, subject: 'Your UNS Sign code', text: 'Your code is ' + code + '.\n\nType it on the signing page for "' + doc.title + '". It works for ' + CODE_MINUTES + ' minutes.\n\nIf you did not ask for it, ignore this email. Nobody can sign for you without the private link.\n\nUnscrollable' });
+  } catch (e) {
+    await env.DB.prepare('UPDATE sign_signers SET otp_hash = NULL WHERE id = ?').bind(s.id).run();
+    console.error('UNS Sign code mail', e && e.message);
+    return noIndex(bad('We could not send the email. Try again in a minute.', 503));
+  }
+  return noIndex(json({ ok: true, to: maskEmail(s.email), minutes: CODE_MINUTES }));
+}
+async function signVerify(env, req, token) {
+  const b = await readJson(req);
+  const x = await signLoad(env, req, token); if (x.res) return x.res;
+  if (SIGN_GONE[x.state]) return signGone(x.state);
+  const { s } = x;
+  if (!isCode(b.code)) return noIndex(bad('Type the 6 digit code from the email.'));
+  if (s.otp_ok_at) return noIndex(bad('Your email is already checked.', 409));
+  if (!s.otp_hash) return noIndex(bad('Ask for a code first.'));
+  if ((s.otp_tries || 0) >= CODE_TRIES) return noIndex(bad('Too many wrong codes. Ask for a new code.', 429));
+  if (!(Date.parse(s.otp_expires_at) > Date.now())) return noIndex(bad('This code has expired. Ask for a new one.'));
+  const claim = await env.DB.prepare('UPDATE sign_signers SET otp_tries = otp_tries + 1 WHERE id = ? AND otp_tries < ? AND otp_hash = ?').bind(s.id, CODE_TRIES, s.otp_hash).run();
+  if (!claim.meta || claim.meta.changes < 1) return noIndex(bad('Too many wrong codes. Ask for a new code.', 429));
+  if (!safeEqual(await sha256hex('otp:' + s.id + ':' + b.code), s.otp_hash)) return noIndex(bad('That code is not right. Check the email and try again.'));
+  const r = await env.DB.prepare('UPDATE sign_signers SET otp_ok_at = ?, otp_hash = NULL WHERE id = ? AND otp_hash = ?').bind(nowIso(), s.id, s.otp_hash).run();
+  if (!r.meta || r.meta.changes < 1) return noIndex(bad('Ask for a code first.'));
+  return noIndex(json({ ok: true }));
+}
+async function signSign(env, ctx, req, token) {
+  const b = await readJson(req);
+  const x = await signLoad(env, req, token); if (x.res) return x.res;
+  if (SIGN_GONE[x.state]) return signGone(x.state);
+  if (x.state !== 'open') return noIndex(bad('You have signed already.', 409));
+  const { s, doc } = x;
+  if (b.agree !== true) return noIndex(bad('Tick "I agree to sign this electronically" first.'));
+  const typed = cleanSignerName(b.name);
+  if (!typed) return noIndex(bad('Type your full name.'));
+  const sig = readSignature(b.signature);
+  if (sig.err) return noIndex(bad(sig.err));
+  if (b.sha256 !== doc.sha256) return noIndex(bad('The document did not load fully. Reload the page and read it again before signing.', 409));
+  if (doc.email_code && !s.otp_ok_at) return noIndex(bad('Check the code we email you first.', 409));
+  const t = nowIso(), key = 'sign/' + doc.id + '/sig-' + s.id + '-' + randomHex(4) + '.jpg';
+  await env.FILES.put(key, sig.bytes, { httpMetadata: { contentType: 'image/jpeg' } });
+  const ip = str(req.headers.get('cf-connecting-ip') || 'local', 60), ua = str(req.headers.get('user-agent') || '', 400);
+  const r = await env.DB.prepare(`UPDATE sign_signers SET signed_at = ?, signed_name = ?, consent_at = ?, doc_sha256 = ?, ip = ?, user_agent = ?, sig_key = ?, sig_sha256 = ?
+    WHERE id = ? AND signed_at IS NULL AND revoked = 0 AND expires_at > ? AND (? = 0 OR otp_ok_at IS NOT NULL) AND (SELECT status FROM sign_docs WHERE id = ?) = 'out'`)
+    .bind(t, typed, t, doc.sha256, ip, ua, key, await bytesSha(sig.bytes), s.id, t, doc.email_code ? 1 : 0, doc.id).run();
+  if (!r.meta || r.meta.changes < 1) { await env.FILES.delete(key); return noIndex(bad('You have signed already.', 409)); }
+  await log(env, 'sign-link', 'sign_signed', 'sign_doc', doc.id, s.name);
+  await signNote(env, ctx, s.name + ' signed "' + doc.title + '".');
+  let completed = false;
+  try { completed = await signFinalize(env, ctx, doc.id); } catch (e) { console.error('UNS Sign finish', e && e.message); }
+  return noIndex(json({ ok: true, completed }));
+}
+
 // ---------- intake (founder side) ----------
 const IN_AUD = ['founder', 'contractor', 'client'], IN_TYPES = ['short', 'long', 'pick', 'multi', 'slider'];
 const cleanStr = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
@@ -3396,6 +3673,15 @@ async function route(req, env, ctx) {
       if (m0[2] === 'comments' && method === 'POST') return reviewComment(env, ctx, req, m0[1]);
       return noIndex(bad('Not found.', 404));
     }
+    // UNS Sign (1.9.24): the signer's page. No sign-in: the long random link token is the credential.
+    if ((m0 = api.match(/^\/sign\/([^/]+)(?:\/(pdf|final|code|verify|sign))?$/))) {
+      if (!m0[2] && method === 'GET') return signView(env, ctx, req, m0[1]);
+      if ((m0[2] === 'pdf' || m0[2] === 'final') && method === 'GET') return signPdf(env, req, m0[1], m0[2]);
+      if (m0[2] === 'code' && method === 'POST') return signCode(env, req, m0[1]);
+      if (m0[2] === 'verify' && method === 'POST') return signVerify(env, req, m0[1]);
+      if (m0[2] === 'sign' && method === 'POST') return signSign(env, ctx, req, m0[1]);
+      return noIndex(bad('Not found.', 404));
+    }
     // Sign in with LinkedIn (1.9.3): public, like the password door. A Claude token can never use it.
     if (api === '/linkedin/callback') return method === 'GET' ? liCallback(env, req, url) : bad('Not found.', 404);
     if ((api === '/linkedin/signin' || api === '/linkedin/2fa') && method === 'POST') {
@@ -3522,6 +3808,16 @@ async function route(req, env, ctx) {
       if (method === 'POST') return doorCreate(env, user, m[1], url.origin);
       if (method === 'DELETE') return doorRevoke(env, user, m[1]);
     }
+    // UNS Sign (1.9.24): agreements to sign. Founders only (past the founders check), never a Claude token.
+    if (api === '/sign-docs' && method === 'GET') return signDocsList(env, ctx);
+    if (api === '/sign-docs' && method === 'POST') return signDocCreate(env, user, req);
+    if ((m = api.match(/^\/sign-docs\/([\w]+)$/)) && method === 'DELETE') return signDocDelete(env, user, m[1]);
+    if ((m = api.match(/^\/sign-docs\/([\w]+)\/(pdf|final)$/)) && method === 'GET') return signDocFile(env, m[1], m[2]);
+    if ((m = api.match(/^\/sign-docs\/([\w]+)\/void$/)) && method === 'POST') return signDocVoid(env, user, m[1]);
+    if ((m = api.match(/^\/sign-docs\/([\w]+)\/signers$/)) && method === 'POST') return signerAdd(env, user, m[1], req);
+    if ((m = api.match(/^\/sign-docs\/([\w]+)\/signers\/([\w]+)$/)) && method === 'DELETE') return signerRemove(env, user, m[1], m[2]);
+    if ((m = api.match(/^\/sign-docs\/([\w]+)\/signers\/([\w]+)\/link$/)) && method === 'POST') return signerLink(env, user, m[1], m[2], url.origin);
+    if ((m = api.match(/^\/sign-docs\/([\w]+)\/signers\/([\w]+)\/revoke$/)) && method === 'POST') return signerRevoke(env, user, m[1], m[2]);
     if (api === '/templates' && method === 'POST') return templateCreate(env, user, req);
     if ((m = api.match(/^\/templates\/([\w]+)$/))) {
       if (method === 'PATCH') return templateUpdate(env, user, m[1], req);
@@ -3601,6 +3897,13 @@ async function route(req, env, ctx) {
     const tk = p.slice('/app/r/'.length);
     if (method !== 'GET' || !isLinkToken(tk)) return noIndex(withSec(new Response('Not found', { status: 404 })));
     const res = await env.ASSETS.fetch(new Request(new URL('/app/review.html', url.origin), req));
+    return noIndex(withSec(new Response(res.body, res)));
+  }
+  // UNS Sign page (1.9.24). Same page for every token, the data comes from the API. Bad shapes are not found.
+  if (p === '/app/s' || p.startsWith('/app/s/')) {
+    const tk = p.slice('/app/s/'.length);
+    if (method !== 'GET' || !isSignToken(tk)) return noIndex(withSec(new Response('Not found', { status: 404 })));
+    const res = await env.ASSETS.fetch(new Request(new URL('/app/sign.html', url.origin), req));
     return noIndex(withSec(new Response(res.body, res)));
   }
   // Pages and scripts: only the sign-in files are public. Everything else needs a session.

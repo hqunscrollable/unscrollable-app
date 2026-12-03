@@ -96,3 +96,19 @@ test('1.9.4: LinkedIn card dates are the viewer\'s own day, not the UTC day', as
   assert.equal(ctx.liDay(''), '');
   assert.equal(ctx.liDay('nonsense'), '');
 });
+
+test('1.9.24: UNS Sign page files exist, are public, stay out of the service worker, and build no HTML from text', () => {
+  const worker = rd('src/worker.js');
+  for (const f of ['sign.html', 'sign.js', 'sign.css']) assert.ok(existsSync(new URL('../../public/app/' + f, import.meta.url)), f);
+  assert.ok(worker.includes("'/app/sign.js'") && worker.includes("'/app/sign.css'"), 'sign.js and sign.css must be public');
+  assert.ok(sw.includes("'/app/s/'") && sw.includes("'/app/sign'"), 'the service worker must never cache signing pages');
+  const page = rd('public/app/sign.js');
+  assert.ok(!page.includes('innerHTML') && !page.includes('insertAdjacentHTML') && !page.includes('outerHTML'), 'the signing page must not build HTML from text');
+  assert.ok(page.includes('/app/vendor/pdfjs/pdf.min.mjs') && page.includes("isEvalSupported: false"), 'the signing page uses the pdf.js copy on this site, with eval off');
+  assert.ok(scripts.indexOf('contracts.js') > scripts.indexOf('screens_d.js'), 'contracts.js wraps the Contracts screen, so it loads after screens_d.js');
+});
+test('1.9.24: UNS Sign routes are founders only: they sit after the founders check in the router', () => {
+  const worker = rd('src/worker.js');
+  const gate = worker.indexOf("if (user.role !== 'founder') return bad('This account has no access to the founders app yet.', 403);");
+  assert.ok(gate > 0 && worker.indexOf("api === '/sign-docs'") > gate);
+});

@@ -1,0 +1,24 @@
+/* UNS Sign (1.9.24): the signer's page. Builds on review.css. */
+.hero.state-signed,.hero.state-completed{border-color:var(--ok)}
+.pages{display:flex;flex-direction:column;gap:10px;margin:10px 0 0}
+.pages canvas{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line);border-radius:6px}
+.fp{font-size:13px;color:var(--mute);overflow-wrap:anywhere;margin:10px 0 0}
+.fp b{color:var(--ok)}
+.fp.bad b{color:var(--bad)}
+.who{list-style:none;padding:0;margin:6px 0 0}
+.who li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.who li:first-child{border-top:0}
+.who .st{font-size:13px;color:var(--mute);white-space:nowrap}
+.who .st.ok{color:var(--ok);font-weight:600}
+.agree{display:flex;gap:12px;align-items:flex-start;font-size:16px;color:var(--ink);margin:6px 0 4px;cursor:pointer}
+.agree input{width:24px;height:24px;flex:0 0 24px;margin:1px 0 0}
+.pad{position:relative;margin:4px 0 0}
+.pad canvas{width:100%;aspect-ratio:3/1;display:block;background:#fff;border:2px dashed var(--line);border-radius:10px;touch-action:none;cursor:crosshair}
+.pad .base{position:absolute;left:8%;right:8%;bottom:24%;border-bottom:1px solid #c9ced8;pointer-events:none}
+.pad .ph{position:absolute;left:0;right:0;top:38%;text-align:center;color:#8a909c;font-size:14px;pointer-events:none}
+.codebox{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.codebox input{width:9em;letter-spacing:.2em;font-variant-numeric:tabular-nums;text-align:center}
+.okline{color:var(--ok);font-weight:600;font-size:15px}
+.btnlink{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:600}
+.btnlink.pri{background:var(--brand);color:var(--brand-ink);border-color:transparent}
+.small{font-size:13px;color:var(--mute);margin-top:8px}
