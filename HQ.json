@@ -118,6 +118,12 @@
     {
       "priority": "P1",
       "section": "Hired Abroad",
+      "task": "3 Dec: 37 survey emails (51 answers). 3-email draft in content/emails/survey-sequence-3.md, needs Katarzyna OK and email 3 blanks. Sending PARKED by Tabish (Resend later, done properly)",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
       "task": "Mood boards and logo (Mehak), brief is in design/HIRED_ABROAD_DESIGN_BRIEF.md",
       "status": "Open"
     },
