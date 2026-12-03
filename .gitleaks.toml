@@ -1,0 +1,24 @@
+# Gitleaks settings for the UNS app (1.9.23). The default rules, plus a short allowlist.
+# The allowlist covers only the decoy files (honeytokens: fake keys that alert us when someone uses them)
+# and the fake test settings. Never add a real file or a real value here. See docs/SECURITY_RUNBOOK.md.
+title = "unscrollable-app"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Decoy files (honeytokens). Fake keys on purpose: Tabish pastes Canarytokens into them."
+paths = [
+  '''^\.env\.backup$''',
+  '''^config/aws_credentials$''',
+  '''^ci/deploy-credentials\.env$''',
+]
+
+[[allowlists]]
+description = "Fake settings used only by the local tests, and the decoy placeholders."
+regexTarget = "match"
+regexes = [
+  '''test-client-secret-not-real''',
+  '''fake-google-secret-not-real''',
+  '''CANARY_PLACEHOLDER_\d+_(ID|SECRET)''',
+]

@@ -23,6 +23,7 @@ import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, 
 import { googleEndpoints, googleAuthorizeUrl, readIdToken, chooseUser } from './google.js';
 import { pktDayStart, launchSummary } from './launchlist.js';
 import { cleanPlan, dueAt, commentState, whatToSend, commentRequest, commentVerdict, blockedRecently, commentConnProblem, autoCommentProblem } from './comments.js';
+import { trapFor, trapResponse, hitRow, alertMail, cleanPath, ALERT_WINDOW_MS, IP_LOG_CAP, ALL_LOG_CAP, ALL_ALERT_CAP, DAY_ALERT_CAP, KEEP_DAYS } from './traps.js';
 import { LI_VERSION, CLAIM_MINUTES, publishTarget, publishProblem, postBody, postLink, readUpload, readPostId } from './publish.js';
 import STATUS from '../STATUS.json';
 import HQ from '../HQ.json';
@@ -3072,11 +3073,44 @@ async function discordInteraction(env, req) {
   return reply(await statusText(env, opt ? String(opt.value).slice(0, 60) : ''));
 }
 
+// ---------- trap layer (1.9.23) ----------
+// Fake scanner targets (src/traps.js). Each hit is logged to trap_hits and mails HQ at most once per address per hour.
+// Both ceilings and the alert claim are single SQL statements, so parallel hits cannot slip past them.
+async function trapHit(env, req, name, path) {
+  const hit = hitRow({ path, ip: req.headers.get('cf-connecting-ip'), ua: req.headers.get('user-agent'), country: req.cf && req.cf.country }, nowIso());
+  const since = new Date(Date.now() - ALERT_WINDOW_MS).toISOString();
+  const ins = await env.DB.prepare(`INSERT INTO trap_hits(ts, path, ip, user_agent, country) SELECT ?, ?, ?, ?, ?
+    WHERE (SELECT COUNT(*) FROM trap_hits WHERE ip = ? AND ts > ?) < ? AND (SELECT COUNT(*) FROM trap_hits WHERE ts > ?) < ?`)
+    .bind(hit.ts, hit.path, hit.ip, hit.user_agent, hit.country, hit.ip, since, IP_LOG_CAP, since, ALL_LOG_CAP).run();
+  if (!ins.meta || !ins.meta.changes) return;   // over a ceiling: the trap still answers, the row is not kept
+  const id = ins.meta.last_row_id;
+  const claim = await env.DB.prepare(`UPDATE trap_hits SET alerted = 2 WHERE id = ?
+    AND NOT EXISTS (SELECT 1 FROM trap_hits WHERE ip = ? AND ts > ? AND alerted > 0)
+    AND (SELECT COUNT(*) FROM trap_hits WHERE ts > ? AND alerted > 0) < ?
+    AND (SELECT COUNT(*) FROM trap_hits WHERE ts > ? AND alerted > 0) < ?`).bind(id, hit.ip, since, since, ALL_ALERT_CAP, new Date(Date.now() - 864e5).toISOString(), DAY_ALERT_CAP).run();
+  if (!claim.meta || !claim.meta.changes) return;
+  try {
+    await sendMail(env, alertMail(hit, name));
+    await env.DB.prepare('UPDATE trap_hits SET alerted = 1 WHERE id = ?').bind(id).run();
+  } catch (e) { console.error('Trap alert mail failed:', String((e && e.message) || e).slice(0, 160)); }
+}
+function trapAnswer(req, env, ctx, name, url) {
+  ctx.waitUntil(trapHit(env, req, name, cleanPath(url.pathname)).catch((e) => console.error('Trap log failed:', String((e && e.message) || e).slice(0, 160))));
+  const r = trapResponse(name, env, req.method);
+  const out = withSec(new Response(req.method === 'HEAD' || !r.body ? null : r.body, { status: r.status, headers: r.headers }));
+  out.headers.set('x-robots-tag', 'noindex, nofollow');
+  return out;
+}
+
 // ---------- router ----------
 async function route(req, env, ctx) {
   const url = new URL(req.url);
   const p = url.pathname.replace(/\/+$/, '') || '/';
   const method = req.method;
+
+  // Trap paths never start with /app, so no real route can reach this (test/unit/traps.test.mjs checks every one).
+  const trap = trapFor(url.pathname);
+  if (trap) return trapAnswer(req, env, ctx, trap, url);
 
   // Public privacy policy (t54). Plain page, no sign-in, no scripts. Served at unscrollable.studio/privacy by its own route.
   if (p === '/privacy') {
@@ -3367,6 +3401,9 @@ export default {
       try { await publishTick(env, ctx); } catch (e) { await notify(env, 'errors', `Scheduled posting error: ${String(e && e.message || e).slice(0, 200)}`); }
       return;
     }
+    // 1.9.23: trap IP data is kept 14 days at most. Its own try, so a failed health check never keeps old IP data.
+    try { await env.DB.prepare('DELETE FROM trap_hits WHERE ts < ?').bind(new Date(Date.now() - KEEP_DAYS * 864e5).toISOString()).run(); }
+    catch (e) { await notify(env, 'errors', `Trap log clean-up error: ${String(e && e.message || e).slice(0, 200)}`); }
     try {
       const ok = await health(env);
       if (!ok) { await notify(env, 'errors', 'Health check failed: no active users found.'); return; }

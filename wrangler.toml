@@ -7,7 +7,18 @@ compatibility_date = "2026-10-01"
 # Production route. Must stay above the first [table] header, or it is read as part of that table.
 routes = [
   { pattern = "unscrollable.studio/app*", zone_name = "unscrollable.studio" },
-  { pattern = "unscrollable.studio/privacy", zone_name = "unscrollable.studio" }   # public privacy policy page (t54)
+  { pattern = "unscrollable.studio/privacy", zone_name = "unscrollable.studio" },   # public privacy policy page (t54)
+  # 1.9.23 trap layer: fake scanner targets only (src/traps.js, docs/SECURITY_RUNBOOK.md). None of them can match a real page.
+  { pattern = "unscrollable.studio/.env*", zone_name = "unscrollable.studio" },
+  { pattern = "unscrollable.studio/.git/*", zone_name = "unscrollable.studio" },
+  { pattern = "unscrollable.studio/wp-login.php", zone_name = "unscrollable.studio" },
+  { pattern = "unscrollable.studio/wp-admin*", zone_name = "unscrollable.studio" },
+  { pattern = "unscrollable.studio/phpmyadmin*", zone_name = "unscrollable.studio" },
+  { pattern = "unscrollable.studio/phpMyAdmin*", zone_name = "unscrollable.studio" },
+  { pattern = "unscrollable.studio/admin.php", zone_name = "unscrollable.studio" },
+  { pattern = "unscrollable.studio/config/aws_credentials*", zone_name = "unscrollable.studio" },
+  { pattern = "unscrollable.studio/server-status*", zone_name = "unscrollable.studio" },
+  { pattern = "unscrollable.studio/backup.sql", zone_name = "unscrollable.studio" }
 ]
 
 # Static front end. The Worker runs first for everything under /app so it can
@@ -15,7 +26,7 @@ routes = [
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/app/*", "/app"]
+run_worker_first = ["/app/*", "/app", "/.env*", "/.git/*", "/wp-login.php", "/wp-admin*", "/phpmyadmin*", "/phpMyAdmin*", "/admin.php", "/config/*", "/server-status*", "/backup.sql"]
 html_handling = "none"
 
 [[d1_databases]]

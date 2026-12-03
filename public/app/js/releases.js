@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.23', date: '4 Dec 2026', title: 'Traps for scanners, and a check for leaked keys',
+    what: 'Bots that scan every website look for the same few files first: a settings file (/.env), the code history (/.git/config), WordPress and database login pages, cloud keys, a database backup. unscrollable.studio now answers those addresses with fake copies.',
+    does: 'Every visit to a fake address is written down with the time, the address, the country and the browser name, and HQ gets one email per address per hour (never more than 10 an hour or 40 a day). The fake files hold decoy keys that alert us if anyone tries them. Nothing real is ever shown, and what someone types into a fake login is never kept. Visit records are deleted after 14 days. GitHub now also checks every push for leaked keys.',
+    friction: 'We hear about scanners and leaks early instead of after the damage, and the runbook says exactly what to do, step by step.',
+    where: 'Nothing changes in the app screens. The steps for a trap email are in docs/SECURITY_RUNBOOK.md.' },
   { v: 'site 1.1.1', date: '3 Dec 2026', title: 'The hook on the launch page hangs straight',
     what: 'A fix to the hook animation that opens unscrollable.studio.',
     does: 'The line now goes into the eye of the hook. When the hook catches the bottom of the screen the eye stays whole and the point hides behind the screen. The line moves in smooth waves instead of a zig-zag.',

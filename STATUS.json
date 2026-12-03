@@ -1,9 +1,10 @@
 {
-  "updated": "2026-12-03",
+  "updated": "2026-12-04",
   "live": "1.9.22",
-  "built": "1.9.22",
+  "built": "1.9.23",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] 1.9.23 Trap layer is built on branch claude/trap-layer-4f35fe (migration 0031, new routes). Before deploy: agree the order with the delivery session, then apply migration 0031 to the live database, then deploy. After deploy: open unscrollable.studio/.env and /wp-login.php, check that a 'UNS trap hit' email reaches hq.unscrollable@gmail.com (once per address per hour). Then make the Canarytokens and turn on GitHub secret scanning (docs/SECURITY_RUNBOOK.md and the 1.9.23 changelog line have the steps).",
     "1.9.22 is live: open Inspiration, tap a visual, try Computer and Phone. 1.9.21 is live: tag this week's posts (post editor, Details, Funnel stage) and check Calendar, Week.",
     "[main] 1.9.20 Download the creative is built on branch download-creative (no migration). Deploy only when Tabish says go, after a preview.",
     "1.9.19 and 1.9.18 are live: open Analytics on phone and computer (tap the six pills, try Add numbers on one post), and Posts in light and dark.",
@@ -36,12 +37,14 @@
     "Founders Desk: personal or shared",
     "Founder Traits: approve rebuild direction",
     "Ali and Mehak: sign in and save recovery codes",
-    "Set next action dates on the 34 new leads; confirm which founders got a request"
+    "Set next action dates on the 34 new leads; confirm which founders got a request",
+    "Trap layer 1.9.23: make 5 Canarytokens (AWS keys, alerts to hq.unscrollable@gmail.com) at canarytokens.org; paste 1 to 3 into .env.backup, config/aws_credentials, ci/deploy-credentials.env; set 4 and 5 with wrangler secret put TRAP_CANARY_ENV_ID / TRAP_CANARY_ENV_SECRET / TRAP_CANARY_AWS_ID / TRAP_CANARY_AWS_SECRET",
+    "GitHub repo settings: turn on secret scanning and push protection (Settings, Code security)"
   ],
   "next_three": [
+    "Deploy 1.9.23 Trap layer (migration 0031 first), then check one trap email arrives",
     "Tag this week's posts Attract, Nurture or Close (post editor, Details), then check the mix on Calendar, Week",
-    "Try Save to UNS on your real LinkedIn and tell Claude what it missed",
-    "One real Publish now test post on your own LinkedIn, with your OK"
+    "Try Save to UNS on your real LinkedIn and tell Claude what it missed"
   ],
   "phases": [
     {
@@ -478,6 +481,12 @@
       "state": "Live",
       "ver": "site 1.1.1",
       "note": "The three hook pictures in site/public/index.html now use viewBox 0 0 60 82. The symbol uns-mk already shifts itself by 18 3, so the old viewBox 18 3 60 82 shifted it twice and drew the hook about 12 px left of where the line ended. The line now has a point about every 5 px (up to 240) instead of 31 points, so its waves are round. Two new unit tests: the eye of every hook picture lands where launch.js aims the line, and the line has no gap over 8 px and no corner over 15 degrees."
+    },
+    {
+      "name": "Trap layer: fake scanner targets (/.env, /.git/config, /wp-login.php, /wp-admin, /phpmyadmin, /admin.php, /config/aws_credentials, /server-status, /backup.sql) that log every hit and email HQ, plus decoy keys in the repo and gitleaks on every push",
+      "state": "Tested",
+      "ver": "1.9.23",
+      "note": "src/traps.js, migration 0031 (trap_hits: ts, path, ip, user_agent, country, alerted). Every answer is static fake text. Ceilings: 60 rows per address per hour, 500 rows per hour in all, one alert per address per hour, 10 alerts per hour and 40 per day in all (Resend's free daily mail is shared with password resets). The daily cron deletes rows older than 14 days. New routes on unscrollable.studio for the trap paths only; the app and privacy routes are unchanged (unit test lists every real route and file). Runbook: docs/SECURITY_RUNBOOK.md."
     }
   ],
   "risks": [
@@ -488,9 +497,11 @@
     "Service worker sw.js shipped empty in 1.3.10 and 1.4.0 (a bad file write). Restored from 1.3.9. Check file sizes before zipping.",
     "npm test needed a runner: test/run.mjs did not exist before 1.8.1 (npm test failed). It now starts its own local server and database. Unit tests are in test/unit, API tests in test/integration, older Playwright screen tests still sit in test/ and are run by hand.",
     "The Client door preview (screens_c.js) and the Data export still use the old sample posts and inbox. They are replaced in phase 5. The founders never see them in the Delivery screens.",
-    "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
+    "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off.",
+    "Trap alerts use the same Resend mailbox as password resets. Capped at 40 a day so they cannot use up the free daily quota."
   ],
   "changelog": [
+    "[main] 1.9.23 built (4 Dec 2026): Trap layer and secret scanning. Fake copies of /.env, /.env.bak, /.env.backup, /.git/config, /wp-login.php, /wp-admin/*, /phpmyadmin/*, /admin.php, /config/aws_credentials, /server-status and /backup.sql answer with fake content, log the hit to trap_hits (migration 0031) and email hq.unscrollable@gmail.com at most once per address per hour. The daily cron deletes trap rows after 14 days. Decoy files .env.backup, config/aws_credentials and ci/deploy-credentials.env hold CANARY_PLACEHOLDER_1 to 3; the trap pages hold 4 and 5 unless the TRAP_CANARY_* secrets are set. .github/workflows/gitleaks.yml runs gitleaks 8.30.1 on every push and pull request with .gitleaks.toml (allowlist: the decoy files and the fake test settings only). docs/SECURITY_RUNBOOK.md is the one-page runbook. Tests first (test/unit/traps.test.mjs, test/integration/traps-api.mjs). Security pass: tried real settings through every trap, parallel and flood hits, many-address alert floods, HTML, SQL and line breaks in the path and user agent, broken address headers, a password on the fake login, PUT/DELETE/OPTIONS. Fixed: alert ceiling lowered to 10 an hour and 40 a day so a slow scan cannot use up the Resend mail that password resets need; row ceiling 500 an hour in all. Deploy: npx wrangler d1 migrations apply uns-app --remote, then npx wrangler deploy.",
     "[main] site 1.1.1 live (3 Dec 2026): uns-site version c644e568, no migration, database not touched. Checked on the live site: the three hook pictures use viewBox 0 0 60 82 and hookline.js matches the repo. Found while checking: unscrollable.studio with anything after the address (?a=1, /index.html, tracking tags from LinkedIn) shows the Hostinger parked page, because the Worker routes only match the bare address and /launch*.",
     "[main] site 1.1.1 built (3 Dec 2026): the hook on the launch page no longer looks crooked. The hook picture was drawn about 12 px left of where the line ended (a double viewBox), so the line landed in the middle of the U, the eye was cut in half at the catch and the point showed in front of the screen. The line is now drawn with a point every 5 px, so it no longer zig-zags. No migration. Tests written first and seen failing. Also corrected: site 1.1.0 is live (it was still marked Built).",
     "1.9.22 live (2 Dec 2026, version f1ccbe8e): Inspiration in rows. No migration. Live database backed up to E: first. Full npm test green before deploy (344 unit, 1807 API checks).",
