@@ -238,7 +238,7 @@
     var i = document.getElementById('door_url'); if (!i) return;
     (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function () { U.toast('Copied.'); }).catch(function () { i.select(); U.toast('Press Ctrl+C to copy.'); });
   };
-  /* 1.9.24: Reports. PDF reports for this client, shown on their client door, newest first. Read only for them.
+  /* 1.9.25: Reports. PDF reports for this client, shown on their client door, newest first. Read only for them.
      Every title, period and name goes through esc(). The PDF is sent as it is; the server checks it really is a PDF. */
   var REP = {}, repBusy = false, upBusy = false;
   function repLoad(cid) {

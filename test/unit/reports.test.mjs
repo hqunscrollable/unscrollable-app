@@ -1,4 +1,4 @@
-// 1.9.24 Reports on the client door. Pure checks: PDF only (by its first bytes), clean titles, what the client sees.
+// 1.9.25 Reports on the client door. Pure checks: PDF only (by its first bytes), clean titles, what the client sees.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

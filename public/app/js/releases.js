@@ -1,7 +1,7 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
-  { v: '1.9.24', date: '4 Dec 2026', title: 'Reports on the client door',
+  { v: '1.9.25', date: '4 Dec 2026', title: 'Reports on the client door',
     what: 'You can now give a client a PDF report, such as their LinkedIn results for the last 90 days. Open the client, find the new Reports card, add a title and the period it covers, pick the PDF and press Upload report.',
     does: 'The client sees a new Reports section on their client door, newest first, with the title, the period and the date. They tap Open to read it or Download to keep a copy, on a phone or a laptop. They cannot change or delete it. Tick Show it as new and the report carries a New badge until they open it. You see how many times they opened it, and you can rename it, replace the PDF or delete it at any time.',
     friction: 'No more reports lost in WhatsApp or email threads. Every report a client has had sits in one private place, next to their posts and numbers.',
