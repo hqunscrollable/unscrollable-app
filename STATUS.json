@@ -7,7 +7,7 @@
     "[main] 1.9.27 Save to UNS button upgrade is LIVE (4 Dec 2026, 16:56 UTC, version 88a8fab2, migration 0035 applied). To do: update the button to 1.2.0 (My account, download Save to UNS, unzip over the old folder, chrome://extensions, reload arrow; it now has the lilac U icon). Then Clients, Katarzyna, paste her LinkedIn profile link.",
     "[main] 1.9.26 Sign-in hardening is LIVE (4 Dec 2026, 16:35 UTC, version 120f9d6c, migration 0034 applied). To do: sign out and sign in once with your password and two-factor code to check. If you ever see Too many tries, wait 15 minutes.",
     "[main] 1.9.24 Reports on the client door is LIVE (4 Dec 2026, migration 0033_client_reports applied). First shipped as 1.9.25, renumbered to 1.9.24 the same day so the version list has no gap; UNS Sign will be 1.9.25. To do: open Katarzyna in Clients, Reports card, and upload her LinkedIn report.",
-    "[main] 1.9.24 UNS Sign is built on branch uns-sign (worktree .claude/worktrees/uns-sign), migration 0032_sign not applied. Not deployed. Before deploy: Tabish says yes, back up the database, apply 0032, check the version number and migration number still follow main (other branches may have taken 1.9.24 or 0032). Then try it with a test PDF and two of your own emails before Katarzyna.",
+    "[main] 1.9.24 UNS Sign is PARKED (4 Dec 2026, Tabish via HQ). Built on branch uns-sign (worktree .claude/worktrees/uns-sign), not deployed, migration 0032_sign not applied. Defaults confirmed by Tabish. Open: test/integration/traps-api.mjs crashes with ECONNRESET at its 5 KB user agent request on this branch but passes on main; find why before any deploy.",
     "[main] 1.9.23 Trap layer is live (version 7177354f, migration 0031 applied). Still to do by Tabish: make the 5 Canarytokens and turn on GitHub secret scanning and push protection (docs/SECURITY_RUNBOOK.md). Check one 'UNS trap hit' email reached hq.unscrollable@gmail.com. HQ.json in the main folder has an uncommitted overview sync.",
     "1.9.22 is live: open Inspiration, tap a visual, try Computer and Phone. 1.9.21 is live: tag this week's posts (post editor, Details, Funnel stage) and check Calendar, Week.",
     "[main] 1.9.20 Download the creative is built on branch download-creative (no migration). Deploy only when Tabish says go, after a preview.",
@@ -46,7 +46,7 @@
     "GitHub repo settings: turn on secret scanning and push protection (Settings, Code security)"
   ],
   "next_three": [
-    "UNS Sign: Tabish confirms the four defaults (all founders can make signing links, email code on by default, links 7 days, download 30 days), then deploy 1.9.24 and send Katarzyna her LinkedIn access agreement",
+    "UNS Sign 1.9.24 is parked. When it comes back: fix the traps-api test crash on branch uns-sign, run npm test, then deploy",
     "Upload Katarzyna's LinkedIn report on her client card (Clients, Katarzyna, Reports)",
     "Make the 5 Canarytokens for the trap layer and turn on GitHub secret scanning (docs/SECURITY_RUNBOOK.md)",
     "Tag this week's posts Attract, Nurture or Close (post editor, Details), then check the mix on Calendar, Week"
