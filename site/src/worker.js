@@ -1,5 +1,5 @@
 // site 1.0.0: the public launch page at the root of unscrollable.studio.
-// Serves the page and its three files, and takes launch list signups. Nothing else.
+// Serves the page and its files, and takes launch list signups. Since site 1.1.2 it answers the whole domain except /app and /privacy.
 import { cleanSignup, SIGNUP_LIMITS } from './launch.js';
 
 const PAGE_CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
@@ -21,6 +21,8 @@ function withHeaders(res, extra = {}) {
 function json(body, status = 200) {
   return withHeaders(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } }));
 }
+// A fixed, same-site address only, so no link can make this send anyone elsewhere.
+const goTo = (to) => withHeaders(new Response(null, { status: 302, headers: { location: to, 'cache-control': 'public, max-age=300' } }));
 const plain = (text, status, extra = {}) => withHeaders(new Response(text, { status, headers: { 'content-type': 'text/plain; charset=utf-8', ...extra } }));
 
 async function sha256hex(s) {
@@ -75,7 +77,13 @@ export default {
     try {
       if (path === '/launch/signup') return req.method === 'POST' ? await signup(req, env) : plain('Method not allowed', 405, { allow: 'POST' });
       if (Object.hasOwn(FILES, path)) return req.method === 'GET' || req.method === 'HEAD' ? await serveFile(req, env, path) : plain('Method not allowed', 405, { allow: 'GET, HEAD' });
-      return plain('Not found', 404);
+      // site 1.1.2: the site now gets every address on the domain except the app's. A shared link with extras opens
+      // the page (the page itself ignores the query). Made-up page addresses go home. Files that are not ours stay not found.
+      if (req.method !== 'GET' && req.method !== 'HEAD') return plain('Not found', 404);
+      if (path === '/privacy') return goTo('/privacy');      // only reached with tags on it: the app has the bare /privacy
+      if (path === '/index.html') return goTo('/');
+      if (path === '/launch' || path.startsWith('/launch/') || /\.[a-z0-9]{1,8}$/i.test(path)) return plain('Not found', 404);
+      return goTo('/');
     } catch (e) {
       console.error('uns-site error', path, String(e && e.message || e));
       return path === '/launch/signup' ? json({ error: 'Something went wrong on our side. Try again in a minute.' }, 500) : plain('Something went wrong', 500);

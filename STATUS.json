@@ -4,6 +4,7 @@
   "built": "1.9.22",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] site 1.1.2 Shared links fix is built on branch site-routes (site only, no migration). Deploy: wrangler deploy -c site/wrangler.toml. After deploy check unscrollable.studio/?utm_source=linkedin opens the launch page and /app and /privacy still open the app pages.",
     "1.9.22 is live: open Inspiration, tap a visual, try Computer and Phone. 1.9.21 is live: tag this week's posts (post editor, Details, Funnel stage) and check Calendar, Week.",
     "[main] 1.9.20 Download the creative is built on branch download-creative (no migration). Deploy only when Tabish says go, after a preview.",
     "1.9.19 and 1.9.18 are live: open Analytics on phone and computer (tap the six pills, try Add numbers on one post), and Posts in light and dark.",
@@ -478,6 +479,12 @@
       "state": "Live",
       "ver": "site 1.1.1",
       "note": "The three hook pictures in site/public/index.html now use viewBox 0 0 60 82. The symbol uns-mk already shifts itself by 18 3, so the old viewBox 18 3 60 82 shifted it twice and drew the hook about 12 px left of where the line ended. The line now has a point about every 5 px (up to 240) instead of 31 points, so its waves are round. Two new unit tests: the eye of every hook picture lands where launch.js aims the line, and the line has no gap over 8 px and no corner over 15 degrees."
+    },
+    {
+      "name": "Shared links to unscrollable.studio always open the launch page (links with tags, typed addresses)",
+      "state": "Built",
+      "ver": "site 1.1.2",
+      "note": "The uns-site route is now unscrollable.studio/* instead of only the bare / and /launch*. The app keeps /app* and /privacy because Cloudflare picks the most exact route. The worker opens the page for / with any query, sends made-up page addresses and /index.html to /, sends /privacy with tags to /privacy, and keeps anything that looks like a file (/robots.txt, /wrangler.toml) not found. Redirects only ever go to / or /privacy on this site."
     }
   ],
   "risks": [
@@ -491,6 +498,7 @@
     "Approval links carry the token in the address, so it can appear in server request logs. Links expire after 24 hours and can be switched off."
   ],
   "changelog": [
+    "[main] site 1.1.2 built (3 Dec 2026): links to unscrollable.studio with anything after the address (LinkedIn and WhatsApp tags, /index.html, a typed page) now open the launch page instead of the old Hostinger parked page. Route widened to unscrollable.studio/*; /app and /privacy stay with the app. Also fixed: the site 1.1.1 entry was on top of the What is new list, where the app reads its own version; site entries now sit below the newest app entry (the app was not deployed with it, so nothing live was affected). No migration. Tests written first and seen failing.",
     "[main] site 1.1.1 live (3 Dec 2026): uns-site version c644e568, no migration, database not touched. Checked on the live site: the three hook pictures use viewBox 0 0 60 82 and hookline.js matches the repo. Found while checking: unscrollable.studio with anything after the address (?a=1, /index.html, tracking tags from LinkedIn) shows the Hostinger parked page, because the Worker routes only match the bare address and /launch*.",
     "[main] site 1.1.1 built (3 Dec 2026): the hook on the launch page no longer looks crooked. The hook picture was drawn about 12 px left of where the line ended (a double viewBox), so the line landed in the middle of the U, the eye was cut in half at the catch and the point showed in front of the screen. The line is now drawn with a point every 5 px, so it no longer zig-zags. No migration. Tests written first and seen failing. Also corrected: site 1.1.0 is live (it was still marked Built).",
     "1.9.22 live (2 Dec 2026, version f1ccbe8e): Inspiration in rows. No migration. Live database backed up to E: first. Full npm test green before deploy (344 unit, 1807 API checks).",
@@ -683,6 +691,6 @@
     }
   ],
   "known_issues": [
-    "unscrollable.studio/?anything and /index.html show the Hostinger parked page instead of the launch page. Links shared on LinkedIn often get tracking tags, so visitors could land on it. Fix: widen the uns-site route in site/wrangler.toml. Found 3 Dec 2026, not fixed yet."
+    "unscrollable.studio/?anything and /index.html show the Hostinger parked page instead of the launch page. Links shared on LinkedIn often get tracking tags, so visitors could land on it. Fix: widen the uns-site route in site/wrangler.toml. Found 3 Dec 2026, fixed in site 1.1.2 (built 3 Dec, not deployed yet)."
   ]
 }

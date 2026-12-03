@@ -47,9 +47,23 @@ for (const [p, type] of [['/launch/launch.js', /javascript/], ['/launch/countdow
   r = await fetch(S + p); ok(p + ' is served', r.status === 200 && type.test(r.headers.get('content-type') || ''), r.status + ' ' + r.headers.get('content-type'));
 }
 r = await fetch(S + '/launch/countdown.js'); ok('the countdown has the launch moment', (await r.text()).includes("'2026-12-20T00:00:00+05:00'"));
-for (const p of ['/launch/nope.js', '/launch/', '/launch', '/wrangler.toml', '/src/worker.js', '/index.html', '/other']) {
+for (const p of ['/launch/nope.js', '/launch/', '/launch', '/wrangler.toml', '/src/worker.js', '/robots.txt', '/a.php']) {
   r = await fetch(S + p, { redirect: 'manual' }); ok(p + ' is not found', r.status === 404, r.status);
 }
+// site 1.1.2: links with extras on them (LinkedIn and WhatsApp tags, a typed path) open the page, never the old parked page.
+for (const q of ['/?utm_source=linkedin&utm_medium=social', '/?fbclid=abc123', '/?li_fat_id=x%20y', '/?']) {
+  r = await fetch(S + q, { redirect: 'manual' }); const b = await r.text();
+  ok(q + ' opens the launch page', r.status === 200 && /<title>Unscrollable: launching 20 December<\/title>/.test(b), r.status);
+}
+for (const p of ['/index.html', '/home', '/launch-list', '/Index', '/%3Cscript%3E', '/a/b/c?x=1']) {
+  r = await fetch(S + p, { redirect: 'manual' });
+  ok(p + ' sends you to the launch page', (r.status === 301 || r.status === 302) && r.headers.get('location') === '/', r.status + ' ' + r.headers.get('location'));
+}
+r = await fetch(S + '/privacy?utm_source=linkedin', { redirect: 'manual' });
+ok('/privacy with tags goes to the privacy page, tags dropped', (r.status === 301 || r.status === 302) && r.headers.get('location') === '/privacy', r.status + ' ' + r.headers.get('location'));
+r = await fetch(S + '//evil.example.com', { redirect: 'manual' });
+ok('a double slash path never sends you to another site', r.status === 404 || r.headers.get('location') === '/', r.status + ' ' + r.headers.get('location'));
+for (const m of ['POST', 'PUT', 'DELETE']) { r = await fetch(S + '/home', { method: m, redirect: 'manual' }); ok(m + ' on a made-up path is refused', r.status === 404 || r.status === 405, r.status); }
 for (const m of ['POST', 'PUT', 'DELETE']) { r = await fetch(S + '/', { method: m }); ok(m + ' on the page is refused', r.status === 405, r.status); }
 for (const m of ['GET', 'PUT', 'DELETE']) { r = await signup({ email: 'm@example.com' }, { method: m, ...(m === 'GET' ? { raw: null, type: null } : {}) }); ok(m + ' on the signup is refused', r.s === 405, r.s); }
 
