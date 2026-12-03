@@ -284,3 +284,11 @@ button.cv-row:hover .cv-rt{color:var(--acc)}
 .dlrow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
 button.dl{display:inline-flex;align-items:center;gap:6px}
 button.dl::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M12 4v11M7 10l5 5 5-5M5 20h14%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M12 4v11M7 10l5 5 5-5M5 20h14%27/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* 1.9.24: Reports */
+.rp-row{flex-wrap:wrap;align-items:center}
+.rp-row .dmain{flex:1 1 220px;min-width:0}
+.rp-row .dmain b{overflow-wrap:anywhere}
+.rp-acts{display:flex;gap:8px;flex-wrap:wrap}
+.rp-acts button{min-height:44px;padding:8px 16px}
+@media(min-width:900px){.z-reports .zgrid{grid-template-columns:minmax(0,1fr)}}

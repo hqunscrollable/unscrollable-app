@@ -81,6 +81,7 @@
     more.push(pick(D.with_us.length, el('section', { 'class': 'card' }, [el('h2', { text: 'With us' }), el('p', { 'class': 'mute', text: 'We are writing or changing these. You will see them above when they are ready for you.' }),
       el('div', { 'class': 'dlist' }, D.with_us.map(function (x) { return el('div', { 'class': 'drow static' }, [el('span', { 'class': 'dmain' }, [el('b', { text: x.label }), el('small', { text: x.ref + '  ·  ' + (x.status === 'feedback' ? 'Making your changes' : 'Being written') })])]); }))]), 'With us', 'Nothing with us right now.'));
     app.appendChild(zone('Posts', 'z-posts', more));
+    if ((D.reports || []).length) app.appendChild(zone('Reports', 'z-reports', [reportsCard()]));
     app.appendChild(zone('Connections', 'z-link', [liCard()]));
     if (D.signed_in) app.appendChild(el('div', { 'class': 'foot' }, [el('p', { 'class': 'mute', text: 'You stay signed in on this device. Your space is yours only.' }), el('button', { type: 'button', on: { click: signOut } }, ['Sign out'])]));
     else app.appendChild(el('p', { 'class': 'foot mute', text: 'This is your private link. Please do not forward it. If you think someone else has it, tell us and we will switch it off.' }));
@@ -410,6 +411,46 @@
     if (!confirm('Disconnect your LinkedIn? We delete the stored key at once and ask LinkedIn to cancel it.')) return;
     liBack = '';
     api('POST', '/linkedin/disconnect', {}).then(load).catch(fail);
+  }
+  /* ---------- 1.9.24: reports we share with them (PDF, read only) ----------
+     The file is fetched with the door header, never by a plain link, then opened or saved from memory. Titles go in with textContent. */
+  var repBusy = false;
+  function shortDate(iso) { try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
+  function sizeTxt(n) { return !n ? '' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+  function repName(r) {
+    var n = String(r.title || '') + (r.period ? ', ' + r.period : '');
+    n = n.replace(/[\x00-\x1f\x7f"';:<>|*?\\/]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120) || 'report';
+    return /\.pdf$/i.test(n) ? n : n + '.pdf';
+  }
+  function reportsCard() {
+    var fresh = D.reports.filter(function (r) { return r.is_new; }).length;
+    return el('section', { 'class': 'card rp-card' }, [el('h2', { text: 'Your reports' }),
+      el('p', { 'class': 'mute', text: fresh ? (fresh === 1 ? 'One new report for you.' : fresh + ' new reports for you.') : 'Reports we made for you. Open them here or save a copy.' }),
+      el('div', { 'class': 'dlist' }, D.reports.map(function (r) {
+        return el('div', { 'class': 'drow static rp-row' }, [
+          el('span', { 'class': 'dmain' }, [el('b', {}, [r.title, r.is_new ? el('span', { 'class': 'tag small', text: 'New' }) : null]),
+            el('small', { text: (r.period ? r.period + '  ·  ' : '') + 'Added ' + shortDate(r.date) + (r.size ? '  ·  PDF, ' + sizeTxt(r.size) : '') })]),
+          el('span', { 'class': 'rp-acts' }, [
+            el('button', { type: 'button', 'class': 'pri', 'aria-label': 'Open ' + r.title, on: { click: function (e) { getReport(r, false, e.currentTarget); } } }, ['Open']),
+            el('button', { type: 'button', 'aria-label': 'Download ' + r.title, on: { click: function (e) { getReport(r, true, e.currentTarget); } } }, ['Download'])])]);
+      }))]);
+  }
+  function getReport(r, save, btn) {
+    if (repBusy) return; repBusy = true;
+    var w = null;
+    if (!save) { try { w = window.open('', '_blank'); if (w) w.opener = null; } catch (e) { w = null; } }   /* opened during the tap, so a phone does not block it */
+    var was = btn.textContent, wasNew = r.is_new; btn.textContent = 'Loading...'; btn.disabled = true;
+    fetch('/app/api/door/reports/' + encodeURIComponent(r.id), { credentials: 'same-origin', headers: heads(false) })
+      .then(function (x) { if (!x.ok) throw new Error('report'); return x.blob(); })
+      .then(function (b) {
+        var url = URL.createObjectURL(new Blob([b], { type: 'application/pdf' }));
+        if (w) w.location.href = url;
+        else { var a = el('a', { href: url, download: repName(r) }); document.body.appendChild(a); a.click(); a.remove(); }
+        setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+        r.is_new = false; repBusy = false;
+        if (wasNew) home(); else { btn.textContent = was; btn.disabled = false; }
+      })
+      .catch(function () { if (w) { try { w.close(); } catch (e) { /* gone */ } } repBusy = false; btn.disabled = false; btn.textContent = 'Try again'; });
   }
   function fail(e) {
     app.className = '';

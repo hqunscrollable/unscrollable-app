@@ -11,6 +11,7 @@ import { LINK_HOURS, MAX_COMMENTS, isLinkToken, linkExpiry, linkState, cleanQuot
 import { computeAnalytics, mondayOf, FOUNDERS } from './analytics.js';
 import { cleanStats, statTotals, teamToday, STAT_KEYS } from './stats.js';
 import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.js';
+import { REPORT_MAX_BYTES, REPORT_MAX_PER_CLIENT, isPdf, cleanTitle, cleanPeriod, readMeta, reportsForDoor, reportDisposition } from './reports.js';
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem } from './delivery.js';
 import { cleanSave, guessWhose, isSaveKey, idTimes, isTwin } from './savepost.js';
@@ -1766,7 +1767,8 @@ async function doorView_(env, req) {
   if (x.door) await env.DB.prepare('UPDATE client_doors SET opened = opened + 1, last_opened_at = ? WHERE id = ?').bind(nowIso(), x.door.id).run();
   const li = connectionStatus(await liRow(env, 'client', cid));
   const ck = x.user ? await renewSession(env, req).catch(() => null) : null;   // her visit keeps her signed in
-  return noIndex(json({ ...doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today }), linkedin: li, comments_due: await doorCommentsDue(env, cid), signed_in: !!x.user }, 200, ck ? { 'set-cookie': ck } : {}));
+  const rp = await env.DB.prepare('SELECT id, client_id, title, period, size, is_new, file_at FROM client_reports WHERE client_id = ? ORDER BY file_at DESC LIMIT 200').bind(cid).all();
+  return noIndex(json({ ...doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today }), reports: reportsForDoor(rp.results, cid), linkedin: li, comments_due: await doorCommentsDue(env, cid), signed_in: !!x.user }, 200, ck ? { 'set-cookie': ck } : {}));
 }
 async function doorPost(env, x, pid) {
   if (typeof pid !== 'string' || pid.length > 40) return null;
@@ -1851,6 +1853,102 @@ async function doorRevoke(env, user, cid) {
   const r = await env.DB.prepare('UPDATE client_doors SET revoked = 1 WHERE client_id = ? AND revoked = 0').bind(cid).run();
   await log(env, user.login_id, 'client_door_revoked', 'client', cid);
   return json({ revoked: (r.meta && r.meta.changes) || 0 });
+}
+
+// ---------- 1.9.24: reports on the client door ----------
+// A founder uploads a PDF for one client. The client opens it on their door, read only. Every query is tied to the client id,
+// so a report id from another client is simply not found. Only PDFs pass (by their first bytes), up to 15 MB, 100 a client.
+const REPORT_COLS = 'id, title, period, name, size, is_new, opened, last_opened_at, created_by, created_at, file_at, updated_at';
+function reportHeaders(res, row) {
+  res.headers.set('cache-control', 'no-store, private');
+  res.headers.set('content-security-policy', "sandbox; default-src 'none'");   // opened straight in a tab it still runs nothing
+  res.headers.set('content-disposition', reportDisposition(row.title, row.period));
+  return noIndex(res);
+}
+async function reportBody(req) {
+  if (+(req.headers.get('content-length') || 0) > REPORT_MAX_BYTES) return { res: bad('Reports can be up to 15 MB.', 413) };
+  const buf = new Uint8Array(await req.arrayBuffer());
+  if (buf.length > REPORT_MAX_BYTES) return { res: bad('Reports can be up to 15 MB.', 413) };
+  if (!buf.length) return { res: bad('The file is empty.') };
+  if (!isPdf(buf)) return { res: bad('Reports must be PDF files.', 415) };
+  return { buf };
+}
+async function reportsList(env, cid) {
+  if (!(await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(cid).first())) return bad('Not found.', 404);
+  const r = await env.DB.prepare('SELECT ' + REPORT_COLS + ' FROM client_reports WHERE client_id = ? ORDER BY file_at DESC LIMIT 200').bind(cid).all();
+  return json({ reports: r.results });
+}
+async function reportUpload(env, user, cid, req) {
+  const c = await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(cid).first();
+  if (!c) return bad('Not found.', 404);
+  const meta = readMeta(req.headers);
+  const t = cleanTitle(meta.title); if (t.err) return bad(t.err);
+  const p = cleanPeriod(meta.period); if (p.err) return bad(p.err);
+  const b = await reportBody(req); if (b.res) return b.res;
+  const rid = id('rp_'), key = 'reports/' + cid + '/' + rid + '/' + randomHex(6), now = nowIso();
+  await env.FILES.put(key, b.buf, { httpMetadata: { contentType: 'application/pdf' } });
+  // the cap is checked inside the insert, so uploads at the same moment cannot pass it
+  const ins = await env.DB.prepare(`INSERT INTO client_reports(id,client_id,title,period,name,size,r2_key,is_new,created_by,created_at,file_at,updated_at)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM client_reports WHERE client_id = ?) < ?`)
+    .bind(rid, cid, t.v, p.v, cleanFileName(meta.name || 'report.pdf'), b.buf.length, key, meta.isNew ? 1 : 0, ownerOf(user), now, now, now, cid, REPORT_MAX_PER_CLIENT).run();
+  if (!ins.meta || ins.meta.changes < 1) { await env.FILES.delete(key); return bad('This client has 100 reports. Delete an old one first.', 409); }
+  await log(env, user.login_id, 'client_report_added', 'client', cid, t.v);
+  return json(await env.DB.prepare('SELECT ' + REPORT_COLS + ' FROM client_reports WHERE id = ?').bind(rid).first());
+}
+async function reportReplace(env, user, cid, rid, req) {
+  const row = await env.DB.prepare('SELECT id, r2_key FROM client_reports WHERE id = ? AND client_id = ?').bind(rid, cid).first();
+  if (!row) return bad('Not found.', 404);
+  const meta = readMeta(req.headers);
+  const t = meta.title == null ? { v: null } : cleanTitle(meta.title); if (t.err) return bad(t.err);
+  const p = cleanPeriod(meta.period); if (p.err) return bad(p.err);
+  const b = await reportBody(req); if (b.res) return b.res;
+  const key = 'reports/' + cid + '/' + rid + '/' + randomHex(6), now = nowIso();
+  await env.FILES.put(key, b.buf, { httpMetadata: { contentType: 'application/pdf' } });
+  // tied to the key we read, so two replaces at once cannot leave a file behind
+  const u = await env.DB.prepare('UPDATE client_reports SET r2_key = ?, size = ?, name = ?, title = COALESCE(?, title), period = CASE WHEN ? THEN ? ELSE period END, is_new = CASE WHEN ? THEN 1 ELSE is_new END, file_at = ?, updated_at = ? WHERE id = ? AND client_id = ? AND r2_key = ?')
+    .bind(key, b.buf.length, cleanFileName(meta.name || 'report.pdf'), t.v, meta.period === undefined ? 0 : 1, p.v, meta.isNew ? 1 : 0, now, now, rid, cid, row.r2_key).run();
+  if (!u.meta || u.meta.changes < 1) { await env.FILES.delete(key); return bad('This report changed or was deleted. Reload and try again.', 409); }
+  await env.FILES.delete(row.r2_key);
+  await log(env, user.login_id, 'client_report_replaced', 'client', cid, rid);
+  return json(await env.DB.prepare('SELECT ' + REPORT_COLS + ' FROM client_reports WHERE id = ?').bind(rid).first());
+}
+async function reportEdit(env, user, cid, rid, req) {
+  const b = await readJson(req);
+  const row = await env.DB.prepare('SELECT id FROM client_reports WHERE id = ? AND client_id = ?').bind(rid, cid).first();
+  if (!row) return bad('Not found.', 404);
+  const sets = [], vals = [];
+  if ('title' in b) { const t = cleanTitle(b.title); if (t.err) return bad(t.err); sets.push('title = ?'); vals.push(t.v); }
+  if ('period' in b) { const p = cleanPeriod(b.period); if (p.err) return bad(p.err); sets.push('period = ?'); vals.push(p.v); }
+  if ('is_new' in b) { if (typeof b.is_new !== 'boolean') return bad('Bad is_new.'); sets.push('is_new = ?'); vals.push(b.is_new ? 1 : 0); }
+  if (!sets.length) return bad('Nothing to change.');
+  await env.DB.prepare('UPDATE client_reports SET ' + sets.join(', ') + ', updated_at = ? WHERE id = ? AND client_id = ?').bind(...vals, nowIso(), rid, cid).run();
+  await log(env, user.login_id, 'client_report_changed', 'client', cid, rid);
+  return json(await env.DB.prepare('SELECT ' + REPORT_COLS + ' FROM client_reports WHERE id = ?').bind(rid).first());
+}
+async function reportDelete(env, user, cid, rid) {
+  const row = await env.DB.prepare('SELECT id, r2_key, title FROM client_reports WHERE id = ? AND client_id = ?').bind(rid, cid).first();
+  if (!row) return bad('Not found.', 404);
+  const d = await env.DB.prepare('DELETE FROM client_reports WHERE id = ? AND client_id = ?').bind(rid, cid).run();
+  if (!d.meta || d.meta.changes < 1) return bad('Not found.', 404);   // two deletes at once: only one wins
+  await env.FILES.delete(row.r2_key);
+  await log(env, user.login_id, 'client_report_deleted', 'client', cid, row.title);
+  return json({ ok: true });
+}
+const pdfOut = (obj, row) => reportHeaders(withSec(new Response(obj.body, { status: 200, headers: { 'content-type': 'application/pdf', 'content-length': String(row.size) } })), row);
+async function reportFileFounder(env, cid, rid) {
+  const row = await env.DB.prepare('SELECT * FROM client_reports WHERE id = ? AND client_id = ?').bind(rid, cid).first();
+  if (!row) return bad('Not found.', 404);
+  const obj = await env.FILES.get(row.r2_key);
+  return obj ? pdfOut(obj, row) : bad('Not found.', 404);
+}
+async function doorReport(env, req, rid) {
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const row = typeof rid === 'string' && /^rp_[0-9a-f]{12}$/.test(rid) ? await env.DB.prepare('SELECT * FROM client_reports WHERE id = ? AND client_id = ?').bind(rid, x.client.id).first() : null;
+  if (!row) return noIndex(bad('Not found.', 404));
+  const obj = await env.FILES.get(row.r2_key);
+  if (!obj) return noIndex(bad('Not found.', 404));
+  await env.DB.prepare('UPDATE client_reports SET is_new = 0, opened = opened + 1, last_opened_at = ? WHERE id = ? AND client_id = ?').bind(nowIso(), row.id, x.client.id).run();
+  return pdfOut(obj, row);
 }
 
 // founders
@@ -3139,6 +3237,7 @@ async function route(req, env, ctx) {
     if (api === '/door' || api.startsWith('/door/')) {
       if (api === '/door' && method === 'GET') return doorView_(env, req);
       if ((m0 = api.match(/^\/door\/files\/([^/]+)$/)) && method === 'GET') return doorFile(env, req, m0[1]);
+      if ((m0 = api.match(/^\/door\/reports\/([^/]+)$/)) && method === 'GET') return doorReport(env, req, m0[1]);
       if ((m0 = api.match(/^\/door\/posts\/([^/]+)$/)) && method === 'GET') return doorPostView(env, req, m0[1]);
       if ((m0 = api.match(/^\/door\/posts\/([^/]+)\/(approve|changes|comments)$/)) && method === 'POST') return doorAnswer(env, ctx, req, m0[1], m0[2]);
       if ((m0 = api.match(/^\/door\/linkedin\/(connect|disconnect)$/)) && method === 'POST') return doorLinkedIn(env, req, ctx, url, m0[1]);
@@ -3268,6 +3367,18 @@ async function route(req, env, ctx) {
     }
     if ((m = api.match(/^\/posts\/([\w]+)\/comment-plan$/)) && method === 'PUT') return commentPlanSave(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/comment-plan\/([\w]+)\/done$/)) && method === 'POST') return commentDone(env, user, m[1], m[2], req);
+    if ((m = api.match(/^\/clients\/([\w]+)\/reports$/))) {
+      if (method === 'GET') return reportsList(env, m[1]);
+      if (method === 'POST') return reportUpload(env, user, m[1], req);
+    }
+    if ((m = api.match(/^\/clients\/([\w]+)\/reports\/([\w]+)$/))) {
+      if (method === 'PATCH') return reportEdit(env, user, m[1], m[2], req);
+      if (method === 'DELETE') return reportDelete(env, user, m[1], m[2]);
+    }
+    if ((m = api.match(/^\/clients\/([\w]+)\/reports\/([\w]+)\/file$/))) {
+      if (method === 'GET') return reportFileFounder(env, m[1], m[2]);
+      if (method === 'PUT') return reportReplace(env, user, m[1], m[2], req);
+    }
     if ((m = api.match(/^\/clients\/([\w]+)\/door$/))) {
       if (method === 'POST') return doorCreate(env, user, m[1], url.origin);
       if (method === 'DELETE') return doorRevoke(env, user, m[1]);

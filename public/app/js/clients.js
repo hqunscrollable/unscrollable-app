@@ -105,7 +105,7 @@
       + '<div class="cl-rail">' + STAGES.map(function (s, i) { return '<span class="' + (i === si ? 'on' : i < si ? 'done' : '') + '">' + s[1] + '</span>'; }).join('') + '</div>'
       + (next ? '<div class="row"><button type="button" class="btn sm" data-act="clstage" data-id="' + esc(c.id) + '" data-v="' + next[0] + '">Move to ' + next[1] + '</button></div>' : '')
       + '<div><div class="mut sm" style="margin-bottom:6px">Last 7 days of contact</div><div class="cl-week">' + wk + '</div></div></div>';
-    h += signinCard(c) + doorCard(c) + liCard(c);
+    h += signinCard(c) + doorCard(c) + reportsCard(c) + liCard(c);
     h += '<div class="card"><h3 style="margin-bottom:6px">Checklist</h3>' + CHECKS.map(function (t, i) { return '<label class="cl-chk"><input type="checkbox" data-act="clchk" data-id="' + esc(c.id) + '" data-i="' + i + '"' + (ck[i] ? ' checked' : '') + '> ' + esc(t) + '</label>'; }).join('') + '</div>';
     h += '<div class="card"><h3 style="margin-bottom:8px">Plan and terms</h3><div class="cl-form">'
       + '<label class="f">Terms<select id="cd_terms_status">' + opts(TERMS, c.terms_status) + '</select></label>'
@@ -237,6 +237,95 @@
   A.cldoorcopy = function () {
     var i = document.getElementById('door_url'); if (!i) return;
     (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function () { U.toast('Copied.'); }).catch(function () { i.select(); U.toast('Press Ctrl+C to copy.'); });
+  };
+  /* 1.9.24: Reports. PDF reports for this client, shown on their client door, newest first. Read only for them.
+     Every title, period and name goes through esc(). The PDF is sent as it is; the server checks it really is a PDF. */
+  var REP = {}, repBusy = false, upBusy = false;
+  function repLoad(cid) {
+    if (repBusy) return; repBusy = true;
+    api('GET', '/clients/' + cid + '/reports').then(function (j) { REP[cid] = j.reports || []; repBusy = false; U.render(); }).catch(function () { REP[cid] = []; repBusy = false; });
+  }
+  function repDay(iso) { try { return iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''; } catch (e) { return ''; } }   /* the local day, not the UTC one */
+  function repSize(n) { return !n ? '' : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+  function reportsCard(c) {
+    var list = REP[c.id], first = String(c.name || '').split(' ')[0];
+    if (!list) repLoad(c.id);
+    var h = '<div class="card stack" style="gap:10px"><div class="row" style="justify-content:space-between"><h3>Reports</h3>' + pill(!list ? '...' : list.length ? list.length + ' shared' : 'None yet', list && list.length ? 'good' : 'mut') + '</div>'
+      + '<div class="sm mut">PDF reports for ' + esc(first) + '. They open or save them on their client door, newest first. They cannot change or delete them.</div>';
+    if (list && list.length) h += '<div class="list">' + list.map(function (r) {
+      var seen = r.opened ? 'Opened ' + r.opened + ' time' + (r.opened === 1 ? '' : 's') + ', last on ' + repDay(r.last_opened_at) : 'Not opened yet';
+      return '<div class="item" style="flex-wrap:wrap;gap:8px"><div class="mn" style="min-width:200px"><div class="t" style="overflow-wrap:anywhere">' + esc(r.title) + (r.is_new ? ' ' + pill('New', 'warn') : '') + '</div>'
+        + '<div class="d">' + (r.period ? esc(r.period) + ' · ' : '') + 'Added ' + esc(repDay(r.file_at)) + ' · ' + esc(repSize(r.size)) + ' · ' + esc(seen) + '</div></div>'
+        + '<div class="row" style="gap:6px;flex-wrap:wrap">'
+        + '<button type="button" class="btn sm" data-act="clrepopen" data-id="' + esc(c.id) + '" data-r="' + esc(r.id) + '">Open</button>'
+        + '<button type="button" class="btn sm" data-act="clrepname" data-id="' + esc(c.id) + '" data-r="' + esc(r.id) + '">Rename</button>'
+        + '<button type="button" class="btn sm" data-act="clrepnew" data-id="' + esc(c.id) + '" data-r="' + esc(r.id) + '" data-v="' + (r.is_new ? '0' : '1') + '">' + (r.is_new ? 'Not new' : 'Mark new') + '</button>'
+        + '<button type="button" class="btn sm" data-act="clreprep" data-id="' + esc(c.id) + '" data-r="' + esc(r.id) + '">Replace PDF</button>'
+        + '<button type="button" class="btn sm" data-act="clrepdel" data-id="' + esc(c.id) + '" data-r="' + esc(r.id) + '">Delete</button></div></div>';
+    }).join('') + '</div>';
+    h += '<div class="cl-form"><label class="f">Title<input id="rp_title_' + esc(c.id) + '" maxlength="120" placeholder="LinkedIn report"></label>'
+      + '<label class="f">Period (optional)<input id="rp_period_' + esc(c.id) + '" maxlength="60" placeholder="5 Sep to 3 Dec 2026"></label>'
+      + '<label class="f w">PDF, up to 15 MB<input id="rp_file_' + esc(c.id) + '" type="file" accept="application/pdf,.pdf"></label>'
+      + '<label class="cl-chk w"><input type="checkbox" id="rp_new_' + esc(c.id) + '" checked> Show it as new on their door until they open it</label></div>'
+      + '<div class="row"><button type="button" class="btn pri sm" data-act="clrepup" data-id="' + esc(c.id) + '"' + (upBusy ? ' disabled' : '') + '>' + (upBusy ? 'Uploading...' : 'Upload report') + '</button></div>';
+    return h + '</div>';
+  }
+  function repSend(method, path, file, meta) {
+    var h = { 'x-uns': '1', 'content-type': 'application/pdf', 'x-file-name': encodeURIComponent(file.name || 'report.pdf') };
+    if (meta.title != null) h['x-report-title'] = encodeURIComponent(meta.title);
+    if (meta.period != null) h['x-report-period'] = encodeURIComponent(meta.period);
+    if (meta.isNew) h['x-report-new'] = '1';
+    return fetch('/app/api' + path, { method: method, credentials: 'same-origin', headers: h, body: file })
+      .catch(function () { throw new Error('No connection. Try again when you are back online.'); })
+      .then(function (r) { if (r.status === 401) { location.replace('/app/login.html'); throw new Error('auth'); } return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; }); });
+  }
+  function repCheck(file) {
+    if (!file) return 'Pick a PDF first.';
+    if (file.size > 15 * 1024 * 1024) return 'Reports can be up to 15 MB.';
+    return '';
+  }
+  A.clrepup = function (el) {
+    var cid = el.getAttribute('data-id'), f = document.getElementById('rp_file_' + cid), file = f && f.files && f.files[0];
+    var title = val('rp_title_' + cid), nw = document.getElementById('rp_new_' + cid);
+    if (!title) { U.toast('Give the report a title.'); return; }
+    var why = repCheck(file); if (why) { U.toast(why); return; }
+    if (upBusy) return; upBusy = true; U.render();
+    repSend('POST', '/clients/' + cid + '/reports', file, { title: title, period: val('rp_period_' + cid), isNew: !nw || nw.checked })
+      .then(function () { upBusy = false; delete REP[cid]; repLoad(cid); U.toast('Report uploaded. It is on their door now.'); })
+      .catch(function (e) { upBusy = false; fail(e); });
+  };
+  A.clrepopen = function (el) {
+    var w = null; try { w = window.open('', '_blank'); if (w) w.opener = null; } catch (e) { w = null; }
+    fetch('/app/api/clients/' + el.getAttribute('data-id') + '/reports/' + el.getAttribute('data-r') + '/file', { credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('This report could not be opened.'); return r.blob(); })
+      .then(function (b) { var url = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); if (w) w.location.href = url; else window.location.href = url; setTimeout(function () { URL.revokeObjectURL(url); }, 120000); })
+      .catch(function (e) { if (w) { try { w.close(); } catch (x) { /* gone */ } } fail(e); });
+  };
+  function repFind(cid, rid) { return (REP[cid] || []).filter(function (r) { return r.id === rid; })[0]; }
+  A.clrepname = function (el) {
+    var cid = el.getAttribute('data-id'), rid = el.getAttribute('data-r'), r = repFind(cid, rid); if (!r) return;
+    var t = prompt('Report title', r.title); if (t == null) return;
+    var p = prompt('Period (optional), for example 5 Sep to 3 Dec 2026', r.period || ''); if (p == null) return;
+    api('PATCH', '/clients/' + cid + '/reports/' + rid, { title: t, period: p }).then(function () { delete REP[cid]; repLoad(cid); U.toast('Renamed.'); }).catch(fail);
+  };
+  A.clrepnew = function (el) {
+    var cid = el.getAttribute('data-id');
+    api('PATCH', '/clients/' + cid + '/reports/' + el.getAttribute('data-r'), { is_new: el.getAttribute('data-v') === '1' }).then(function () { delete REP[cid]; repLoad(cid); }).catch(fail);
+  };
+  A.clreprep = function (el) {
+    var cid = el.getAttribute('data-id'), rid = el.getAttribute('data-r');
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf';
+    inp.addEventListener('change', function () {
+      var file = inp.files && inp.files[0], why = repCheck(file); if (why) { U.toast(why); return; }
+      if (!confirm('Replace the PDF? The title stays. The client sees the new file at once.')) return;
+      repSend('PUT', '/clients/' + cid + '/reports/' + rid + '/file', file, {}).then(function () { delete REP[cid]; repLoad(cid); U.toast('PDF replaced.'); }).catch(fail);
+    });
+    inp.click();
+  };
+  A.clrepdel = function (el) {
+    var cid = el.getAttribute('data-id'), rid = el.getAttribute('data-r'), r = repFind(cid, rid);
+    if (!confirm('Delete "' + (r ? r.title : 'this report') + '"? It goes from their door at once and cannot be brought back.')) return;
+    api('DELETE', '/clients/' + cid + '/reports/' + rid).then(function () { delete REP[cid]; repLoad(cid); U.toast('Report deleted.'); }).catch(fail);
   };
   A.clball = function (el) { patch(el.getAttribute('data-id'), { ball: el.getAttribute('data-v') }); };
   A.clstage = function (el) { patch(el.getAttribute('data-id'), { stage: el.getAttribute('data-v') }, 'Moved.'); };

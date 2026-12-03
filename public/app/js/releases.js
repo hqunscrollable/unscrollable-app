@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.24', date: '4 Dec 2026', title: 'Reports on the client door',
+    what: 'You can now give a client a PDF report, such as their LinkedIn results for the last 90 days. Open the client, find the new Reports card, add a title and the period it covers, pick the PDF and press Upload report.',
+    does: 'The client sees a new Reports section on their client door, newest first, with the title, the period and the date. They tap Open to read it or Download to keep a copy, on a phone or a laptop. They cannot change or delete it. Tick Show it as new and the report carries a New badge until they open it. You see how many times they opened it, and you can rename it, replace the PDF or delete it at any time.',
+    friction: 'No more reports lost in WhatsApp or email threads. Every report a client has had sits in one private place, next to their posts and numbers.',
+    where: 'Clients, open a client, Reports card (under Client door). The client sees it on their door link or in their own sign-in.' },
   { v: '1.9.23', date: '4 Dec 2026', title: 'Traps for scanners, and a check for leaked keys',
     what: 'Bots that scan every website look for the same few files first: a settings file (/.env), the code history (/.git/config), WordPress and database login pages, cloud keys, a database backup. unscrollable.studio now answers those addresses with fake copies.',
     does: 'Every visit to a fake address is written down with the time, the address, the country and the browser name, and HQ gets one email per address per hour (never more than 10 an hour or 40 a day). The fake files hold decoy keys that alert us if anyone tries them. Nothing real is ever shown, and what someone types into a fake login is never kept. Visit records are deleted after 14 days. GitHub now also checks every push for leaked keys.',
