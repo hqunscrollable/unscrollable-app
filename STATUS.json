@@ -7,7 +7,7 @@
     "[main] 1.9.27 Save to UNS button upgrade is LIVE (4 Dec 2026, 16:56 UTC, version 88a8fab2, migration 0035 applied). To do: update the button to 1.2.0 (My account, download Save to UNS, unzip over the old folder, chrome://extensions, reload arrow; it now has the lilac U icon). Then Clients, Katarzyna, paste her LinkedIn profile link.",
     "[main] 1.9.26 Sign-in hardening is LIVE (4 Dec 2026, 16:35 UTC, version 120f9d6c, migration 0034 applied). To do: sign out and sign in once with your password and two-factor code to check. If you ever see Too many tries, wait 15 minutes.",
     "[main] 1.9.24 Reports on the client door is LIVE (4 Dec 2026, migration 0033_client_reports applied). First shipped as 1.9.25, renumbered to 1.9.24 the same day so the version list has no gap; UNS Sign will be 1.9.25. To do: open Katarzyna in Clients, Reports card, and upload her LinkedIn report.",
-    "[main] 1.9.25 UNS Sign is PARKED (4 Dec 2026, Tabish via HQ). Built on branch uns-sign (worktree .claude/worktrees/uns-sign), not deployed, migration 0032_sign not applied. Defaults confirmed by Tabish. Open: test/integration/traps-api.mjs crashes with ECONNRESET at its 5 KB user agent request on this branch but passes on main; find why before any deploy.",
+    "[main] 1.9.25 UNS Sign is LIVE (4 Dec 2026, version b7171401, migration 0032_sign applied, backup on E: first). Shipped after 1.9.26 and 1.9.27 went live, so the version list reads 1.9.27, 1.9.26, 1.9.25. To do: upload one test agreement on Contracts and sign it on a phone.",
     "[main] 1.9.23 Trap layer is live (version 7177354f, migration 0031 applied). Still to do by Tabish: make the 5 Canarytokens and turn on GitHub secret scanning and push protection (docs/SECURITY_RUNBOOK.md). Check one 'UNS trap hit' email reached hq.unscrollable@gmail.com. HQ.json in the main folder has an uncommitted overview sync.",
     "1.9.22 is live: open Inspiration, tap a visual, try Computer and Phone. 1.9.21 is live: tag this week's posts (post editor, Details, Funnel stage) and check Calendar, Week.",
     "[main] 1.9.20 Download the creative is built on branch download-creative (no migration). Deploy only when Tabish says go, after a preview.",
@@ -46,7 +46,7 @@
     "GitHub repo settings: turn on secret scanning and push protection (Settings, Code security)"
   ],
   "next_three": [
-    "UNS Sign 1.9.25 is parked. When it comes back: fix the traps-api test crash on branch uns-sign, run npm test, then deploy",
+    "UNS Sign 1.9.25 is live: try one real signing on a phone",
     "Upload Katarzyna's LinkedIn report on her client card (Clients, Katarzyna, Reports)",
     "Make the 5 Canarytokens for the trap layer and turn on GitHub secret scanning (docs/SECURITY_RUNBOOK.md)",
     "Tag this week's posts Attract, Nurture or Close (post editor, Details), then check the mix on Calendar, Week"
@@ -517,7 +517,7 @@
     },
     {
       "name": "UNS Sign: agreements signed on a phone (upload PDF, signers, links, email code, drawn signature, certificate page)",
-      "state": "Built",
+      "state": "Live",
       "ver": "1.9.25"
     }
   ],
@@ -533,6 +533,7 @@
     "Trap alerts use the same Resend mailbox as password resets. Capped at 40 a day so they cannot use up the free daily quota."
   ],
   "changelog": [
+    "[main] 1.9.25 deployed (4 Dec 2026, version b7171401). Migration 0032_sign applied, backup uns-app-20261204-1715-pre-1.9.25.sql on E: first. Rebased onto live 1.9.27 first; full test run passed (410 unit, all integration).",
     "[main] 1.9.27 deployed (4 Dec 2026, 16:56 UTC, version 88a8fab2). Migration 0035_post_readings applied, backup on E: first. Button 1.2.0 now has icons (16, 32, 48, 128, from the app icon), with a unit test so it never ships without them. Full npm test passed.",
     "[main] 1.9.27 built (4 Dec 2026): Save to UNS button 1.2.0. On a profile's Activity page a bar at the top saves every post on the page (text and images), skips posts by other people and posts already in UNS, and asks once whose posts they are. On a post's analytics page \"Save numbers to UNS\" reads impressions, reach, profile viewers, new followers, reactions, comments, reposts, saves and sends, and makes the post if it is not in UNS yet. Posts screen: Add numbers from LinkedIn files takes many export files at once. A client can have a LinkedIn profile link, so their posts are found even when the name differs. Every save of numbers is kept as a reading (not when nothing changed), and the post shows How it grew. Migration 0035. Tests first; unit and integration tests pass; security pass in test/integration/button-numbers-api.mjs.",
     "[main] 1.9.25 built (4 Dec 2026, branch uns-sign, not deployed): UNS Sign. Founders upload an agreement PDF on Contracts, add signers, make a private 7 day link each. The signer reads the PDF on the phone, optionally checks an email code, ticks consent, types the name, draws the signature. Evidence: SHA-256 of the exact PDF shown, name, email, UTC time, IP, browser, signature image. When all have signed a certificate page is added to the original as a PDF update and kept in R2. Migration 0032_sign. Tests: unit test/unit/sign.test.mjs (19), integration test/integration/sign-api.mjs.",
