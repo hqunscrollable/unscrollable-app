@@ -1,4 +1,4 @@
--- Migration 0033 (1.9.25): Reports on the client door. Only adds a table.
+-- Migration 0033 (1.9.24): Reports on the client door. Only adds a table.
 -- A founder uploads a PDF report for one client. The client opens or downloads it on their door. The file lives in R2 (uns-files) under r2_key.
 -- is_new: a founder marked it new; the door shows a badge until the client opens it. opened / last_opened_at count opens from the door only.
 -- file_at: when the current file was uploaded (a replace moves it; a rename does not).

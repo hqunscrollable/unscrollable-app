@@ -412,7 +412,7 @@
     liBack = '';
     api('POST', '/linkedin/disconnect', {}).then(load).catch(fail);
   }
-  /* ---------- 1.9.25: reports we share with them (PDF, read only) ----------
+  /* ---------- 1.9.24: reports we share with them (PDF, read only) ----------
      The file is fetched with the door header, never by a plain link, then opened or saved from memory. Titles go in with textContent. */
   var repBusy = false;
   function shortDate(iso) { try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }

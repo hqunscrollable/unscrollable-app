@@ -6,7 +6,7 @@ window.UNS_RELEASES = [
     does: 'Two-factor can no longer be switched off by someone who only has your open session. A code from your authenticator works once. After 5 wrong tries from one place, that place waits 15 minutes, while you can still sign in from your own phone or laptop. Forgot password and reset links have limits too.',
     friction: 'None for you. It makes it much harder for a stranger to guess their way in or to lock you out.',
     where: 'The sign-in page and My account, Two-factor. If you ever see Too many tries, wait 15 minutes.' },
-  { v: '1.9.25', date: '4 Dec 2026', title: 'Reports on the client door',
+  { v: '1.9.24', date: '4 Dec 2026', title: 'Reports on the client door',
     what: 'You can now give a client a PDF report, such as their LinkedIn results for the last 90 days. Open the client, find the new Reports card, add a title and the period it covers, pick the PDF and press Upload report.',
     does: 'The client sees a new Reports section on their client door, newest first, with the title, the period and the date. They tap Open to read it or Download to keep a copy, on a phone or a laptop. They cannot change or delete it. Tick Show it as new and the report carries a New badge until they open it. You see how many times they opened it, and you can rename it, replace the PDF or delete it at any time.',
     friction: 'No more reports lost in WhatsApp or email threads. Every report a client has had sits in one private place, next to their posts and numbers.',

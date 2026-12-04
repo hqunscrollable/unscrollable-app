@@ -1912,7 +1912,7 @@ async function doorRevoke(env, user, cid) {
   return json({ revoked: (r.meta && r.meta.changes) || 0 });
 }
 
-// ---------- 1.9.25: reports on the client door ----------
+// ---------- 1.9.24: reports on the client door ----------
 // A founder uploads a PDF for one client. The client opens it on their door, read only. Every query is tied to the client id,
 // so a report id from another client is simply not found. Only PDFs pass (by their first bytes), up to 15 MB, 100 a client.
 const REPORT_COLS = 'id, title, period, name, size, is_new, opened, last_opened_at, created_by, created_at, file_at, updated_at';
