@@ -13,6 +13,7 @@ import { pdfInfo, appendCertificate } from './pdfsign.js';
 import { computeAnalytics, mondayOf, FOUNDERS } from './analytics.js';
 import { cleanStats, statTotals, teamToday, STAT_KEYS } from './stats.js';
 import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.js';
+import { ITEM_MAX_PER_CLIENT, ITEM_MAX_FILES, ITEM_MAX_BYTES, ITEM_COMMENT_MAX, ALWAYS_TOLD, cleanItemTitle, cleanParts, cleanText, partsFromJson, filesInParts, afterEdit, canAnswer, cleanPart, alertTo, itemsForDoor, itemForDoor } from './items.js';
 import { REPORT_MAX_BYTES, REPORT_MAX_PER_CLIENT, isPdf, cleanTitle, cleanPeriod, readMeta, reportsForDoor, reportDisposition } from './reports.js';
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem } from './delivery.js';
@@ -1903,7 +1904,7 @@ async function doorView_(env, req) {
   const li = connectionStatus(await liRow(env, 'client', cid));
   const ck = x.user ? await renewSession(env, req).catch(() => null) : null;   // her visit keeps her signed in
   const rp = await env.DB.prepare('SELECT id, client_id, title, period, size, is_new, file_at FROM client_reports WHERE client_id = ? ORDER BY file_at DESC LIMIT 200').bind(cid).all();
-  return noIndex(json({ ...doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today }), reports: reportsForDoor(rp.results, cid), linkedin: li, comments_due: await doorCommentsDue(env, cid), signed_in: !!x.user }, 200, ck ? { 'set-cookie': ck } : {}));
+  return noIndex(json({ ...doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today }), reports: reportsForDoor(rp.results, cid), items: await doorItems(env, cid), linkedin: li, comments_due: await doorCommentsDue(env, cid), signed_in: !!x.user }, 200, ck ? { 'set-cookie': ck } : {}));
 }
 async function doorPost(env, x, pid) {
   if (typeof pid !== 'string' || pid.length > 40) return null;
@@ -2084,6 +2085,218 @@ async function doorReport(env, req, rid) {
   if (!obj) return noIndex(bad('Not found.', 404));
   await env.DB.prepare('UPDATE client_reports SET is_new = 0, opened = opened + 1, last_opened_at = ? WHERE id = ? AND client_id = ?').bind(nowIso(), row.id, x.client.id).run();
   return pdfOut(obj, row);
+}
+
+// ---------- 1.9.28: approval items on the client door ----------
+// Things that are not posts: an About text, an email signature, an email sequence. The team adds an item with parts, sends it,
+// the client approves the whole item or asks for changes, and can comment on one part. An approved item is locked: a change is
+// a new version, waiting on the client again. Every query is tied to the client id, so an id from another client is not found.
+const ITEM_ID = /^ci_[0-9a-f]{12}$/, ITEM_FILE_ID = /^cf_[0-9a-f]{12}$/;
+const ITEM_COLS = 'id, client_id, title, status, version, parts, created_by, created_by_id, created_at, updated_at, sent_at, answered_at, change_note, approved_at, approved_version';
+const teamItem = (r) => r && ({ ...r, parts: partsFromJson(r.parts) });
+async function itemRow(env, cid, iid) {
+  if (typeof iid !== 'string' || !ITEM_ID.test(iid)) return null;
+  return env.DB.prepare('SELECT ' + ITEM_COLS + ' FROM client_items WHERE id = ? AND client_id = ?').bind(iid, cid).first();
+}
+// every file a part names must be one of this item's own files
+async function itemFilesOk(env, cid, iid, parts) {
+  const ids = filesInParts(parts);
+  if (!ids.length) return true;
+  if (!iid) return false;
+  const r = await env.DB.prepare('SELECT id FROM client_item_files WHERE item_id = ? AND client_id = ? AND id IN (' + ids.map(() => '?').join(',') + ')').bind(iid, cid, ...ids).all();
+  return r.results.length === ids.length;
+}
+const snapshotStmt = (env, iid, version, title, parts, by, at) => env.DB.prepare('INSERT OR IGNORE INTO client_item_versions(item_id,version,title,parts,by_name,at) VALUES (?,?,?,?,?,?)').bind(iid, version, title, parts, by, at);
+async function itemsList(env, cid) {
+  if (!(await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(cid).first())) return bad('Not found.', 404);
+  const r = await env.DB.prepare('SELECT ' + ITEM_COLS + ', (SELECT COUNT(*) FROM client_item_comments c WHERE c.item_id = client_items.id) AS comments FROM client_items WHERE client_id = ? ORDER BY updated_at DESC LIMIT 300').bind(cid).all();
+  return json({ items: r.results.map(teamItem) });
+}
+async function itemGet(env, cid, iid) {
+  const row = await itemRow(env, cid, iid);
+  if (!row) return bad('Not found.', 404);
+  const [f, c, v] = await Promise.all([
+    env.DB.prepare('SELECT id, mime, name, size, created_by, created_at FROM client_item_files WHERE item_id = ? AND client_id = ? ORDER BY created_at').bind(iid, cid).all(),
+    env.DB.prepare('SELECT id, version, part, text, by_name, side, created_at FROM client_item_comments WHERE item_id = ? ORDER BY created_at, rowid LIMIT 500').bind(iid).all(),
+    env.DB.prepare('SELECT version, title, parts, by_name, at FROM client_item_versions WHERE item_id = ? ORDER BY version LIMIT 100').bind(iid).all()
+  ]);
+  return json({ ...teamItem(row), files: f.results, comments: c.results, versions: v.results.map((x) => ({ ...x, parts: partsFromJson(x.parts) })) });
+}
+async function itemCreate(env, user, cid, req) {
+  const b = await readJson(req);
+  if (!(await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(cid).first())) return bad('Not found.', 404);
+  const t = cleanItemTitle(b.title); if (t.err) return bad(t.err);
+  const p = cleanParts(b.parts); if (p.err) return bad(p.err);
+  if (filesInParts(p.v).length) return bad('Add the item first, then its files.');
+  const iid = id('ci_'), now = nowIso();
+  const ins = await env.DB.prepare(`INSERT INTO client_items(id,client_id,title,status,version,parts,created_by,created_by_id,created_at,updated_at)
+    SELECT ?,?,?,'draft',1,?,?,?,?,? WHERE (SELECT COUNT(*) FROM client_items WHERE client_id = ?) < ?`)
+    .bind(iid, cid, t.v, JSON.stringify(p.v), ownerOf(user), user.id, now, now, cid, ITEM_MAX_PER_CLIENT).run();
+  if (!ins.meta || ins.meta.changes < 1) return bad('This client has ' + ITEM_MAX_PER_CLIENT + ' items. Delete an old one first.', 409);
+  await log(env, user.login_id, 'client_item_added', 'client', cid, t.v);
+  return json(teamItem(await itemRow(env, cid, iid)));
+}
+async function itemEdit(env, user, cid, iid, req) {
+  const b = await readJson(req);
+  const row = await itemRow(env, cid, iid);
+  if (!row) return bad('Not found.', 404);
+  if (!Number.isInteger(b.version)) return bad('Missing version.');
+  const t = b.title === undefined ? { v: row.title } : cleanItemTitle(b.title); if (t.err) return bad(t.err);
+  const p = cleanParts(b.parts); if (p.err) return bad(p.err);
+  if (!(await itemFilesOk(env, cid, iid, p.v))) return bad('A part names a file that is not on this item.');
+  if (b.version !== row.version) return bad('Someone changed this item since you opened it. Reload and try again.', 409);
+  const next = afterEdit(row.status, row.version), now = nowIso(), parts = JSON.stringify(p.v), by = ownerOf(user);
+  // tied to the version and status we read, so two saves at once cannot both win
+  const u = await env.DB.prepare('UPDATE client_items SET title = ?, parts = ?, status = ?, version = ?, change_note = CASE WHEN ? THEN NULL ELSE change_note END, sent_at = CASE WHEN ? THEN ? ELSE sent_at END, updated_at = ? WHERE id = ? AND client_id = ? AND version = ? AND status = ?')
+    .bind(t.v, parts, next.status, next.version, next.snapshot ? 1 : 0, next.snapshot ? 1 : 0, now, now, iid, cid, row.version, row.status).run();
+  if (!u.meta || u.meta.changes < 1) return bad('Someone changed this item since you opened it. Reload and try again.', 409);
+  if (next.snapshot) await snapshotStmt(env, iid, next.version, t.v, parts, by, now).run();
+  await log(env, user.login_id, next.snapshot ? 'client_item_new_version' : 'client_item_changed', 'item', iid, 'version ' + next.version);
+  return json(teamItem(await itemRow(env, cid, iid)));
+}
+async function itemSend(env, user, cid, iid, req) {
+  const b = await readJson(req);
+  const row = await itemRow(env, cid, iid);
+  if (!row) return bad('Not found.', 404);
+  if (row.status !== 'draft') return bad('This item is already with the client.', 409);
+  if (b.version !== row.version) return bad('Someone changed this item since you opened it. Reload and try again.', 409);
+  const now = nowIso();
+  const u = await env.DB.prepare("UPDATE client_items SET status = 'pending', sent_at = ?, updated_at = ? WHERE id = ? AND client_id = ? AND status = 'draft' AND version = ?").bind(now, now, iid, cid, row.version).run();
+  if (!u.meta || u.meta.changes < 1) return bad('This item is already with the client.', 409);
+  await snapshotStmt(env, iid, row.version, row.title, row.parts, ownerOf(user), now).run();
+  await log(env, user.login_id, 'client_item_sent', 'item', iid, row.title);
+  return json(teamItem(await itemRow(env, cid, iid)));
+}
+async function itemDelete(env, user, cid, iid) {
+  const row = await itemRow(env, cid, iid);
+  if (!row) return bad('Not found.', 404);
+  const files = (await env.DB.prepare('SELECT r2_key FROM client_item_files WHERE item_id = ? AND client_id = ?').bind(iid, cid).all()).results;
+  const d = await env.DB.prepare('DELETE FROM client_items WHERE id = ? AND client_id = ?').bind(iid, cid).run();
+  if (!d.meta || d.meta.changes < 1) return bad('Not found.', 404);   // two deletes at once: only one wins
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM client_item_files WHERE item_id = ?').bind(iid),
+    env.DB.prepare('DELETE FROM client_item_comments WHERE item_id = ?').bind(iid),
+    env.DB.prepare('DELETE FROM client_item_versions WHERE item_id = ?').bind(iid)
+  ]);
+  if (files.length) await env.FILES.delete(files.map((f) => f.r2_key));
+  await log(env, user.login_id, 'client_item_deleted', 'client', cid, row.title);
+  return json({ ok: true });
+}
+async function itemFileUpload(env, user, cid, iid, req) {
+  const row = await itemRow(env, cid, iid);
+  if (!row) return bad('Not found.', 404);
+  if (+(req.headers.get('content-length') || 0) > ITEM_MAX_BYTES) return bad('Files can be up to 10 MB.', 413);
+  const buf = new Uint8Array(await req.arrayBuffer());
+  if (buf.length > ITEM_MAX_BYTES) return bad('Files can be up to 10 MB.', 413);
+  if (!buf.length) return bad('The file is empty.');
+  const mime = sniffType(buf);
+  if (!mime) return bad('That file type is not allowed. Use PNG, JPG, GIF, WebP or PDF.', 415);
+  let raw = req.headers.get('x-file-name') || '';
+  try { raw = decodeURIComponent(raw); } catch { /* keep it as sent */ }
+  const fid = id('cf_'), key = 'items/' + cid + '/' + iid + '/' + fid, now = nowIso();
+  await env.FILES.put(key, buf, { httpMetadata: { contentType: mime } });
+  // the cap is checked inside the insert, and the item must still exist, so uploads at the same moment or after a delete leave nothing behind
+  const ins = await env.DB.prepare(`INSERT INTO client_item_files(id,item_id,client_id,r2_key,mime,name,size,created_by,created_at)
+    SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM client_item_files WHERE item_id = ?) < ? AND EXISTS (SELECT 1 FROM client_items WHERE id = ? AND client_id = ?)`)
+    .bind(fid, iid, cid, key, mime, cleanFileName(raw || 'file'), buf.length, ownerOf(user), now, iid, ITEM_MAX_FILES, iid, cid).run();
+  if (!ins.meta || ins.meta.changes < 1) { await env.FILES.delete(key); return bad('This item has ' + ITEM_MAX_FILES + ' files. Delete the item or start a new one.', 409); }
+  await log(env, user.login_id, 'client_item_file_added', 'item', iid, mime);
+  return json({ id: fid, mime, name: cleanFileName(raw || 'file'), size: buf.length });
+}
+async function itemFileGet(env, req, cid, iid, fid) {
+  if (typeof fid !== 'string' || !ITEM_FILE_ID.test(fid) || typeof iid !== 'string' || !ITEM_ID.test(iid)) return bad('Not found.', 404);
+  const row = await env.DB.prepare('SELECT * FROM client_item_files WHERE id = ? AND item_id = ? AND client_id = ?').bind(fid, iid, cid).first();
+  if (!row) return bad('Not found.', 404);
+  const obj = await env.FILES.get(row.r2_key);
+  if (!obj) return bad('Not found.', 404);
+  const res = fileResponse(obj, row, wantsDownload(req));
+  res.headers.set('cache-control', 'no-store, private');
+  return noIndex(res);
+}
+async function itemCommentAdd(env, iid, version, side, by, b, count) {
+  if (b.text != null && typeof b.text !== 'string') return { err: 'Bad text.' };
+  const text = cleanText(b.text || '', ITEM_COMMENT_MAX);
+  if (!text.trim()) return { err: 'Write your comment first.' };
+  const part = cleanPart(b.part, count); if (part.err) return { err: part.err };
+  const cmid = id('cc_');
+  await env.DB.prepare('INSERT INTO client_item_comments(id,item_id,version,part,text,by_name,side,created_at) VALUES (?,?,?,?,?,?,?,?)').bind(cmid, iid, version, part.v, text, str(by, 80), side, nowIso()).run();
+  return { id: cmid, text, part: part.v };
+}
+async function itemTeamComment(env, user, cid, iid, req) {
+  const b = await readJson(req);
+  const row = await itemRow(env, cid, iid);
+  if (!row) return bad('Not found.', 404);
+  const r = await itemCommentAdd(env, iid, row.version, 'us', ownerOf(user), b, partsFromJson(row.parts).length);
+  if (r.err) return bad(r.err);
+  return json({ id: r.id });
+}
+// the client answered: the team inbox, Discord, and an email to the person who added it and to Tabish
+async function itemAlert(env, ctx, row, client, kind, text) {
+  const t = nowIso();
+  await env.DB.prepare('INSERT INTO inbox_items(id,kind,text,client_id,read,created_by,created_at) VALUES (?,?,?,?,0,?,?)').bind(id('ib_'), kind === 'approved' ? 'approved' : 'feedback', str(text, 1000), client.id, null, t).run();
+  const users = (await env.DB.prepare("SELECT id, login_id, email FROM users WHERE active = 1 AND role = 'founder' AND (id = ? OR login_id = ?)").bind(row.created_by_id || '', ALWAYS_TOLD).all()).results;
+  const to = alertTo(row.created_by_id, users);
+  const who = users.filter((u) => u.email && to.includes(u.email)).sort((a, b) => (a.login_id === ALWAYS_TOLD) - (b.login_id === ALWAYS_TOLD)).map((u) => u.login_id);
+  await log(env, 'client-door', 'item_alert', 'item', row.id, kind + ': ' + [...new Set(who)].join(', '));
+  const send = async () => {
+    for (const e of to) { try { await sendMail(env, { to: e, subject: 'UNS: ' + client.name + ' ' + (kind === 'approved' ? 'approved' : kind === 'changes' ? 'asked for changes on' : 'commented on') + ' "' + row.title + '"', text: text + '\n\nOpen the client in the app to see it.' }); } catch { /* alerts never block the answer */ } }
+    try { await notify(env, 'alerts', text); } catch { /* same */ }
+  };
+  if (ctx) ctx.waitUntil(send()); else await send();
+}
+async function doorItems(env, cid) {
+  const r = await env.DB.prepare("SELECT id, client_id, title, status, version, parts, updated_at FROM client_items WHERE client_id = ? AND status != 'draft' ORDER BY updated_at DESC LIMIT 300").bind(cid).all();
+  return itemsForDoor(r.results, cid);
+}
+async function doorItemRow(env, x, iid) {
+  const row = await itemRow(env, x.client.id, iid);
+  return row && row.status !== 'draft' ? row : null;
+}
+async function doorItemView(env, req, iid) {
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const row = await doorItemRow(env, x, iid);
+  if (!row) return noIndex(bad('Not found.', 404));
+  const ids = filesInParts(partsFromJson(row.parts));
+  const files = ids.length ? (await env.DB.prepare('SELECT id, mime, name, size FROM client_item_files WHERE item_id = ? AND client_id = ? AND id IN (' + ids.map(() => '?').join(',') + ')').bind(row.id, x.client.id, ...ids).all()).results : [];
+  const cm = await env.DB.prepare('SELECT id, version, part, text, by_name, side, created_at FROM client_item_comments WHERE item_id = ? ORDER BY created_at, rowid LIMIT 500').bind(row.id).all();
+  return noIndex(json({ ...itemForDoor(row, files), comments: cm.results.map((c) => ({ id: c.id, version: c.version, part: c.part, text: c.text, by: c.side === 'us' ? 'Team' : c.by_name, side: c.side, at: c.created_at })) }));
+}
+async function doorItemFile(env, req, iid, fid) {
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const row = await doorItemRow(env, x, iid);
+  // only a file the version she is shown uses
+  if (!row || typeof fid !== 'string' || !filesInParts(partsFromJson(row.parts)).includes(fid)) return noIndex(bad('Not found.', 404));
+  return itemFileGet(env, req, x.client.id, iid, fid);
+}
+async function doorItemAnswer(env, ctx, req, iid, kind) {
+  const b = await readJson(req);
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const row = await doorItemRow(env, x, iid);
+  if (!row) return noIndex(bad('Not found.', 404));
+  const name = x.client.name, t = nowIso();
+  if (kind === 'comments') {
+    const r = await itemCommentAdd(env, iid, row.version, 'client', name, b, partsFromJson(row.parts).length);
+    if (r.err) return noIndex(bad(r.err));
+    const part = r.part == null ? '' : ' (' + (partsFromJson(row.parts)[r.part] || {}).label + ')';
+    await itemAlert(env, ctx, row, x.client, 'comment', '"' + row.title + '"' + part + ': ' + name + ' left a comment on the client door: ' + r.text);
+    return noIndex(json({ id: r.id }));
+  }
+  let note = null;
+  if (kind === 'changes') {
+    if (b.note != null && typeof b.note !== 'string') return noIndex(bad('Bad note.'));
+    note = cleanText(b.note || '', 1000);
+    if (note.trim().length < 3) return noIndex(bad('Tell us what to change.'));
+  }
+  const why = canAnswer(row, b.version);
+  if (why) return noIndex(bad(why, why === 'Missing version.' ? 400 : 409));
+  const claim = kind === 'approve'
+    ? await env.DB.prepare("UPDATE client_items SET status = 'approved', approved_at = ?, approved_version = version, answered_at = ?, updated_at = ? WHERE id = ? AND client_id = ? AND status = 'pending' AND version = ?").bind(t, t, t, iid, x.client.id, b.version).run()
+    : await env.DB.prepare("UPDATE client_items SET status = 'changes', change_note = ?, answered_at = ?, updated_at = ? WHERE id = ? AND client_id = ? AND status = 'pending' AND version = ?").bind(note, t, t, iid, x.client.id, b.version).run();
+  if (!claim.meta || claim.meta.changes < 1) return noIndex(bad('This was already answered.', 409));
+  if (note) await env.DB.prepare('INSERT INTO client_item_comments(id,item_id,version,part,text,by_name,side,created_at) VALUES (?,?,?,NULL,?,?,?,?)').bind(id('cc_'), iid, row.version, 'Changes asked: ' + note, str(name, 80), 'client', t).run();
+  await log(env, 'client-door', kind === 'approve' ? 'client_item_approved' : 'client_item_changes_asked', 'item', iid, 'version ' + row.version);
+  await itemAlert(env, ctx, row, x.client, kind === 'approve' ? 'approved' : 'changes', '"' + row.title + '" version ' + row.version + ': ' + (kind === 'approve' ? 'approved by ' + name + ' on the client door.' : name + ' asked for changes on the client door: ' + note));
+  return noIndex(json({ ok: true }));
 }
 
 // founders
@@ -3653,6 +3866,9 @@ async function route(req, env, ctx) {
       if (api === '/door' && method === 'GET') return doorView_(env, req);
       if ((m0 = api.match(/^\/door\/files\/([^/]+)$/)) && method === 'GET') return doorFile(env, req, m0[1]);
       if ((m0 = api.match(/^\/door\/reports\/([^/]+)$/)) && method === 'GET') return doorReport(env, req, m0[1]);
+      if ((m0 = api.match(/^\/door\/items\/([^/]+)$/)) && method === 'GET') return doorItemView(env, req, m0[1]);   // 1.9.28
+      if ((m0 = api.match(/^\/door\/items\/([^/]+)\/files\/([^/]+)$/)) && method === 'GET') return doorItemFile(env, req, m0[1], m0[2]);
+      if ((m0 = api.match(/^\/door\/items\/([^/]+)\/(approve|changes|comments)$/)) && method === 'POST') return doorItemAnswer(env, ctx, req, m0[1], m0[2]);
       if ((m0 = api.match(/^\/door\/posts\/([^/]+)$/)) && method === 'GET') return doorPostView(env, req, m0[1]);
       if ((m0 = api.match(/^\/door\/posts\/([^/]+)\/(approve|changes|comments)$/)) && method === 'POST') return doorAnswer(env, ctx, req, m0[1], m0[2]);
       if ((m0 = api.match(/^\/door\/linkedin\/(connect|disconnect)$/)) && method === 'POST') return doorLinkedIn(env, req, ctx, url, m0[1]);
@@ -3804,6 +4020,22 @@ async function route(req, env, ctx) {
       if (method === 'GET') return reportFileFounder(env, m[1], m[2]);
       if (method === 'PUT') return reportReplace(env, user, m[1], m[2], req);
     }
+    // 1.9.28: approval items for this client
+    if ((m = api.match(/^\/clients\/([\w]+)\/items$/))) {
+      if (method === 'GET') return itemsList(env, m[1]);
+      if (method === 'POST') return itemCreate(env, user, m[1], req);
+    }
+    if ((m = api.match(/^\/clients\/([\w]+)\/items\/([^/]+)$/))) {
+      if (method === 'GET') return itemGet(env, m[1], m[2]);
+      if (method === 'PUT') return itemEdit(env, user, m[1], m[2], req);
+      if (method === 'DELETE') return itemDelete(env, user, m[1], m[2]);
+    }
+    if ((m = api.match(/^\/clients\/([\w]+)\/items\/([^/]+)\/(send|comments|files)$/)) && method === 'POST') {
+      if (m[3] === 'send') return itemSend(env, user, m[1], m[2], req);
+      if (m[3] === 'comments') return itemTeamComment(env, user, m[1], m[2], req);
+      return itemFileUpload(env, user, m[1], m[2], req);
+    }
+    if ((m = api.match(/^\/clients\/([\w]+)\/items\/([^/]+)\/files\/([^/]+)$/)) && method === 'GET') return itemFileGet(env, req, m[1], m[2], m[3]);
     if ((m = api.match(/^\/clients\/([\w]+)\/door$/))) {
       if (method === 'POST') return doorCreate(env, user, m[1], url.origin);
       if (method === 'DELETE') return doorRevoke(env, user, m[1]);

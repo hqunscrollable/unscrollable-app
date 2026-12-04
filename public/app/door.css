@@ -292,3 +292,5 @@ button.dl::before{content:"";width:16px;height:16px;background:currentColor;-web
 .rp-acts{display:flex;gap:8px;flex-wrap:wrap}
 .rp-acts button{min-height:44px;padding:8px 16px}
 @media(min-width:900px){.z-reports .zgrid{grid-template-columns:minmax(0,1fr)}}
+/* 1.9.28 approval items */
+.it-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;margin:4px 0 0}.it-img{display:block;max-width:100%;height:auto;border-radius:12px;margin-top:12px;background:#fff}.it-file .btnlink{display:inline-block}.it-home .dlist{margin-top:6px}

@@ -105,7 +105,7 @@
       + '<div class="cl-rail">' + STAGES.map(function (s, i) { return '<span class="' + (i === si ? 'on' : i < si ? 'done' : '') + '">' + s[1] + '</span>'; }).join('') + '</div>'
       + (next ? '<div class="row"><button type="button" class="btn sm" data-act="clstage" data-id="' + esc(c.id) + '" data-v="' + next[0] + '">Move to ' + next[1] + '</button></div>' : '')
       + '<div><div class="mut sm" style="margin-bottom:6px">Last 7 days of contact</div><div class="cl-week">' + wk + '</div></div></div>';
-    h += signinCard(c) + doorCard(c) + reportsCard(c) + liCard(c);
+    h += signinCard(c) + doorCard(c) + itemsCard(c) + reportsCard(c) + liCard(c);
     h += '<div class="card"><h3 style="margin-bottom:6px">Checklist</h3>' + CHECKS.map(function (t, i) { return '<label class="cl-chk"><input type="checkbox" data-act="clchk" data-id="' + esc(c.id) + '" data-i="' + i + '"' + (ck[i] ? ' checked' : '') + '> ' + esc(t) + '</label>'; }).join('') + '</div>';
     h += '<div class="card"><h3 style="margin-bottom:8px">Plan and terms</h3><div class="cl-form">'
       + '<label class="f">Terms<select id="cd_terms_status">' + opts(TERMS, c.terms_status) + '</select></label>'
@@ -347,4 +347,144 @@
     api('POST', '/tasks', { title: t, owner: val('ct_owner'), due: val('ct_due') || null, area: 'Clients', client_id: el.getAttribute('data-id') })
       .then(load).then(function () { U.toast('Task added.'); }).catch(fail);
   };
+  /* 1.9.28: Approvals. Things that are not posts (an About text, an email signature, emails) for the client's yes on their door.
+     They approve the whole item or ask for changes, and can comment on one part. Approved items are locked: saving a change sends a new version.
+     Every title, label, text and comment goes through esc(). Files are checked by the server (PNG, JPG, GIF, WebP or PDF, up to 10 MB). */
+  var ITM = {}, itBusy = {}, ITOPEN = {}, ITFULL = {}, ED = {}, itNew = {}, itSaving = false;
+  var IT_STATE = { draft: ['Draft, only us', 'mut'], pending: ['Waiting on the client', 'warn'], changes: ['Changes asked', 'bad'], approved: ['Approved, locked', 'good'] };
+  function itLoad(cid) {
+    if (itBusy[cid]) return; itBusy[cid] = true;
+    api('GET', '/clients/' + cid + '/items').then(function (j) { ITM[cid] = j.items || []; itBusy[cid] = false; U.render(); }).catch(function () { ITM[cid] = []; itBusy[cid] = false; });
+  }
+  function itOpenLoad(cid, iid) {
+    return api('GET', '/clients/' + cid + '/items/' + iid).then(function (x) {
+      ITFULL[iid] = x;
+      ED[iid] = { title: x.title, parts: x.parts.map(function (p) { var f = (x.files || []).filter(function (y) { return y.id === p.file_id; })[0]; return { label: p.label, text: p.text, file_id: p.file_id, file_name: f ? f.name : '' }; }) };
+      U.render();
+    });
+  }
+  function itSync(iid) {   /* what is typed goes into the model before the card is drawn again */
+    var e = ED[iid]; if (!e) return;
+    var t = document.getElementById('it_t_' + iid); if (t) e.title = t.value;
+    e.parts.forEach(function (p, n) { var l = document.getElementById('it_l_' + iid + '_' + n), x = document.getElementById('it_x_' + iid + '_' + n); if (l) p.label = l.value; if (x) p.text = x.value; });
+  }
+  function partsOut(e) { return e.parts.map(function (p) { return { label: p.label, text: p.text, file_id: p.file_id || null }; }); }
+  function itEditor(cid, iid) {
+    var e = ED[iid], it = ITFULL[iid]; if (!e || !it) return '<div class="sm mut">Loading...</div>';
+    var h = '<div class="stack" style="gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:6px">';
+    if (it.status === 'changes' && it.change_note) h += '<div class="cl-need card" style="padding:10px"><b>They asked for changes:</b> ' + esc(it.change_note) + '</div>';
+    h += '<label class="f">Title<input id="it_t_' + esc(iid) + '" maxlength="120" value="' + esc(e.title) + '"></label>';
+    e.parts.forEach(function (p, n) {
+      h += '<div class="card stack" style="gap:8px;padding:10px"><div class="row" style="justify-content:space-between"><b class="sm">Part ' + (n + 1) + '</b>'
+        + (e.parts.length > 1 ? '<button type="button" class="btn sm" data-act="itpartdel" data-id="' + esc(cid) + '" data-i="' + esc(iid) + '" data-n="' + n + '">Remove part</button>' : '') + '</div>'
+        + '<label class="f">Label<input id="it_l_' + esc(iid) + '_' + n + '" maxlength="60" placeholder="Email 1" value="' + esc(p.label) + '"></label>'
+        + '<label class="f">Text<textarea id="it_x_' + esc(iid) + '_' + n + '" rows="5" maxlength="10000" placeholder="The words, as they should read">' + esc(p.text) + '</textarea></label>'
+        + '<div class="row" style="gap:6px;flex-wrap:wrap"><span class="sm mut">' + (p.file_id ? 'File: ' + esc(p.file_name || 'attached') : 'No file') + '</span>'
+        + '<button type="button" class="btn sm" data-act="itfilepick" data-id="' + esc(cid) + '" data-i="' + esc(iid) + '" data-n="' + n + '">' + (p.file_id ? 'Change file' : 'Add image or PDF') + '</button>'
+        + (p.file_id ? '<button type="button" class="btn sm" data-act="itfileopen" data-id="' + esc(cid) + '" data-i="' + esc(iid) + '" data-f="' + esc(p.file_id) + '">Open</button><button type="button" class="btn sm" data-act="itfiledrop" data-id="' + esc(cid) + '" data-i="' + esc(iid) + '" data-n="' + n + '">Remove file</button>' : '')
+        + '</div></div>';
+    });
+    h += '<input type="file" id="it_file" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf" hidden>';
+    var locked = it.status !== 'draft';
+    h += '<div class="row" style="gap:6px;flex-wrap:wrap">'
+      + (e.parts.length < 12 ? '<button type="button" class="btn sm" data-act="itpartadd" data-id="' + esc(cid) + '" data-i="' + esc(iid) + '">Add a part</button>' : '')
+      + '<button type="button" class="btn sm pri" data-act="itsave" data-id="' + esc(cid) + '" data-i="' + esc(iid) + '"' + (itSaving ? ' disabled' : '') + '>' + (locked ? 'Save as version ' + (it.version + 1) + ' and send' : 'Save draft') + '</button>'
+      + (it.status === 'draft' ? '<button type="button" class="btn sm pri" data-act="itsend" data-id="' + esc(cid) + '" data-i="' + esc(iid) + '">Send to the client</button>' : '')
+      + '<button type="button" class="btn sm" data-act="itdel" data-id="' + esc(cid) + '" data-i="' + esc(iid) + '">Delete</button></div>';
+    if (locked) h += '<div class="sm mut">' + (it.status === 'approved' ? 'Approved and locked. Saving a change makes a new version that goes back to the client for their yes.' : 'The client can see this now. Saving a change makes a new version.') + '</div>';
+    var vs = it.versions || [];
+    if (vs.length) h += '<div class="sm mut">Versions sent: ' + vs.map(function (v) { return esc('v' + v.version + ' (' + repDay(v.at) + (it.approved_version === v.version ? ', approved' : '') + ')'); }).join(', ') + '</div>';
+    var cms = it.comments || [];
+    h += '<div><b class="sm">Comments' + (cms.length ? ' (' + cms.length + ')' : '') + '</b>' + (cms.length ? '' : '<div class="sm mut">No comments yet.</div>');
+    cms.forEach(function (c) {
+      var pl = c.part == null ? '' : (it.parts[c.part] ? it.parts[c.part].label : 'Part ' + (c.part + 1));
+      h += '<div class="item" style="display:block"><div class="d">' + esc((c.side === 'us' ? c.by_name + ' (us)' : c.by_name) + ' · version ' + c.version + ' · ' + repDay(c.created_at) + (pl ? ' · on ' + pl : '')) + '</div><div class="t" style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(c.text) + '</div></div>';
+    });
+    h += '<div class="row" style="gap:6px;margin-top:6px"><input id="it_c_' + esc(iid) + '" maxlength="1000" placeholder="Reply to the client" style="flex:1"><button type="button" class="btn sm" data-act="itcomment" data-id="' + esc(cid) + '" data-i="' + esc(iid) + '">Send</button></div></div>';
+    return h + '</div>';
+  }
+  function itemsCard(c) {
+    var list = ITM[c.id];
+    if (!list) itLoad(c.id);
+    if (ITOPEN[c.id]) itSync(ITOPEN[c.id]);   /* keep what is typed when the screen is drawn again */
+    var wait = (list || []).filter(function (x) { return x.status === 'pending'; }).length;
+    var h = '<div class="card stack" style="gap:10px"><div class="row" style="justify-content:space-between"><h3>Approvals</h3>' + pill(!list ? '...' : wait ? wait + ' waiting' : list.length ? list.length + ' items' : 'None yet', wait ? 'warn' : list && list.length ? 'good' : 'mut') + '</div>'
+      + '<div class="sm mut">Things that are not posts, like an About text, an email signature or emails. The client sees them on their door, approves each one as a whole or asks for changes, and can comment on one part. You and the person who added it get an email when they answer.</div>';
+    if (list && list.length) h += '<div class="list">' + list.map(function (x) {
+      var st = IT_STATE[x.status] || [x.status, 'mut'], open = ITOPEN[c.id] === x.id;
+      return '<div class="item" style="display:block"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><div class="mn" style="min-width:200px"><div class="t" style="overflow-wrap:anywhere">' + esc(x.title) + ' ' + pill(st[0], st[1]) + '</div>'
+        + '<div class="d">' + esc('Version ' + x.version + ' · ' + x.parts.length + (x.parts.length === 1 ? ' part' : ' parts') + ' · added by ' + (x.created_by || 'us') + (x.comments ? ' · ' + x.comments + (x.comments === 1 ? ' comment' : ' comments') : '')) + '</div></div>'
+        + '<button type="button" class="btn sm" data-act="itopen" data-id="' + esc(c.id) + '" data-i="' + esc(x.id) + '">' + (open ? 'Close' : 'Open') + '</button></div>'
+        + (open ? itEditor(c.id, x.id) : '') + '</div>';
+    }).join('') + '</div>';
+    if (itNew[c.id]) h += '<div class="cl-form"><label class="f">Title<input id="itn_t_' + esc(c.id) + '" maxlength="120" placeholder="LinkedIn About text"></label>'
+      + '<label class="f">First part label<input id="itn_l_' + esc(c.id) + '" maxlength="60" placeholder="About"></label>'
+      + '<label class="f" style="grid-column:1/-1">Text<textarea id="itn_x_' + esc(c.id) + '" rows="4" maxlength="10000" placeholder="The words. Add more parts or a file after."></textarea></label>'
+      + '<div class="row"><button type="button" class="btn pri sm" data-act="itcreate" data-id="' + esc(c.id) + '">Add as a draft</button><button type="button" class="btn sm" data-act="itnew" data-id="' + esc(c.id) + '">Cancel</button></div></div>';
+    else h += '<div class="row"><button type="button" class="btn sm" data-act="itnew" data-id="' + esc(c.id) + '">Add something for approval</button></div>';
+    return h + '</div>';
+  }
+  function itRefresh(cid, iid) { delete ITM[cid]; itLoad(cid); return iid ? itOpenLoad(cid, iid) : Promise.resolve(); }
+  A.itnew = function (el) { var cid = el.getAttribute('data-id'); itNew[cid] = !itNew[cid]; U.render(); };
+  A.itcreate = function (el) {
+    var cid = el.getAttribute('data-id'), t = val('itn_t_' + cid), x = val('itn_x_' + cid);
+    if (!t) { U.toast('Give it a title.'); return; }
+    if (!x) { U.toast('Write the text first. You can add a file after.'); return; }
+    api('POST', '/clients/' + cid + '/items', { title: t, parts: [{ label: val('itn_l_' + cid), text: x }] })
+      .then(function (it) { itNew[cid] = false; ITOPEN[cid] = it.id; return itRefresh(cid, it.id); }).then(function () { U.toast('Added as a draft. Send it when it is ready.'); }).catch(fail);
+  };
+  A.itopen = function (el) {
+    var cid = el.getAttribute('data-id'), iid = el.getAttribute('data-i');
+    if (ITOPEN[cid] === iid) { ITOPEN[cid] = null; U.render(); return; }
+    ITOPEN[cid] = iid; U.render(); itOpenLoad(cid, iid).catch(fail);
+  };
+  A.itpartadd = function (el) { var iid = el.getAttribute('data-i'); itSync(iid); ED[iid].parts.push({ label: '', text: '', file_id: null, file_name: '' }); U.render(); };
+  A.itpartdel = function (el) { var iid = el.getAttribute('data-i'); itSync(iid); ED[iid].parts.splice(+el.getAttribute('data-n'), 1); U.render(); };
+  A.itfiledrop = function (el) { var iid = el.getAttribute('data-i'), p = ED[iid].parts[+el.getAttribute('data-n')]; itSync(iid); p.file_id = null; p.file_name = ''; U.render(); };
+  var itPick = null;
+  A.itfilepick = function (el) { itSync(el.getAttribute('data-i')); itPick = { cid: el.getAttribute('data-id'), iid: el.getAttribute('data-i'), n: +el.getAttribute('data-n') }; var i = document.getElementById('it_file'); if (i) i.click(); };
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || t.id !== 'it_file' || !t.files || !t.files[0] || !itPick) return;
+    var file = t.files[0], at = itPick; t.value = '';
+    if (file.size > 10 * 1024 * 1024) { U.toast('Files can be up to 10 MB.'); return; }
+    U.toast('Uploading...');
+    fetch('/app/api/clients/' + at.cid + '/items/' + at.iid + '/files', { method: 'POST', credentials: 'same-origin', headers: { 'x-uns': '1', 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name || 'file') }, body: file })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Upload failed'); return j; }); })
+      .then(function (f) { var p = ED[at.iid] && ED[at.iid].parts[at.n]; if (p) { p.file_id = f.id; p.file_name = f.name; } U.render(); U.toast('File added. Save to keep it.'); })
+      .catch(fail);
+  });
+  A.itfileopen = function (el) {
+    var w = window.open('', '_blank'); if (w) w.opener = null;
+    fetch('/app/api/clients/' + el.getAttribute('data-id') + '/items/' + el.getAttribute('data-i') + '/files/' + el.getAttribute('data-f'), { credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('This file could not be opened.'); return r.blob(); })
+      .then(function (b) { var u = URL.createObjectURL(b); if (w) w.location.href = u; setTimeout(function () { URL.revokeObjectURL(u); }, 120000); })
+      .catch(function (e) { if (w) w.close(); fail(e); });
+  };
+  A.itsave = function (el) {
+    var cid = el.getAttribute('data-id'), iid = el.getAttribute('data-i'), it = ITFULL[iid]; if (!it || itSaving) return;
+    itSync(iid);
+    if (it.status !== 'draft' && !confirm('This sends version ' + (it.version + 1) + ' to the client for their yes' + (it.status === 'approved' ? ', in place of the approved one' : '') + '. Go ahead?')) return;
+    itSaving = true;
+    api('PUT', '/clients/' + cid + '/items/' + iid, { version: it.version, title: ED[iid].title, parts: partsOut(ED[iid]) })
+      .then(function (x) { itSaving = false; U.toast(x.status === 'draft' ? 'Draft saved.' : 'Version ' + x.version + ' sent to the client.'); return itRefresh(cid, iid); }).catch(function (e) { itSaving = false; fail(e); });
+  };
+  A.itsend = function (el) {
+    var cid = el.getAttribute('data-id'), iid = el.getAttribute('data-i'), it = ITFULL[iid]; if (!it) return;
+    itSync(iid);
+    var e = ED[iid], same = e.title === it.title && JSON.stringify(partsOut(e)) === JSON.stringify(it.parts);
+    if (!same) { U.toast('Save the draft first, then send it.'); return; }
+    api('POST', '/clients/' + cid + '/items/' + iid + '/send', { version: it.version }).then(function () { U.toast('Sent. The client sees it on their door now.'); return itRefresh(cid, iid); }).catch(fail);
+  };
+  A.itcomment = function (el) {
+    var cid = el.getAttribute('data-id'), iid = el.getAttribute('data-i'), t = val('it_c_' + iid);
+    if (!t) { U.toast('Write the reply first.'); return; }
+    itSync(iid);
+    api('POST', '/clients/' + cid + '/items/' + iid + '/comments', { text: t }).then(function () { return itRefresh(cid, iid); }).then(function () { U.toast('Reply sent.'); }).catch(fail);
+  };
+  A.itdel = function (el) {
+    var cid = el.getAttribute('data-id'), iid = el.getAttribute('data-i'), it = ITFULL[iid];
+    if (!confirm('Delete "' + (it ? it.title : 'this item') + '"? It goes from their door at once, with its files and comments, and cannot be brought back.')) return;
+    api('DELETE', '/clients/' + cid + '/items/' + iid).then(function () { ITOPEN[cid] = null; delete ITFULL[iid]; delete ED[iid]; return itRefresh(cid); }).then(function () { U.toast('Deleted.'); }).catch(fail);
+  };
+  /* end 1.9.28 */
 })();

@@ -52,17 +52,18 @@
   function pick(has, card, title, text) { return has ? card : el('section', { 'class': 'card quiet' }, [el('h2', { text: title }), el('p', { 'class': 'mute', text: text })]); }
   function home() {
     app.textContent = ''; app.className = 'home' + (entered ? '' : ' enter'); entered = true;
-    var w = D.waiting.length, first = String(D.name).split(' ')[0];
+    var w = D.waiting.length, first = String(D.name).split(' ')[0], iw = (D.items || []).filter(function (x) { return x.status === 'pending'; }).length;
     app.appendChild(el('header', { 'class': 'hello' }, [
       el('div', { 'class': 'brandrow' }, [el('div', { 'class': 'brandl' }, [el('img', { 'class': 'lg-dark', src: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2218%203%2060%2082%22%3E%3Cpath%20fill%3D%22%238C9EFF%22%20d%3D%22M24%2021%20H38%20V56%20A12%2012%200%200%200%2062%2056%20V38%20C62.5%2027%2064.5%2019%2066.8%2015.8%20Q68.6%2013.4%2070.6%2016.6%20C73.4%2022%2075.2%2028%2076%2034%20V56%20A26%2026%200%200%201%2024%2056%20Z%22%2F%3E%3Ccircle%20fill%3D%22%238C9EFF%22%20cx%3D%2231%22%20cy%3D%2216%22%20r%3D%2211%22%2F%3E%3Ccircle%20fill%3D%22%230F1115%22%20cx%3D%2231%22%20cy%3D%2216%22%20r%3D%224.2%22%2F%3E%3C%2Fsvg%3E', alt: '', width: '26', height: '36' }), el('img', { 'class': 'lg-light', src: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2218%203%2060%2082%22%3E%3Cpath%20fill%3D%22%234A5BD6%22%20d%3D%22M24%2021%20H38%20V56%20A12%2012%200%200%200%2062%2056%20V38%20C62.5%2027%2064.5%2019%2066.8%2015.8%20Q68.6%2013.4%2070.6%2016.6%20C73.4%2022%2075.2%2028%2076%2034%20V56%20A26%2026%200%200%201%2024%2056%20Z%22%2F%3E%3Ccircle%20fill%3D%22%234A5BD6%22%20cx%3D%2231%22%20cy%3D%2216%22%20r%3D%2211%22%2F%3E%3Ccircle%20fill%3D%22%238C9EFF%22%20cx%3D%2231%22%20cy%3D%2216%22%20r%3D%224.2%22%2F%3E%3C%2Fsvg%3E', alt: '', width: '26', height: '36' }), el('span', { 'class': 'wm', text: 'Unscrollable' })]), D.company ? el('span', { 'class': 'tag peri', text: D.company }) : null]),
       el('h1', {}, ['Hi ', el('em', { text: first + '.' })]),
-      el('p', { 'class': 'mute sub1', text: w ? (w === 1 ? 'One post is waiting for your yes.' : w + ' posts are waiting for your yes.') : 'Nothing is waiting on you.' })]));
+      el('p', { 'class': 'mute sub1', text: w ? (w === 1 ? 'One post is waiting for your yes.' : w + ' posts are waiting for your yes.') + (iw ? ' And ' + (iw === 1 ? 'one more thing.' : iw + ' more things.') : '') : iw ? (iw === 1 ? 'One thing is waiting for your yes.' : iw + ' things are waiting for your yes.') : 'Nothing is waiting on you.' })]));
 
-    var hero = el('section', { 'class': 'card hero' + (w ? '' : ' state-approved') }, [el('span', { 'class': 'tag' + (w ? '' : ' mint'), text: w ? 'Your turn' : 'All clear' }), el('h2', { 'class': 'big', text: w ? (w === 1 ? 'One post needs your yes.' : w + ' posts need your yes.') : ((D.comments_due || []).length ? 'No drafts need your yes right now.' : 'Nothing needs you right now.') }),
-      el('p', { 'class': 'lead', text: w ? 'Open each one, read it the way it will look on LinkedIn, then approve it or tell us what to change.' : 'We will show new drafts here as soon as they are ready for you.' })]);
+    var hero = el('section', { 'class': 'card hero' + (w || iw ? '' : ' state-approved') }, [el('span', { 'class': 'tag' + (w || iw ? '' : ' mint'), text: w || iw ? 'Your turn' : 'All clear' }), el('h2', { 'class': 'big', text: w ? (w === 1 ? 'One post needs your yes.' : w + ' posts need your yes.') : iw ? (iw === 1 ? 'One thing needs your yes.' : iw + ' things need your yes.') : ((D.comments_due || []).length ? 'No drafts need your yes right now.' : 'Nothing needs you right now.') }),
+      el('p', { 'class': 'lead', text: w ? 'Open each one, read it the way it will look on LinkedIn, then approve it or tell us what to change.' : iw ? 'No posts right now. Open each one below, then approve it or tell us what to change.' : 'We will show new drafts here as soon as they are ready for you.' })]);
     if (w) hero.appendChild(el('div', { 'class': 'dlist' }, D.waiting.map(function (x) { return row({ label: x.label, ref: x.ref, sub: 'Draft ' + x.draft + (x.date ? ', planned ' + day(x.date) : '') }, 'Review', function () { openPost(x.id); }); })));
     var main = el('div', { 'class': 'c-main' }), dc = dueCard(); if (dc) main.appendChild(dc);
     main.appendChild(hero);
+    var ic = itemsHomeCard(); if (ic) main.appendChild(ic);   /* 1.9.28 */
 
     var N = D.numbers;
     var numCard = el('section', { 'class': 'card c-side' }, [el('h2', { text: 'Your numbers' }),
@@ -451,6 +452,94 @@
         if (wasNew) home(); else { btn.textContent = was; btn.disabled = false; }
       })
       .catch(function () { if (w) { try { w.close(); } catch (e) { /* gone */ } } repBusy = false; btn.disabled = false; btn.textContent = 'Try again'; });
+  }
+  /* ---------- 1.9.28: other things for their yes (an About text, an email signature, emails) ----------
+     They approve the whole item or ask for changes, and can comment on one part. Words go in with textContent, files are fetched with the door header. */
+  var I = null, iOpen = '', iPart = null, iBusy = false, iFiles = {};
+  var I_STATE = { pending: 'Needs your yes', changes: 'We are changing it', approved: 'Approved' };
+  function itemsHomeCard() {
+    var list = D.items || []; if (!list.length) return null;
+    var n = list.filter(function (x) { return x.status === 'pending'; }).length;
+    return el('section', { 'class': 'card it-home' }, [el('h2', { text: 'Other things for your yes' }),
+      el('p', { 'class': 'mute', text: n ? (n === 1 ? 'One is waiting for you. ' : n + ' are waiting for you. ') + 'Approve each one as a whole, or tell us what to change.' : 'Texts, images and emails we made for you.' }),
+      el('div', { 'class': 'dlist' }, list.map(function (x) { return row({ label: x.title, ref: I_STATE[x.status] || x.status, sub: x.parts === 1 ? '1 part' : x.parts + ' parts' }, x.status === 'pending' ? 'Review' : 'Open', function () { openItem(x.id); }); }))]);
+  }
+  function openItem(id) { iOpen = ''; iPart = null; return api('GET', '/items/' + encodeURIComponent(id)).then(function (x) { I = x; window.scrollTo(0, 0); itemPage(); }).catch(fail); }
+  function itemBack() { I = null; iOpen = ''; iPart = null; load(); }
+  function itemFile(f, holder) {
+    var key = I.id + '/' + f.id;
+    var show = function (u) {
+      holder.textContent = '';
+      if (/^image\//.test(f.mime)) holder.appendChild(el('img', { 'class': 'it-img', src: u, alt: f.name || 'Image' }));
+      var a = el('a', { 'class': 'btnlink', href: u, download: dlName(f), text: /^image\//.test(f.mime) ? 'Download the image' : 'Download the PDF' });
+      holder.appendChild(el('div', { 'class': 'row', style: 'margin-top:10px' }, [a]));
+    };
+    if (iFiles[key]) { show(iFiles[key]); return; }
+    holder.appendChild(el('p', { 'class': 'hint', text: 'Loading the file...' }));
+    fetch('/app/api/door/items/' + encodeURIComponent(I.id) + '/files/' + encodeURIComponent(f.id), { credentials: 'same-origin', headers: heads(false) })
+      .then(function (r) { if (!r.ok) throw new Error('file'); return r.blob(); })
+      .then(function (b) { return new Promise(function (ok) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.readAsDataURL(b); }); })   /* the page allows data: images only */
+      .then(function (d) { iFiles[key] = d; show(d); })
+      .catch(function () { holder.textContent = ''; holder.appendChild(el('p', { 'class': 'err', text: 'The file could not be loaded. Reload and try again.' })); });
+  }
+  function itemComment(c) {
+    var p = c.part == null ? null : I.parts[c.part];
+    return el('div', { 'class': 'cm' + (c.side === 'us' ? ' us' : '') }, [el('div', { 'class': 'by', text: c.by + ' · version ' + c.version + ' · ' + when(c.at) }),
+      p ? el('div', { 'class': 'q', text: 'On: ' + p.label }) : null, el('div', { 'class': 't', text: c.text })]);
+  }
+  function itemSend(body, err) {
+    if (iBusy) return; if (!String(body.text).trim()) { err.textContent = 'Write your comment first.'; return; }
+    iBusy = true; err.textContent = '';
+    api('POST', '/items/' + encodeURIComponent(I.id) + '/comments', body).then(function () { iBusy = false; return openItem(I.id); }).catch(function (e) { iBusy = false; err.textContent = e.message; });
+  }
+  function itemCommentForm(part) {
+    var ta = el('textarea', { id: 'itText', 'aria-label': 'Your comment', maxlength: '1000', placeholder: part == null ? 'Your comment on the whole thing' : 'Your comment on ' + I.parts[part].label }), err = el('div', { 'class': 'err' });
+    return el('div', { 'class': 'thread' }, [ta, err, el('div', { 'class': 'row', style: 'margin-top:8px' }, [
+      el('button', { type: 'button', 'class': 'pri', text: 'Send comment', on: { click: function () { itemSend({ text: ta.value, part: part }, err); } } }),
+      el('button', { type: 'button', text: 'Cancel', on: { click: function () { iOpen = ''; iPart = null; itemPage(); } } })])]);
+  }
+  function itemAnswer(kind, note, err) {
+    if (iBusy) return;
+    if (kind === 'changes' && String(note).trim().length < 3) { err.textContent = 'Tell us what to change.'; return; }
+    iBusy = true; err.textContent = '';
+    api('POST', '/items/' + encodeURIComponent(I.id) + '/' + kind, kind === 'approve' ? { version: I.version } : { version: I.version, note: note })
+      .then(function () { iBusy = false; return openItem(I.id); }).catch(function (e) { iBusy = false; err.textContent = e.message; });
+  }
+  function itemPage() {
+    app.textContent = ''; app.className = '';
+    var multi = I.parts.length > 1, st = I.status;
+    app.appendChild(el('div', { 'class': 'backbar' }, [el('button', { type: 'button', 'class': 'back', text: '< Back to your space', on: { click: itemBack } })]));
+    app.appendChild(el('section', { 'class': 'card hero' + (st === 'approved' ? ' state-approved' : '') }, [el('span', { 'class': 'tag' + (st === 'approved' ? ' mint' : st === 'changes' ? ' pink' : ''), text: I_STATE[st] || st }),
+      el('h1', { text: I.title }),
+      el('p', { 'class': 'lead', text: st === 'pending' ? multi ? 'Read every part, then approve all of it or tell us what to change. To comment on one part, use the button under it.' : 'Read it, then approve it or tell us what to change.'
+        : st === 'approved' ? 'You approved version ' + (I.approved ? I.approved.version : I.version) + (I.approved ? ' on ' + shortDate(I.approved.at) : '') + '. It is locked. If anything changes, we send you a new version.'
+        : 'Thank you. We are making your changes and will send you a new version.' }),
+      el('p', { 'class': 'hint', text: 'Version ' + I.version + (multi ? '  ·  ' + I.parts.length + ' parts' : '') })]));
+    I.parts.forEach(function (p, i) {
+      var box = el('section', { 'class': 'card it-part' }, [el('h2', { text: p.label })]);
+      if (p.text) box.appendChild(el('div', { 'class': 'it-text', text: p.text }));
+      if (p.file) { var fh = el('div', { 'class': 'it-file' }); box.appendChild(fh); itemFile(p.file, fh); }
+      if (iOpen === 'comment' && iPart === i) box.appendChild(itemCommentForm(i));
+      else if (multi) box.appendChild(el('div', { 'class': 'row', style: 'margin-top:10px' }, [el('button', { type: 'button', text: 'Comment on this part', on: { click: function () { iOpen = 'comment'; iPart = i; itemPage(); var t = document.getElementById('itText'); if (t) t.focus(); } } })]));
+      app.appendChild(box);
+    });
+    if (I.can_answer && (iOpen === 'approve' || iOpen === 'changes')) {
+      var note = el('textarea', { 'aria-label': 'What should change', maxlength: '1000', placeholder: 'What should we change? Name the part if it is only one.' }), e2 = el('div', { 'class': 'err' });
+      app.appendChild(el('section', { 'class': 'card answer' }, [el('h2', { text: iOpen === 'approve' ? 'Approve ' + (multi ? 'all ' + I.parts.length + ' parts' : 'it') : 'Ask for changes' }),
+        iOpen === 'approve' ? el('p', { 'class': 'mute', text: 'This approves ' + (multi ? 'every part' : 'the text and the file') + ' exactly as shown above. After that it is locked.' }) : note, e2,
+        el('div', { 'class': 'row', style: 'margin-top:10px' }, [el('button', { type: 'button', 'class': 'pri', text: iOpen === 'approve' ? 'Yes, approve it' : 'Send changes', on: { click: function () { itemAnswer(iOpen, note.value, e2); } } }),
+          el('button', { type: 'button', text: 'Back', on: { click: function () { iOpen = ''; itemPage(); } } })])]));
+    }
+    var cm = el('section', { 'class': 'card' }, [el('h2', { text: 'Comments' + (I.comments.length ? ' (' + I.comments.length + ')' : '') })]);
+    if (!I.comments.length) cm.appendChild(el('p', { 'class': 'mute', text: 'No comments yet.' }));
+    I.comments.forEach(function (c) { cm.appendChild(el('div', { 'class': 'thread' }, [itemComment(c)])); });
+    if (iOpen === 'comment' && iPart == null) cm.appendChild(itemCommentForm(null));
+    else cm.appendChild(el('div', { 'class': 'row', style: 'margin-top:8px' }, [el('button', { type: 'button', text: multi ? 'Comment on the whole thing' : 'Add a comment', on: { click: function () { iOpen = 'comment'; iPart = null; itemPage(); var t = document.getElementById('itText'); if (t) t.focus(); } } })]));
+    app.appendChild(cm);
+    if (I.can_answer && iOpen !== 'approve' && iOpen !== 'changes')
+      app.appendChild(el('div', { 'class': 'actions' }, [el('div', { 'class': 'in' }, [
+        el('button', { type: 'button', text: 'Ask for changes', on: { click: function () { iOpen = 'changes'; itemPage(); var a = document.querySelector('.answer'); if (a) a.scrollIntoView({ behavior: 'smooth' }); } } }),
+        el('button', { type: 'button', 'class': 'pri', text: multi ? 'Approve all of it' : 'Approve', on: { click: function () { iOpen = 'approve'; itemPage(); var a = document.querySelector('.answer'); if (a) a.scrollIntoView({ behavior: 'smooth' }); } } })])]));
   }
   function fail(e) {
     app.className = '';

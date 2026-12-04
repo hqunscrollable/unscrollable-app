@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.28', date: '4 Dec 2026', title: 'Approvals for things that are not posts',
+    what: 'A client can now approve things that are not LinkedIn posts, such as an About text, an email signature or a set of emails, on their client door.',
+    does: 'Open the client, find the Approvals card and press Add something for approval. Give it a title and one or more parts, each with text, an image or a PDF. Save it as a draft, then Send to the client. They approve the whole thing or ask for changes, and they can comment on one part. Once approved it is locked: if you change it, it goes back to them as a new version. When they answer, the person who added it and Tabish get an email.',
+    friction: 'No more approvals lost in WhatsApp. Every yes is written down, with the exact version they said yes to.',
+    where: 'Clients, open a client, Approvals. The client sees it on their door under Other things for your yes.' },
   { v: '1.9.27', date: '4 Dec 2026', title: 'Save to UNS: whole pages and numbers',
     what: 'The Save to UNS button can now save many posts at once, and the numbers from LinkedIn\'s Post analytics page. It works for clients\' LinkedIn too, when you are signed in to their account.',
     does: 'On a profile\'s Activity page (Posts tab) a bar at the top says Save all posts on this page. It saves every post you can see, with text and images, and skips posts by someone else and posts already in UNS. Scroll down for older posts and press again. On a post\'s analytics page, Save numbers to UNS keeps impressions, reach, new followers, reactions, comments, reposts, saves and sends. Saving again later keeps both, so the post shows How it grew. On Posts, Add numbers from LinkedIn files takes many export files at once.',
