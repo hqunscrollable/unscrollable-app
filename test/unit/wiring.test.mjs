@@ -81,7 +81,10 @@ test('releases.js is valid JavaScript (a stray apostrophe once broke What is new
   const ctx = { window: {} };
   runInNewContext(rd('public/app/js/releases.js'), ctx);
   assert.ok(Array.isArray(ctx.window.UNS_RELEASES) && ctx.window.UNS_RELEASES.length > 10);
-  assert.equal(ctx.window.UNS_RELEASES[0].v, status.built);
+  // The newest entry is the highest of live and built (1.9.26 went live before 1.9.25 shipped)
+  const num = (v) => v.split('.').map(Number).reduce((a, n) => a * 1000 + n, 0);
+  const top = num(status.live) > num(status.built) ? status.live : status.built;
+  assert.equal(ctx.window.UNS_RELEASES[0].v, top);
 });
 test('1.9.4: LinkedIn card dates are the viewer\'s own day, not the UTC day', async () => {
   const live = rd('public/app/js/live.js');
