@@ -1,11 +1,11 @@
 {
   "updated": "2026-12-04",
-  "live": "1.9.24",
+  "live": "1.9.26",
   "built": "1.9.27",
   "next": "Phase 4",
   "pending_on_pc": [
-    "[main] 1.9.27 Save to UNS button upgrade is built on branch button-127, migration 0035 (clients.linkedin_slug and a new table post_stat_readings). Deploy after 1.9.26. Then: reload the button in Chrome (chrome://extensions, Save to UNS, the reload arrow; it should say 1.2.0), and in Clients open Katarzyna and paste her LinkedIn profile link.",
-    "[main] 1.9.26 Sign-in hardening is built on branch signin-1926, migration 0034 (two new columns on credentials, one new table auth_tries). Built on 2 Dec as 1.9.23, renumbered (1.9.23 Trap layer, 1.9.24 Reports, 1.9.25 held for UNS Sign). After deploy: sign in once with your code to check.",
+    "[main] 1.9.27 Save to UNS button upgrade is built on branch button-127, migration 0035 (clients.linkedin_slug and a new table post_stat_readings). Then: reload the button in Chrome (chrome://extensions, Save to UNS, the reload arrow; it should say 1.2.0), and in Clients open Katarzyna and paste her LinkedIn profile link.",
+    "[main] 1.9.26 Sign-in hardening is LIVE (4 Dec 2026, 16:35 UTC, version 120f9d6c, migration 0034 applied). To do: sign out and sign in once with your password and two-factor code to check. If you ever see Too many tries, wait 15 minutes.",
     "[main] 1.9.24 Reports on the client door is LIVE (4 Dec 2026, migration 0033_client_reports applied). First shipped as 1.9.25, renumbered to 1.9.24 the same day so the version list has no gap; UNS Sign will be 1.9.25. To do: open Katarzyna in Clients, Reports card, and upload her LinkedIn report.",
     "[main] 1.9.23 Trap layer is live (version 7177354f, migration 0031 applied). Still to do by Tabish: make the 5 Canarytokens and turn on GitHub secret scanning and push protection (docs/SECURITY_RUNBOOK.md). Check one 'UNS trap hit' email reached hq.unscrollable@gmail.com. HQ.json in the main folder has an uncommitted overview sync.",
     "1.9.22 is live: open Inspiration, tap a visual, try Computer and Phone. 1.9.21 is live: tag this week's posts (post editor, Details, Funnel stage) and check Calendar, Week.",
@@ -33,7 +33,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.23 Trap layer is live (3 Dec 2026, 20:03 UTC, version 7177354f): fake /.env, /.git/config, /wp-login.php and the other scanner paths log every hit and email HQ. 1.9.22 Inspiration in rows went live the day before.",
+  "right_now": "1.9.26 Sign-in hardening is live (4 Dec 2026, 16:35 UTC, version 120f9d6c): two-factor cannot be switched off with a stolen session, a code works once, 5 tries per address then a 15 minute wait. 1.9.24 Reports went live earlier the same day.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -505,7 +505,7 @@
     },
     {
       "name": "Sign-in hardening: two-factor cannot be switched off with a stolen session, a code works once, limits per address on sign-in, forgot password and reset links",
-      "state": "Built",
+      "state": "Live",
       "ver": "1.9.26"
     },
     {
@@ -527,6 +527,7 @@
   ],
   "changelog": [
     "[main] 1.9.27 built (4 Dec 2026): Save to UNS button 1.2.0. On a profile's Activity page a bar at the top saves every post on the page (text and images), skips posts by other people and posts already in UNS, and asks once whose posts they are. On a post's analytics page \"Save numbers to UNS\" reads impressions, reach, profile viewers, new followers, reactions, comments, reposts, saves and sends, and makes the post if it is not in UNS yet. Posts screen: Add numbers from LinkedIn files takes many export files at once. A client can have a LinkedIn profile link, so their posts are found even when the name differs. Every save of numbers is kept as a reading (not when nothing changed), and the post shows How it grew. Migration 0035. Tests first; unit and integration tests pass; security pass in test/integration/button-numbers-api.mjs.",
+    "[main] 1.9.26 deployed (4 Dec 2026, 16:35 UTC, version 120f9d6c). Migration 0034_signin_hardening applied. Backup before it on E:. Full test run passed before deploy.",
     "[main] 1.9.26 built (4 Dec 2026): Sign-in hardening, first built 2 Dec as 1.9.23 and renumbered (1.9.23 Trap layer took that number and 0031; 1.9.25 is held for UNS Sign). Setting up two-factor no longer turns it off: the new authenticator waits until its first code, and changing it while on needs the password. A two-factor code works once. Wrong tries sent at once all count. 5 tries per address and ID, then wait 15 minutes, the same answer for IDs that do not exist. The account lock moved from 5 to 10 tries. A login ID sent as a list is refused. Limits per address on forgot password (5 an hour) and wrong reset links (20 per 15 minutes). The current password can be guessed 5 times per 15 minutes on any page that asks for it. Migration 0034. Tests written first and seen failing.",
     "[main] site 1.1.2 live (4 Dec 2026): uns-site version b68ef60f, no migration. Links to unscrollable.studio with tags (LinkedIn, WhatsApp), /index.html or a typed page open the launch page instead of the Hostinger parked page. Checked on live: /?utm_source=linkedin and /?fbclid open the page, /home and /index.html go to /, /app still goes to the app sign-in, /privacy opens the privacy page and /privacy?tags goes to /privacy. npm test on the branch: 348 unit tests, 1822 API checks passed.",
     "[main] 1.9.24 built (4 Dec 2026): Reports on the client door. A founder opens a client and uploads a PDF report with a title and an optional period, and can tick Show it as new. The client sees a Reports section on their door (newest first, title, period, date, New badge until opened) and can Open or Download each one; read only. Founders can rename, mark new, replace the PDF and delete, and see how often it was opened. Migration 0033_client_reports. Tests first (test/unit/reports.test.mjs, test/integration/reports-api.mjs). Security pass: another client's report by id or by another door, revoked and made-up doors, founder session on the door route, Claude token on every report route, contractor and signed-out, no x-uns header and foreign origin, PNG and HTML sent as PDF, empty and over 15 MB files, huge and injected ids, HTML in titles, periods and file names, header injection in the download name, three deletes at once, replace across clients, the 100 per client cap. Deploy: npx wrangler d1 migrations apply uns-app --remote, then npx wrangler deploy.",
