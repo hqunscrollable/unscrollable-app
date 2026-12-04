@@ -38,8 +38,31 @@ function inspire(s, post, extra) {
   });
 }
 /* Save to UNS: one of our posts or a client's. A post by someone else goes to Inspiration instead, and the button offers "It is ours". */
+/* 1.9.27: numbers from the Post analytics page. The app reads the page text, finds the post (or makes it) and keeps a reading. */
+function numbers(s, msg) {
+  var body = { url: msg.url, text: String(msg.text || '').slice(0, 40000) };
+  if (msg.whose && msg.whose.for_founder) body.for_founder = msg.whose.for_founder;
+  if (msg.whose && msg.whose.client_id) body.client_id = msg.whose.client_id;
+  return call(s, 'POST', '/save/numbers', body).then(function (r) {
+    if (r._s === 400 && r.needs_whose) return call(s, 'GET', '/save/whose').then(function (w) { return { needs_whose: true, people: w }; });
+    if (r._s !== 200) return { error: r.error || 'The app said no (' + r._s + ').' };
+    return { ok: true, created: r.created, numbers: r.numbers };
+  });
+}
+/* 1.9.27: one post of "Save all on this page". Never goes to Inspiration: a post that is not theirs is skipped. */
+function saveOne(s, post, whose) {
+  var body = { url: post.url, text: post.text || '', author: post.author || '', author_url: post.author_url || '' };
+  if (whose && whose.for_founder) body.for_founder = whose.for_founder;
+  if (whose && whose.client_id) body.client_id = whose.client_id;
+  return call(s, 'POST', '/save/linkedin', body).then(function (r) {
+    if (r._s === 400 && r.needs_whose) return call(s, 'GET', '/save/whose').then(function (w) { return { needs_whose: true, people: w }; });
+    if (r._s !== 200) return { error: r.error || 'The app said no (' + r._s + ').' };
+    if (r.has_files) return { ok: true, created: r.created, images: 0, missed: 0 };
+    return images(s, post, '/save/linkedin/' + r.id + '/image').then(function (x) { return Object.assign({ ok: true, created: r.created }, x); });
+  });
+}
 function save(s, post, whose) {
-  var body = { url: post.url, text: post.text || '', author: post.author || '' };
+  var body = { url: post.url, text: post.text || '', author: post.author || '', author_url: post.author_url || '' };
   if (whose && whose.for_founder) body.for_founder = whose.for_founder;
   if (whose && whose.client_id) body.client_id = whose.client_id;
   return call(s, 'POST', '/save/linkedin', body).then(function (r) {
@@ -51,8 +74,16 @@ function save(s, post, whose) {
 }
 chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
   if (sender.id !== chrome.runtime.id || !sender.url || sender.url.indexOf('https://www.linkedin.com/') !== 0) return false;
-  if (!msg || (msg.type !== 'save' && msg.type !== 'inspire') || !msg.post || typeof msg.post.url !== 'string') return false;
-  ready().then(function (s) { return msg.type === 'inspire' ? inspire(s, msg.post) : save(s, msg.post, msg.whose); })
+  if (!msg) return false;
+  if (msg.type === 'numbers') {   // 1.9.27
+    if (typeof msg.url !== 'string' || typeof msg.text !== 'string') return false;
+    ready().then(function (s) { return numbers(s, msg); })
+      .catch(function (e) { return e && e.error ? e : { error: 'Could not reach the UNS app. Check your internet and try again.' }; })
+      .then(reply);
+    return true;
+  }
+  if ((msg.type !== 'save' && msg.type !== 'inspire' && msg.type !== 'saveone') || !msg.post || typeof msg.post.url !== 'string') return false;
+  ready().then(function (s) { return msg.type === 'inspire' ? inspire(s, msg.post) : msg.type === 'saveone' ? saveOne(s, msg.post, msg.whose) : save(s, msg.post, msg.whose); })
     .catch(function (e) { return e && e.error ? e : { error: 'Could not reach the UNS app. Check your internet and try again.' }; })
     .then(reply);
   return true;   // the answer comes later

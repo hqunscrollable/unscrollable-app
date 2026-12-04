@@ -79,8 +79,93 @@
     if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
     el.appendChild(box);
   }
+  /* ---- 1.9.27: a bar at the top on two pages: Post analytics (save its numbers) and a profile's Activity (save every post) ---- */
+  var bar = null;
+  function whosePicker(holder, people, then) {
+    holder.querySelectorAll('.uns-pick').forEach(function (x) { x.remove(); });
+    var row = mk('span', 'uns-pick'), sel = mk('select'), go = mk('button', 'uns-btn', 'Save');
+    sel.appendChild(new Option('Whose posts?', ''));
+    (people.founders || []).forEach(function (f) { sel.appendChild(new Option(f, 'f:' + f)); });
+    (people.clients || []).forEach(function (c) { sel.appendChild(new Option(c.name, 'c:' + c.id)); });
+    go.type = 'button';
+    go.addEventListener('click', function (e) {
+      e.preventDefault(); var v = sel.value; if (!v) return; row.remove();
+      then(v.indexOf('f:') === 0 ? { for_founder: v.slice(2) } : { client_id: v.slice(2) });
+    });
+    row.appendChild(sel); row.appendChild(go); holder.appendChild(row);
+  }
+  var LABELS = { impressions: 'impressions', members_reached: 'reached', profile_views: 'profile viewers', followers_gained: 'new followers', reactions: 'reactions', comments: 'comments', reposts: 'reposts', saves: 'saves', sends: 'sends' };
+  function analyticsBar(box) {
+    var b = mk('button', 'uns-btn main', 'Save numbers to UNS'); b.type = 'button';
+    b.title = 'Save this post\'s numbers to the UNS app. Saving again later keeps both, so you see it grow.';
+    function go(whose) {
+      var url = X.analyticsPostUrl(location.href);
+      if (!url) { say(box, 'Could not find this post\'s link on the page.', 'bad'); return; }
+      var main = document.querySelector('main') || document.body;
+      b.disabled = true; b.textContent = 'Saving...';
+      chrome.runtime.sendMessage({ type: 'numbers', url: url, text: (main.innerText || '').slice(0, 40000), whose: whose || null }, function (r) {
+        b.disabled = false; b.textContent = 'Save numbers to UNS';
+        if (!r) { say(box, 'Could not save. Reload the page and try again.', 'bad'); return; }
+        if (r.needs_whose) { say(box, 'Whose post is this?', 'warn'); whosePicker(box, r.people || {}, go); return; }
+        if (r.error) { say(box, r.error, 'bad'); return; }
+        var n = r.numbers || {}, got = Object.keys(LABELS).filter(function (k) { return n[k] !== null && n[k] !== undefined; });
+        b.textContent = 'Saved'; b.classList.add('done');
+        say(box, (r.created ? 'Added this post to UNS with ' : 'Saved ') + got.length + ' numbers' + (n.impressions != null ? ' (' + n.impressions.toLocaleString() + ' impressions)' : '') + '.' + (r.created ? ' Tap Save to UNS on the post itself to add its full text and images.' : ''), 'good');
+      });
+    }
+    b.addEventListener('click', function (e) { e.preventDefault(); go(null); });
+    box.appendChild(b);
+  }
+  function activityBar(box) {
+    var b = mk('button', 'uns-btn main', 'Save all posts on this page'); b.type = 'button';
+    b.title = 'Save every post on this page to UNS, with text and images. Scroll down for older posts and press again. Posts already in UNS are skipped.';
+    var seen = {}, whose = null;
+    function run() {
+      var me = X.profileOf(location.href), list = X.findPosts(document), i = 0, c = { saved: 0, had: 0, other: 0, failed: 0, missed: 0 };
+      b.disabled = true;
+      function next() {
+        if (i >= list.length) {
+          b.disabled = false; b.textContent = 'Save all posts on this page';
+          var bits = [c.saved + ' saved'];
+          if (c.had) bits.push(c.had + ' already in UNS'); if (c.other) bits.push(c.other + ' by someone else, skipped');
+          if (c.failed) bits.push(c.failed + ' could not be saved'); if (c.missed) bits.push(c.missed + ' images to add in the app');
+          say(box, bits.join(', ') + '. Scroll down for older posts and press again.', c.failed ? 'warn' : 'good');
+          return;
+        }
+        var el = list[i];
+        b.textContent = 'Saving ' + (i + 1) + ' of ' + list.length + '...';
+        X.readFull(el).then(function (post) {
+          if (!post || seen[post.url]) { i++; next(); return; }
+          if (me && post.author_url && X.profileOf(post.author_url) !== me) { c.other++; seen[post.url] = 1; i++; next(); return; }
+          chrome.runtime.sendMessage({ type: 'saveone', post: post, whose: whose }, function (r) {
+            if (r && r.needs_whose) {
+              b.textContent = 'Waiting for you...';
+              say(box, 'Whose posts are these? Pick once and the rest follow.', 'warn');
+              whosePicker(box, r.people || {}, function (w) { whose = w; next(); });
+              return;
+            }
+            if (!r || r.error) c.failed++;
+            else { seen[post.url] = 1; if (r.created) c.saved++; else c.had++; c.missed += r.missed || 0; }
+            i++; next();
+          });
+        });
+      }
+      next();
+    }
+    b.addEventListener('click', function (e) { e.preventDefault(); run(); });
+    box.appendChild(b);
+  }
+  function pageBar() {
+    var kind = X.pageKind(location.href);
+    if (bar && bar.getAttribute('data-kind') === kind && bar.getAttribute('data-at') === location.pathname) return;
+    if (bar) { bar.remove(); bar = null; }
+    if (!kind) return;
+    bar = mk('div', 'uns-save uns-bar'); bar.setAttribute('data-kind', kind); bar.setAttribute('data-at', location.pathname);
+    if (kind === 'analytics') analyticsBar(bar); else activityBar(bar);
+    document.body.appendChild(bar);
+  }
   var t = null;
-  function scan() { t = null; X.findPosts(document).forEach(add); }
+  function scan() { t = null; pageBar(); X.findPosts(document).forEach(add); }
   new MutationObserver(function () { if (!t) t = setTimeout(scan, 600); }).observe(document.body, { childList: true, subtree: true });
   scan();
 })();

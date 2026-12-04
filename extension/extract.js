@@ -19,6 +19,22 @@
     if (typeof s !== 'string') return '';
     return s.replace(/\r\n/g, '\n').replace(/^hashtag\n/gm, '').replace(/\s*(…|\.\.\.)\s*(see\s+)?more\s*$/i, '').replace(/\n{3,}/g, '\n\n').trim();
   }
+  /* 1.9.27: which page we are on, the post of an analytics page, the profile of an activity page */
+  function hostOk(u) { return /^https:\/\/www\.linkedin\.com\//.test(String(u)); }
+  function pageKind(href) {
+    if (!hostOk(href)) return null;
+    var path = String(href).replace(/^https:\/\/www\.linkedin\.com/, '');
+    if (/^\/analytics\/post-summary\//.test(path)) return 'analytics';
+    if (/^\/in\/[^/?#]+\/recent-activity\//.test(path)) return 'activity';
+    return null;
+  }
+  function analyticsPostUrl(href) { var r = postIdFrom(String(href || '')); return r ? postUrl(r) : null; }
+  function profileOf(href) {
+    if (typeof href !== 'string') return null;
+    var m = /linkedin\.com\/in\/([^/?#]{2,100})/i.exec(href) || /^\/in\/([^/?#]{2,100})/.exec(href);
+    if (!m) return null;
+    try { return decodeURIComponent(m[1]).toLowerCase(); } catch (e) { return null; }
+  }
   /* --- reading the page (browser only) --- */
   var TEXT = ['[data-testid="expandable-text-box"]', '.update-components-text', '.feed-shared-update-v2__description', '.feed-shared-inline-show-more-text', '[data-test-id="main-feed-activity-card__commentary"]', '.attributed-text-segment-list__content'];
   var AUTHOR = ['.update-components-actor__title span[aria-hidden="true"]', '.update-components-actor__name span[aria-hidden="true"]', '.update-components-actor__name', '.feed-shared-actor__name', '.update-components-actor__title'];
@@ -50,10 +66,21 @@
     try { b.click(); } catch (e) { return Promise.resolve(); }
     return new Promise(function (r) { setTimeout(r, 450); });
   }
+  /* 1.9.27: the author's profile link, so a client is found even when their LinkedIn name differs from the app */
+  function authorUrlOf(el, textEl) {
+    var actor = el.querySelector(ACTOR), a = actor && actor.querySelector('a[href*="/in/"]');
+    if (!a) {
+      var links = Array.prototype.slice.call(el.querySelectorAll('a[href*="/in/"]'));
+      var before = textEl ? links.filter(function (x) { return x.compareDocumentPosition(textEl) & 4; }) : links;
+      a = before.length ? before[before.length - 1] : null;
+    }
+    var slug = a ? profileOf(a.getAttribute('href') || '') : null;
+    return slug ? 'https://www.linkedin.com/in/' + encodeURIComponent(slug) + '/' : '';
+  }
   function readPost(el) {
     var ref = refOf(el) || postIdFrom(location.href);
     if (!ref) return null;
-    var t = first(el, TEXT), seen = {}, images = [], author = authorOf(el, t);
+    var t = first(el, TEXT), seen = {}, images = [], author = authorOf(el, t), authorUrl = authorUrlOf(el, t);
     Array.prototype.slice.call(el.querySelectorAll('img')).forEach(function (im) {
       var src = im.currentSrc || im.src || '';
       if (!isPostImage(src) || seen[src] || im.closest(ACTOR)) return;
@@ -62,9 +89,10 @@
     });
     var v = el.querySelector('video[poster]');
     if (v && isPostImage(v.getAttribute('poster'))) images.push(v.getAttribute('poster'));   // a video post keeps its cover
-    return { url: postUrl(ref), text: cleanText(t ? (t.innerText || t.textContent) : ''), author: author, images: images.slice(0, 20) };
+    return { url: postUrl(ref), text: cleanText(t ? (t.innerText || t.textContent) : ''), author: author, author_url: authorUrl, images: images.slice(0, 20) };
   }
   /* the whole post, with its long text opened first */
   function readFull(el) { return openMore(el).then(function () { return readPost(el); }); }
-  W.UNSExtract = { postIdFrom: postIdFrom, postUrl: postUrl, isPostImage: isPostImage, cleanText: cleanText, findPosts: findPosts, readPost: readPost, readFull: readFull };
+  W.UNSExtract = { postIdFrom: postIdFrom, postUrl: postUrl, isPostImage: isPostImage, cleanText: cleanText, findPosts: findPosts, readPost: readPost, readFull: readFull,
+    pageKind: pageKind, analyticsPostUrl: analyticsPostUrl, profileOf: profileOf };
 })();

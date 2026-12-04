@@ -15,6 +15,7 @@ import { REPORT_MAX_BYTES, REPORT_MAX_PER_CLIENT, isPdf, cleanTitle, cleanPeriod
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem } from './delivery.js';
 import { cleanSave, guessWhose, isSaveKey, idTimes, isTwin } from './savepost.js';
+import { readLiPage, profileSlug, PAGE_MAX } from './linumbers.js';   // 1.9.27
 import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, SUGGEST_PER_DAY } from './clientspace.js';
 import { cleanInspEdit } from './inspiration.js';
 import { cleanTakeaway, typeResults } from './stats.js';
@@ -644,7 +645,7 @@ async function clientsAll(env) {
   const doorOf = (cid) => { const d = door.get(cid); return d ? { active: !d.revoked, created_at: d.created_at, opened: d.opened, last_opened_at: d.last_opened_at } : null; };
   const su = (await env.DB.prepare("SELECT u.client_id, u.login_id, u.active, u.last_seen, u.email, c.must_reset FROM users u JOIN credentials c ON c.user_id = u.id WHERE u.role = 'client' AND u.client_id IS NOT NULL").all()).results;
   const signinOf = (cid) => { const s = su.find((x) => x.client_id === cid); return s ? { login_id: s.login_id, active: !!s.active, waiting: !!s.must_reset, last_seen: s.last_seen || null, email: s.email || null } : null; };
-  return json({ clients: c.results.map((x) => ({ ...x, door: doorOf(x.id), signin: signinOf(x.id) })), events: e.results.map(x => x.kind === 'touch' ? { ...x, day: todayStr(new Date(x.at)) } : x), tasks: t.results });
+  return json({ clients: c.results.map((x) => ({ ...x, linkedin_url: liProfileUrl(x.linkedin_slug), door: doorOf(x.id), signin: signinOf(x.id) })), events: e.results.map(x => x.kind === 'touch' ? { ...x, day: todayStr(new Date(x.at)) } : x), tasks: t.results });
 }
 async function clientCreate(env, user, req) {
   const b = await readJson(req);
@@ -698,6 +699,17 @@ async function clientUpdate(env, user, cid, req) {
     }
   for (const k of ['pilot_start', 'pilot_end', 'next_checkin'])
     if (k in b) { if (!dateOk(b[k])) return bad('Bad date.'); const v = b[k] || null; if (v !== cur[k]) add(k, v); }
+  // 1.9.27: the client's LinkedIn profile link, kept as its short name. Empty clears it. One client per profile.
+  if ('linkedin_url' in b) {
+    let v = null;
+    if (b.linkedin_url !== null && b.linkedin_url !== '') {
+      v = profileSlug(b.linkedin_url);
+      if (!v || !/linkedin\.com\/in\//i.test(b.linkedin_url)) return bad('Paste the client\'s LinkedIn profile link, like https://www.linkedin.com/in/their-name/.');
+      const other = await env.DB.prepare('SELECT id FROM clients WHERE linkedin_slug = ? AND id <> ?').bind(v, cid).first();
+      if (other) return bad('Another client already has this LinkedIn profile.', 409);
+    }
+    if (v !== (cur.linkedin_slug || null)) add('linkedin_slug', v);
+  }
   if (!set.length) return bad('Nothing to change.');
   add('updated_at', nowIso());
   await env.DB.prepare(`UPDATE clients SET ${set.join(', ')} WHERE id = ?`).bind(...vals, cid).run();
@@ -844,6 +856,7 @@ async function postStatsSave(env, user, pid, req) {
   const v = r.v, t = nowIso();
   await env.DB.prepare("INSERT INTO post_stats(post_id,impressions,reactions,comments,reposts,saves,profile_views,dms,source,updated_by,updated_at) VALUES (?,?,?,?,?,?,?,?,'typed',?,?) ON CONFLICT(post_id) DO UPDATE SET impressions=excluded.impressions, reactions=excluded.reactions, comments=excluded.comments, reposts=excluded.reposts, saves=excluded.saves, profile_views=excluded.profile_views, dms=excluded.dms, source='typed', updated_by=excluded.updated_by, updated_at=excluded.updated_at")
     .bind(pid, v.impressions, v.reactions, v.comments, v.reposts, v.saves, v.profile_views, v.dms, ownerOf(user), t).run();
+  await readingStmt(env, pid, 'typed', ownerOf(user), t, v).run();   // 1.9.27
   await log(env, user.login_id, 'post_stats_saved', 'post', pid);
   return json({ ok: true, numbers: v, updated_at: t });
 }
@@ -940,7 +953,7 @@ async function postLogFile(env, user, req) {
   const name = title.has && title.v ? title.v : 'LinkedIn post ' + day;
   const pid = await insertLogged(env, user, w, { url: x.url, date: day, time: x.time, tz: DEFAULT_TZ, title: name, body: '', publishedAt: at });
   if (!pid) { const o = await postByLinkedIn(env, x.url); return json({ error: ALREADY, post_id: o && o.id }, 409); }
-  await statsFileStmt(env, pid, x, ownerOf(user), nowIso()).run();
+  { const t = nowIso(); await env.DB.batch([statsFileStmt(env, pid, x, ownerOf(user), t), readingStmt(env, pid, 'file', ownerOf(user), t, x.numbers)]); }
   await log(env, user.login_id, 'post_logged', 'post', pid, 'from file');
   return json({ id: pid, numbers: x.numbers });
 }
@@ -954,9 +967,22 @@ async function postStatsFile(env, user, pid, req) {
   const x = r.v, ours = [post.url, post.li_urn];
   if (ours.some((u) => postIdsOf(u).length)) { if (!sameLinkedInPost(ours, x.url) && !isTwin(ours, [x.url])) return bad(OTHER_POST, 409); }
   else if (await postByLinkedIn(env, x.url, pid)) return bad(OTHER_POST, 409);
-  await statsFileStmt(env, pid, x, ownerOf(user), nowIso()).run();
+  { const t = nowIso(); await env.DB.batch([statsFileStmt(env, pid, x, ownerOf(user), t), readingStmt(env, pid, 'file', ownerOf(user), t, x.numbers)]); }
   await log(env, user.login_id, 'post_stats_file', 'post', pid);
   return json({ ok: true, numbers: x.numbers });
+}
+/** 1.9.27: many export files at once. Each file finds its live post by the post link inside it. */
+async function postsStatsFile(env, user, req) {
+  const b = await readJson(req);
+  const r = await fileFrom(b); if (r.err) return bad(r.err);
+  const x = r.v, post = await postByLinkedIn(env, x.url);
+  if (!post) return json({ error: 'This post is not in UNS yet. Save it with the button first, or add it in the Calendar.', url: x.url }, 404);
+  const cur = await env.DB.prepare('SELECT status FROM posts WHERE id = ?').bind(post.id).first();
+  if (!cur || cur.status !== 'published') return bad('Numbers go on a post once it is live.', 409);
+  const t = nowIso();
+  await env.DB.batch([statsFileStmt(env, post.id, x, ownerOf(user), t), readingStmt(env, post.id, 'file', ownerOf(user), t, x.numbers)]);
+  await log(env, user.login_id, 'post_stats_file', 'post', post.id, 'many files');
+  return json({ post_id: post.id, numbers: x.numbers });
 }
 function numbersOut(s) {
   if (!s) return null;
@@ -1011,7 +1037,7 @@ async function saveKeyUser(env, req) {
 async function whoseSources(env) {
   const [us, cl, li] = await Promise.all([
     env.DB.prepare("SELECT id, name FROM users WHERE role = 'founder' AND active = 1").all(),
-    env.DB.prepare("SELECT id, name FROM clients WHERE stage <> 'ended' ORDER BY name").all(),
+    env.DB.prepare("SELECT id, name, linkedin_slug FROM clients WHERE stage <> 'ended' ORDER BY name").all(),
     env.DB.prepare('SELECT owner_kind, owner_id, name FROM linkedin_connections').all()
   ]);
   const short = new Map(us.results.map((u) => [u.id, ownerOf(u)]));
@@ -1030,6 +1056,7 @@ async function saveRoutes(env, req, api, method) {
     return json({ me: ownerOf(user), founders: OWNERS, clients: s.clients.map((c) => ({ id: c.id, name: c.name })) });
   }
   if (api === '/save/linkedin' && method === 'POST') return saveLinkedIn(env, user, req);
+  if (api === '/save/numbers' && method === 'POST') return saveNumbers(env, user, req);   // 1.9.27
   if (api === '/save/inspiration' && method === 'POST') return saveInspiration(env, user, req);
   if ((m = api.match(/^\/save\/inspiration\/([\w]+)\/image$/)) && method === 'POST') return inspImage(env, user, m[1], req);
   if ((m = api.match(/^\/save\/linkedin\/([\w]+)\/image$/)) && method === 'POST') {
@@ -1046,12 +1073,14 @@ async function saveLinkedIn(env, user, req) {
   const x = c.v;
   let w0 = null;   // whose it is, when the button says or the name tells us
   if (('for_founder' in b && b.for_founder) || ('client_id' in b && b.client_id)) { w0 = await whoseFields(env, b); if (w0.err) return bad(w0.err, w0.status || 400); }
-  else { const g = guessWhose(x.author, await whoseSources(env)); if (g) w0 = { client_id: g.client_id || null, for_founder: g.for_founder || null }; }
+  else { const g = guessWhose(x.author, await whoseSources(env), typeof b.author_url === 'string' ? b.author_url : null); if (g) w0 = { client_id: g.client_id || null, for_founder: g.for_founder || null }; }
   const old = await postByLinkedIn(env, x.url, null, { owner: w0 });
   if (old) {
     const cur = await env.DB.prepare('SELECT id, body, version, client_id, for_founder FROM posts WHERE id = ?').bind(old.id).first();
-    if (x.text && !(cur.body || '').trim()) await env.DB.batch([
-      env.DB.prepare("UPDATE posts SET body = ?, updated_at = ? WHERE id = ? AND (body IS NULL OR body = '')").bind(x.text, nowIso(), cur.id),
+    // 1.9.27: an empty text, or the short start the analytics page gave, is replaced by the full text
+    const have = (cur.body || '').trim();
+    if (x.text && (!have || (x.text.length > have.length && x.text.startsWith(have)))) await env.DB.batch([
+      env.DB.prepare("UPDATE posts SET body = ?, updated_at = ? WHERE id = ? AND COALESCE(body, '') = ?").bind(x.text, nowIso(), cur.id, cur.body || ''),
       env.DB.prepare('UPDATE post_versions SET body = ? WHERE post_id = ? AND n = ?').bind(x.text, cur.id, cur.version)
     ]);
     const files = await env.DB.prepare('SELECT COUNT(*) AS n FROM post_files WHERE post_id = ?').bind(cur.id).first();
@@ -1059,6 +1088,11 @@ async function saveLinkedIn(env, user, req) {
   }
   const w = w0;
   if (!w) return json({ error: 'Whose post is this? Pick a person or a client.', needs_whose: true }, 400);
+  const made = await makeSaved(env, user, w, x);
+  return json({ id: made.id, created: made.created, whose: w, has_files: false });
+}
+/** A live post from the button: its day and time come from the post id. */
+async function makeSaved(env, user, w, x) {
   const at = x.at || nowIso(), zone = DEFAULT_TZ;
   const local = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(at));
   const pt = Object.fromEntries(local.map((p) => [p.type, p.value]));
@@ -1067,9 +1101,51 @@ async function saveLinkedIn(env, user, req) {
   const firstLine = (x.text.split('\n').find((l) => l.trim()) || '').trim();
   const title = (firstLine ? firstLine.slice(0, 80) : 'LinkedIn post ' + day);
   const pid = await insertLogged(env, user, w, { url: x.url, date: day, time, tz: zone, title, body: x.text, publishedAt: at, nudge: recent });
-  if (!pid) { const o = await postByLinkedIn(env, x.url); return json({ id: o && o.id, created: false, whose: w, has_files: false }); }
+  if (!pid) { const o = await postByLinkedIn(env, x.url); return { id: o && o.id, created: false }; }
   await log(env, user.login_id, 'post_saved_from_linkedin', 'post', pid);
-  return json({ id: pid, created: true, whose: w, has_files: false });
+  return { id: pid, created: true };
+}
+/** 1.9.27: numbers from LinkedIn's Post analytics page, sent by the button as the page text. The post is found by its
+    link (or made, when it is not in UNS yet); only the numbers the page shows are changed. Each saving is a reading. */
+async function saveNumbers(env, user, req) {
+  const b = await readJson(req);
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return bad('Nothing was sent.');
+  if (typeof b.text !== 'string') return bad('Open the Post analytics page and press the button again.');
+  if (b.text.length > PAGE_MAX) return bad('That page is too long to be a Post analytics page.');
+  const pg = readLiPage(b.text); if (pg.err) return bad(pg.err);
+  const c = cleanSave({ url: b.url, text: pg.snippet, author: pg.author }); if (c.err) return bad(c.err);
+  const x = c.v;
+  let post = await postByLinkedIn(env, x.url), created = false;
+  if (!post) {
+    let w = null;
+    if (('for_founder' in b && b.for_founder) || ('client_id' in b && b.client_id)) { w = await whoseFields(env, b); if (w.err) return bad(w.err, w.status || 400); }
+    else { const g = guessWhose(x.author, await whoseSources(env)); if (g) w = { client_id: g.client_id || null, for_founder: g.for_founder || null }; }
+    if (!w) return json({ error: 'Whose post is this? Pick a person or a client.', needs_whose: true }, 400);
+    const made = await makeSaved(env, user, w, x);
+    if (!made.id) return bad('Could not save this post. Try again.', 409);
+    post = { id: made.id }; created = made.created;
+  }
+  const cur = await env.DB.prepare('SELECT id, status, client_id, for_founder FROM posts WHERE id = ?').bind(post.id).first();
+  if (!cur || cur.status !== 'published') return bad('Numbers go on a post once it is live.', 409);
+  const keys = Object.keys(pg.numbers).filter((k) => pg.numbers[k] !== null), t = nowIso(), by = ownerOf(user);
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO post_stats(post_id,' + keys.join(',') + ",source,updated_by,updated_at) VALUES (?," + keys.map(() => '?').join(',') + ",'page',?,?) ON CONFLICT(post_id) DO UPDATE SET "
+      + keys.map((k) => k + '=excluded.' + k).join(', ') + ", source='page', updated_by=excluded.updated_by, updated_at=excluded.updated_at").bind(cur.id, ...keys.map((k) => pg.numbers[k]), by, t),
+    readingStmt(env, cur.id, 'page', by, t, Object.fromEntries(keys.map((k) => [k, pg.numbers[k]])))
+  ]);
+  await log(env, user.login_id, 'post_stats_page', 'post', cur.id);
+  return json({ post_id: cur.id, created, whose: cur.client_id ? { client_id: cur.client_id } : { for_founder: cur.for_founder }, numbers: pg.numbers });
+}
+/** 1.9.27: one saving of numbers, kept so growth shows. The same numbers as the last reading are not kept twice. */
+function readingStmt(env, pid, source, by, at, numbers) {
+  const n = JSON.stringify(numbers);
+  return env.DB.prepare("INSERT INTO post_stat_readings(post_id, at, by, source, numbers) SELECT ?, ?, ?, ?, ? WHERE COALESCE((SELECT numbers FROM post_stat_readings WHERE post_id = ? ORDER BY id DESC LIMIT 1), '') <> ?")
+    .bind(pid, at, by, source, n, pid, n);
+}
+const liProfileUrl = (slug) => (slug ? 'https://www.linkedin.com/in/' + encodeURIComponent(slug) + '/' : null);
+async function readingsOf(env, pid) {
+  const r = await env.DB.prepare('SELECT at, by, source, numbers FROM post_stat_readings WHERE post_id = ? ORDER BY id DESC LIMIT 30').bind(pid).all();
+  return r.results.map((x) => { let n = {}; try { n = JSON.parse(x.numbers); } catch { n = {}; } return { at: x.at, by: x.by, source: x.source, numbers: n }; });
 }
 
 // ---------- 1.9.12: Inspiration, posts we like from anyone ----------
@@ -1399,7 +1475,7 @@ async function postGet(env, pid) {
   const links = lk.results.map((l) => ({ ...l, state: linkState({ link: l, post, nowMs: Date.now() }) }));
   const counts = Object.fromEntries((await env.DB.prepare('SELECT version, COUNT(*) AS n FROM post_files WHERE post_id = ? GROUP BY version').bind(pid).all()).results.map((x) => [x.version, x.n]));
   const stRow = post.status === 'published' ? await env.DB.prepare('SELECT * FROM post_stats WHERE post_id = ?').bind(pid).first() : null;
-  return json({ post: postOut(post), numbers: numbersOut(stRow), comment_plan: planOut(await planRows(env, pid), post), versions: v.results.map((x) => ({ ...x, files: counts[x.n] || 0 })), files: await filesOf(env, pid, post.version), links, comments: cm.results.map((c) => ({ ...c, resolved: !!c.resolved })) });
+  return json({ post: postOut(post), numbers: numbersOut(stRow), readings: post.status === 'published' ? await readingsOf(env, pid) : [], comment_plan: planOut(await planRows(env, pid), post), versions: v.results.map((x) => ({ ...x, files: counts[x.n] || 0 })), files: await filesOf(env, pid, post.version), links, comments: cm.results.map((c) => ({ ...c, resolved: !!c.resolved })) });
 }
 async function postCompare(env, pid, url) {
   const a = url.searchParams.get('from'), c = url.searchParams.get('to');
@@ -3402,6 +3478,7 @@ async function route(req, env, ctx) {
     if ((m = api.match(/^\/inspiration\/([\w]+)\/files\/([\w]+)$/)) && method === 'GET') return inspFile(env, m[1], m[2]);
     if (api === '/posts/log' && method === 'POST') return postLog(env, user, req);
     if (api === '/posts/log-file' && method === 'POST') return postLogFile(env, user, req);
+    if (api === '/posts/stats-file' && method === 'POST') return postsStatsFile(env, user, req);   // 1.9.27
     if ((m = api.match(/^\/posts\/([\w]+)\/stats\/file$/)) && method === 'POST') return postStatsFile(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/files$/)) && method === 'POST') return fileUpload(env, user, m[1], req);
     if ((m = api.match(/^\/posts\/([\w]+)\/files\/([\w]+)$/))) {

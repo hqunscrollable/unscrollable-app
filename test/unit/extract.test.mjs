@@ -99,5 +99,32 @@ test('the whose-post picker offers Inspiration first', () => {
   const firstChoice = pick.indexOf("new Option('Inspiration'"), founders = pick.indexOf('people.founders');
   assert.ok(firstChoice > 0 && firstChoice < founders, 'Inspiration comes before the founders and clients');
   assert.ok(/send\(box, 'inspire', post\)/.test(pick), 'choosing it saves to Inspiration');
-  assert.equal(JSON.parse(rd('extension/manifest.json')).version, '1.1.1');
+  assert.equal(JSON.parse(rd('extension/manifest.json')).version, '1.2.0');
+});
+
+// 1.9.27: the button knows the Post analytics page and a person's Activity page, and reads the author's profile link.
+test('which LinkedIn page the button is on', () => {
+  assert.equal(X.pageKind('https://www.linkedin.com/analytics/post-summary/urn:li:activity:7534591025714061312/'), 'analytics');
+  assert.equal(X.pageKind('https://www.linkedin.com/in/katarzyna-slezak/recent-activity/all/'), 'activity');
+  assert.equal(X.pageKind('https://www.linkedin.com/in/katarzyna-slezak/recent-activity/shares/'), 'activity');
+  assert.equal(X.pageKind('https://www.linkedin.com/feed/'), null);
+  assert.equal(X.pageKind('https://www.linkedin.com/in/katarzyna-slezak/'), null);
+  assert.equal(X.pageKind('https://evil.example.com/analytics/post-summary/urn:li:activity:7534591025714061312/'), null);
+});
+test('the post link of an analytics page, and the profile of an activity page', () => {
+  assert.equal(X.analyticsPostUrl('https://www.linkedin.com/analytics/post-summary/urn:li:activity:7534591025714061312/'), 'https://www.linkedin.com/feed/update/urn:li:activity:7534591025714061312/');
+  assert.equal(X.analyticsPostUrl('https://www.linkedin.com/analytics/post-summary/'), null);
+  assert.equal(X.profileOf('https://www.linkedin.com/in/Katarzyna-Slezak/recent-activity/all/'), 'katarzyna-slezak');
+  assert.equal(X.profileOf('https://www.linkedin.com/in/katarzyna-slezak?trk=1'), 'katarzyna-slezak');
+  assert.equal(X.profileOf('https://www.linkedin.com/company/acme/'), null);
+  assert.equal(X.profileOf(null), null);
+});
+test('Save all on a page never sends a post to Inspiration, and the bars only talk to our own background script', () => {
+  const b = rd('extension/background.js');
+  const one = b.slice(b.indexOf('function saveOne('), b.indexOf('function save('));
+  assert.ok(one.length > 50 && !/inspire\(/.test(one), 'saveOne has no Inspiration fallback');
+  assert.ok(/'\/save\/numbers'/.test(b));
+  const c = rd('extension/content.js');
+  assert.ok(!/fetch\(/.test(c), 'the page script never calls the network itself');
+  assert.ok(!/innerHTML/.test(c), 'the page script builds with DOM calls only');
 });

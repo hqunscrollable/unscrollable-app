@@ -121,7 +121,7 @@
     var all = D.data.posts, t = today(), E = window.UNSEditor, S0 = E.postsSummary(all, t);
     var focus = esc(E.focusLine(S0)).replace(/^([^.]*\.)/, '<b>$1</b>');
     h += '<section class="pb-hero' + (D.post ? ' slim' : '') + '">'
-      + (D.post ? '' : '<div class="pb-top"><div class="pb-tt"><h1>Posts</h1><p class="pb-focus">' + focus + '</p><div class="sub pb-how">A client or one of us gives a draft. We edit it, send it for approval, and publish it. Our own posts skip approval.</div></div><button type="button" class="btn pri" data-act="dvpnew">New post</button></div>')
+      + (D.post ? '' : '<div class="pb-top"><div class="pb-tt"><h1>Posts</h1><p class="pb-focus">' + focus + '</p><div class="sub pb-how">A client or one of us gives a draft. We edit it, send it for approval, and publish it. Our own posts skip approval.</div></div><div class="row">' + (ME.role === 'contractor' ? '' : '<button type="button" class="btn" data-act="dvbulkpick" title="Pick one or more Post analytics files you exported from LinkedIn. Each one fills the numbers of its post." ' + (D.bulk ? 'disabled' : '') + '>' + (D.bulk ? esc(D.bulk) : 'Add numbers from LinkedIn files') + '</button><input id="dv_bulk_files" type="file" multiple accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>') + '<button type="button" class="btn pri" data-act="dvpnew">New post</button></div></div>')
       + '<div class="pb-tiles" role="group" aria-label="Show">' + TILES.map(function (f) {
         return '<button type="button" class="pb-tile t-' + f[0] + (S0[f[0]] ? '' : ' zero') + '" data-act="dvpfilter" data-v="' + f[0] + '" aria-pressed="' + (D.filter === f[0]) + '"><b class="tn">' + S0[f[0]] + '</b><span class="lg">' + esc(f[1]) + '</span><span class="shrt">' + esc(f[2]) + '</span></button>';
       }).join('') + '</div></section>';
@@ -532,7 +532,7 @@
   function numbersBlock(f) {
     var n = f.numbers || null, due = !n && f.published_at && Date.now() - Date.parse(f.published_at) > 864e5;
     var h = '<div class="card tight stack" style="gap:10px' + (due ? ';border-color:var(--warn,#d97706)' : '') + '"><div class="row" style="justify-content:space-between"><div class="eyebrow">Numbers</div>'
-      + (n ? pill(n.source === 'file' ? 'From the LinkedIn file' : 'Typed in', 'good') : pill(due ? 'Add numbers' : 'No numbers yet', due ? 'warn' : 'mut')) + '</div>';
+      + (n ? pill(n.source === 'file' ? 'From the LinkedIn file' : n.source === 'page' ? 'From the analytics page' : 'Typed in', 'good') : pill(due ? 'Add numbers' : 'No numbers yet', due ? 'warn' : 'mut')) + '</div>';
     var two = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';
     h += '<div style="' + two + '">' + NB_TYPED.map(function (k) { return '<label class="f">' + k[1] + '<input id="nb_' + k[0] + '" type="number" min="0" step="1" inputmode="numeric" value="' + esc(n && n[k[0]] != null ? String(n[k[0]]) : '') + '"></label>'; }).join('') + '</div>'
       + '<div class="row" style="flex-wrap:wrap;gap:8px"><span class="sm mut">Typed numbers save on their own. Or</span><button type="button" class="btn sm" data-act="dvnbpick"' + (D.saving ? ' disabled' : '') + '>Upload LinkedIn file</button><input id="nb_file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden data-change="dvnbfile"></div>'
@@ -543,7 +543,21 @@
     if (n && n.viewers && n.viewers.length) {
       h += '<div><div class="sm mut" style="margin-bottom:4px">Who saw it</div><div class="stack" style="gap:2px">' + n.viewers.slice(0, 12).map(function (v) { return '<div class="row sm" style="justify-content:space-between"><span><span class="mut">' + esc(v.cat) + ':</span> ' + esc(v.value) + '</span><b>' + esc(String(v.pct)) + '%</b></div>'; }).join('') + '</div></div>';
     }
+    h += readingsBlock(f.readings || []);
     return h + '</div>';
+  }
+  /* 1.9.27: every saving of numbers, newest first, so you see the post grow */
+  var RD_SRC = { typed: 'typed', file: 'file', page: 'analytics page' };
+  function readingsBlock(list) {
+    if (list.length < 2) return '';
+    var cols = [['impressions', 'Impr.'], ['reactions', 'React.'], ['comments', 'Comm.'], ['reposts', 'Rep.']];
+    return '<div><div class="sm mut" style="margin-bottom:4px">How it grew (' + list.length + ' readings)</div><div style="overflow-x:auto"><table class="sm" style="width:100%;border-collapse:collapse">'
+      + '<tr class="mut"><th style="text-align:left;font-weight:500">When</th>' + cols.map(function (c) { return '<th style="text-align:right;font-weight:500">' + c[1] + '</th>'; }).join('') + '</tr>'
+      + list.slice(0, 12).map(function (r) {
+        var n = r.numbers || {}, d = new Date(r.at);
+        return '<tr title="' + esc((RD_SRC[r.source] || r.source) + (r.by ? ', by ' + r.by : '')) + '"><td>' + esc(isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })) + '</td>'
+          + cols.map(function (c) { return '<td style="text-align:right">' + esc(n[c[0]] == null ? '' : fmtNum(n[c[0]])) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</table></div></div>';
   }
   U.acts.dvnbsave = function () {
     if (D.saving || !D.post) return; var id = D.post.id, n = D.post.numbers || {}, b = { profile_views: n.profile_views, dms: n.dms };
@@ -614,6 +628,29 @@
     });
   }
   U.fileBase64 = fileBase64;
+  /* 1.9.27: many LinkedIn export files at once. Each file names its post; the ones not in UNS yet are listed. */
+  U.acts.dvbulkpick = function () { var i = document.getElementById('dv_bulk_files'); if (i) i.click(); };
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || t.id !== 'dv_bulk_files' || !t.files || !t.files.length || D.bulk) return;
+    var files = Array.prototype.slice.call(t.files, 0, 50); t.value = '';
+    var c = { ok: 0, missing: 0, bad: 0 }, names = [];
+    function one(i) {
+      if (i >= files.length) {
+        D.bulk = null;
+        var msg = '<b>' + c.ok + ' of ' + files.length + ' files read.</b>';
+        if (c.missing) msg += ' ' + c.missing + ' ' + (c.missing === 1 ? 'post is' : 'posts are') + ' not in UNS yet (save ' + (c.missing === 1 ? 'it' : 'them') + ' with the Save to UNS button first): ' + names.slice(0, 5).map(esc).join(', ') + (names.length > 5 ? ', ...' : '') + '.';
+        if (c.bad) msg += ' ' + c.bad + ' could not be read.';
+        U.toast(msg); load(true); U.render(); return;
+      }
+      D.bulk = 'Reading ' + (i + 1) + ' of ' + files.length + '...'; U.render();
+      var file = files[i];
+      if (file.size > 60000) { c.bad++; one(i + 1); return; }
+      fileBase64(file).then(function (b64) { return api('POST', '/posts/stats-file', { file: b64 }); })
+        .then(function () { c.ok++; }, function (err) { if (err.message === 'auth') throw err; if (/not in UNS/i.test(err.message)) { c.missing++; names.push(file.name); } else c.bad++; })
+        .then(function () { one(i + 1); }, function () { D.bulk = null; });
+    }
+    one(0);
+  });
   document.addEventListener('change', function (e) {
     var t = e.target; if (!t || t.id !== 'nb_file' || !D.post || !t.files || !t.files[0]) return;
     var id = D.post.id, file = t.files[0]; t.value = '';
@@ -624,7 +661,7 @@
   });
 
   function openPost(p) { D.post = Object.assign({}, p, { versions: null, _title0: p.title, _body0: p.body, _post_type0: p.post_type || 'text', _owner0: p.owner, _stage0: p.stage || '', liveSaved: null }); D.cmp = null; D.approving = false; }
-  function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; D.post.files = r.files || []; D.post.comment_plan = r.comment_plan || []; D.post.numbers = r.numbers || null; D.cp = null; U.render(); } }).catch(function () {}); }
+  function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; D.post.files = r.files || []; D.post.comment_plan = r.comment_plan || []; D.post.numbers = r.numbers || null; D.post.readings = r.readings || []; D.cp = null; U.render(); } }).catch(function () {}); }
   U.acts.dvpopen = function (el) { var id = el.getAttribute('data-id'), p = D.data.posts.filter(function (x) { return x.id === id; })[0]; if (!p) return; openPost(p); U.render(); window.scrollTo(0, 0); loadVersions(id); };
   U.acts.dvpclose = function () { D.post = null; D.cmp = null; D.approving = false; U.render(); };
   /* keep the live preview and the counter in step with what is typed, without redrawing the form */

@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.27', date: '4 Dec 2026', title: 'Save to UNS: whole pages and numbers',
+    what: 'The Save to UNS button can now save many posts at once, and the numbers from LinkedIn\'s Post analytics page. It works for clients\' LinkedIn too, when you are signed in to their account.',
+    does: 'On a profile\'s Activity page (Posts tab) a bar at the top says Save all posts on this page. It saves every post you can see, with text and images, and skips posts by someone else and posts already in UNS. Scroll down for older posts and press again. On a post\'s analytics page, Save numbers to UNS keeps impressions, reach, new followers, reactions, comments, reposts, saves and sends. Saving again later keeps both, so the post shows How it grew. On Posts, Add numbers from LinkedIn files takes many export files at once.',
+    friction: 'Old posts and their results come into UNS in minutes instead of one by one, so the writing and the reports learn from what worked.',
+    where: 'LinkedIn, with the button reloaded (version 1.2.0). Posts screen, top: Add numbers from LinkedIn files. Clients, open a client: LinkedIn profile link.' },
   { v: '1.9.26', date: '4 Dec 2026', title: 'Safer sign-in',
     what: 'A set of fixes to how you sign in and to two-factor. Nothing looks different.',
     does: 'Two-factor can no longer be switched off by someone who only has your open session. A code from your authenticator works once. After 5 wrong tries from one place, that place waits 15 minutes, while you can still sign in from your own phone or laptop. Forgot password and reset links have limits too.',

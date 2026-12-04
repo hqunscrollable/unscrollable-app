@@ -115,6 +115,7 @@
       + inputF('Pilot starts', 'cd_pilot_start', c.pilot_start, 'type="date"')
       + inputF('Pilot ends', 'cd_pilot_end', c.pilot_end, 'type="date"')
       + '<div class="w">' + inputF('Next step', 'cd_next_step', c.next_step, 'maxlength="200"') + '</div>'
+      + '<div class="w">' + inputF('LinkedIn profile link (the Save to UNS button uses it to find their posts)', 'cd_linkedin_url', c.linkedin_url, 'type="url" maxlength="300" placeholder="https://www.linkedin.com/in/their-name/"') + '</div>'
       + '<div class="w"><label class="f">Terms in short<textarea id="cd_terms" rows="4" maxlength="2000" placeholder="What we do, for how long, what happens after the pilot. Money goes in Billing.">' + esc(c.terms || '') + '</textarea></label></div>'
       + '<div class="w"><label class="f">Notes<textarea id="cd_notes" rows="3" maxlength="2000">' + esc(c.notes || '') + '</textarea></label></div>'
       + '</div><div class="row" style="margin-top:10px"><button type="button" class="btn pri sm" data-act="clsave" data-id="' + esc(c.id) + '"' + (saving ? ' disabled' : '') + '>Save</button></div></div>';
@@ -336,7 +337,7 @@
   };
   A.clsave = function (el) {
     if (saving) return; saving = true;
-    var b = {}; ['terms_status', 'owner', 'package', 'pilot_start', 'pilot_end', 'next_step', 'next_checkin', 'terms', 'notes'].forEach(function (k) { b[k] = val('cd_' + k); });
+    var b = {}; ['terms_status', 'owner', 'package', 'pilot_start', 'pilot_end', 'next_step', 'next_checkin', 'terms', 'notes', 'linkedin_url'].forEach(function (k) { b[k] = val('cd_' + k); });
     api('PATCH', '/clients/' + el.getAttribute('data-id'), b)
       .then(function () { saving = false; return load(); }).then(function () { U.toast('Saved.'); })
       .catch(function (e) { if (e.message === 'Nothing to change.') { saving = false; U.toast('Nothing changed.'); U.render(); } else fail(e); });

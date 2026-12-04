@@ -58,3 +58,14 @@ test('the two ids of one post are seconds apart, so they count as the same post'
   assert.equal(isTwin([share], ['https://www.linkedin.com/in/someone']), false);
   assert.equal(isTwin([null], [activity]), false);
 });
+
+// 1.9.27: a client's LinkedIn profile link names their posts even when their LinkedIn name differs from the app's.
+test('the author profile link finds the client, ahead of the name', () => {
+  const src = { founders: [{ short: 'Tabish', full: 'Tabish Hassan' }], clients: [{ id: 'cl_k', name: 'Katarzyna', linkedin_slug: 'katarzyna-slezak' }, { id: 'cl_o', name: 'Other Client', linkedin_slug: null }], linked: [] };
+  assert.deepEqual(guessWhose('Kasia S.', src, 'https://www.linkedin.com/in/Katarzyna-Slezak/'), { client_id: 'cl_k' });
+  assert.deepEqual(guessWhose('Katarzyna Slezak', src, '/in/katarzyna-slezak?x=1'), { client_id: 'cl_k' });
+  assert.equal(guessWhose('Kasia S.', src, 'https://www.linkedin.com/in/someone-else/'), null);
+  assert.equal(guessWhose('Kasia S.', src, 'https://evil.example.com/in/katarzyna-slezak/'), null);
+  assert.deepEqual(guessWhose('Tabish Hassan', src, 'https://www.linkedin.com/in/someone-else/'), { for_founder: 'Tabish' });
+  assert.deepEqual(guessWhose('Other Client', src), { client_id: 'cl_o' });
+});

@@ -1,6 +1,7 @@
 // 1.9.10: Save to UNS, the Chrome button on LinkedIn posts. Pure functions, unit tested.
 // The button sends the post link, its text and who wrote it; images follow one by one. The server checks everything again.
 import { isLinkedInUrl } from './delivery.js';
+import { profileSlug } from './linumbers.js';
 import { postIdsOf } from './liexport.js';
 
 export const isSaveKey = (v) => typeof v === 'string' && /^uk_[0-9a-f]{64}$/.test(v);
@@ -30,7 +31,10 @@ export function cleanSave(b) {
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 /** Whose post, from the name on it: a connected LinkedIn first, then a founder's or client's full name. A first name alone is not enough. */
-export function guessWhose(author, { founders = [], clients = [], linked = [] } = {}) {
+// 1.9.27: with the author's profile link, a client whose LinkedIn profile is saved on them is found first.
+export function guessWhose(author, { founders = [], clients = [], linked = [] } = {}, authorUrl = null) {
+  const slug = profileSlug(authorUrl);
+  if (slug) for (const c of clients) if (c.linkedin_slug && c.linkedin_slug === slug) return { client_id: c.id };
   const a = norm(author);
   if (!a || a.split(' ').length < 2) return null;
   for (const l of linked) if (norm(l.name) === a) return l.owner_kind === 'client' ? { client_id: l.owner_id } : l.short ? { for_founder: l.short } : null;
