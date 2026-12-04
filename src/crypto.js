@@ -80,3 +80,12 @@ export async function verifyTotp(secretB32, code, atMs = Date.now()) {
   for (const d of [-1, 0, 1]) if (safeEqual(await hotp(secretB32, step + d), c)) return true;
   return false;
 }
+// 1.9.26: the same check, but says which 30 second step matched (or null), so a code can be refused the second time.
+export async function totpStep(secretB32, code, atMs = Date.now()) {
+  if (typeof code !== 'string') return null;
+  const c = code.replace(/\s/g, '');
+  if (!/^\d{6}$/.test(c)) return null;
+  const step = Math.floor(atMs / 30000);
+  for (const d of [-1, 0, 1]) if (safeEqual(await hotp(secretB32, step + d), c)) return step + d;
+  return null;
+}
