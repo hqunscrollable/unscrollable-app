@@ -1,4 +1,4 @@
--- Migration 0032 (1.9.24): UNS Sign. Only adds tables.
+-- Migration 0032 (1.9.25): UNS Sign. Only adds tables.
 -- An agreement PDF lives in the private R2 bucket (uns-files, under sign/). Its SHA-256 is kept so every signer can prove which file they signed.
 CREATE TABLE IF NOT EXISTS sign_docs (
   id TEXT PRIMARY KEY,

@@ -2219,7 +2219,7 @@ async function reviewFile(env, req, token, fid) {
   return noIndex(fileResponse(obj, row, wantsDownload(req)));
 }
 
-// ---------- UNS Sign (1.9.24) ----------
+// ---------- UNS Sign (1.9.25) ----------
 // Founders upload an agreement PDF, name the signers and make one private link each. The link token is the signer's only credential:
 // no sign-in, only a hash is stored, it lasts 7 days and can be switched off. All signer text is shown with textContent on the page.
 const SIGN_GONE = {
@@ -3673,7 +3673,7 @@ async function route(req, env, ctx) {
       if (m0[2] === 'comments' && method === 'POST') return reviewComment(env, ctx, req, m0[1]);
       return noIndex(bad('Not found.', 404));
     }
-    // UNS Sign (1.9.24): the signer's page. No sign-in: the long random link token is the credential.
+    // UNS Sign (1.9.25): the signer's page. No sign-in: the long random link token is the credential.
     if ((m0 = api.match(/^\/sign\/([^/]+)(?:\/(pdf|final|code|verify|sign))?$/))) {
       if (!m0[2] && method === 'GET') return signView(env, ctx, req, m0[1]);
       if ((m0[2] === 'pdf' || m0[2] === 'final') && method === 'GET') return signPdf(env, req, m0[1], m0[2]);
@@ -3808,7 +3808,7 @@ async function route(req, env, ctx) {
       if (method === 'POST') return doorCreate(env, user, m[1], url.origin);
       if (method === 'DELETE') return doorRevoke(env, user, m[1]);
     }
-    // UNS Sign (1.9.24): agreements to sign. Founders only (past the founders check), never a Claude token.
+    // UNS Sign (1.9.25): agreements to sign. Founders only (past the founders check), never a Claude token.
     if (api === '/sign-docs' && method === 'GET') return signDocsList(env, ctx);
     if (api === '/sign-docs' && method === 'POST') return signDocCreate(env, user, req);
     if ((m = api.match(/^\/sign-docs\/([\w]+)$/)) && method === 'DELETE') return signDocDelete(env, user, m[1]);
@@ -3899,7 +3899,7 @@ async function route(req, env, ctx) {
     const res = await env.ASSETS.fetch(new Request(new URL('/app/review.html', url.origin), req));
     return noIndex(withSec(new Response(res.body, res)));
   }
-  // UNS Sign page (1.9.24). Same page for every token, the data comes from the API. Bad shapes are not found.
+  // UNS Sign page (1.9.25). Same page for every token, the data comes from the API. Bad shapes are not found.
   if (p === '/app/s' || p.startsWith('/app/s/')) {
     const tk = p.slice('/app/s/'.length);
     if (method !== 'GET' || !isSignToken(tk)) return noIndex(withSec(new Response('Not found', { status: 404 })));

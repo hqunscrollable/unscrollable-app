@@ -1,4 +1,4 @@
-// UNS Sign (1.9.24): read an agreement PDF and add the signing certificate page to it.
+// UNS Sign (1.9.25): read an agreement PDF and add the signing certificate page to it.
 // The page is added as a PDF "incremental update": new objects are written after the end of the original file and nothing before it changes.
 // So the original document is always the first bytes of the signed file, and its SHA-256 can be checked again by anyone.
 // Works with PDFs that keep a classic cross-reference table (Chrome's Save as PDF and our agreement builder make these).

@@ -1,4 +1,4 @@
-// UNS Sign (1.9.24): founders upload an agreement PDF, name the signers and make one link each. A signer opens the link with no sign-in,
+// UNS Sign (1.9.25): founders upload an agreement PDF, name the signers and make one link each. A signer opens the link with no sign-in,
 // reads the PDF, ticks the consent box, types a name, draws a signature and signs. When all have signed, a signed PDF with a certificate page is made.
 // Then the attack list: roles, Claude tokens, headers, origins, bad input, other documents' ids, replays, races, token guessing.
 import { readFileSync } from 'node:fs';

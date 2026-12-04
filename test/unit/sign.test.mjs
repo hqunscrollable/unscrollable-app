@@ -1,4 +1,4 @@
-// UNS Sign (1.9.24): the pure rules for signing links, and the PDF work (reading a PDF, adding the certificate page).
+// UNS Sign (1.9.25): the pure rules for signing links, and the PDF work (reading a PDF, adding the certificate page).
 // The PDF output is read back with the real pdf.js, so a page that a viewer cannot open fails here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

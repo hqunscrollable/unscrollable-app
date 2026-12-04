@@ -11,7 +11,7 @@ window.UNS_RELEASES = [
     does: 'Two-factor can no longer be switched off by someone who only has your open session. A code from your authenticator works once. After 5 wrong tries from one place, that place waits 15 minutes, while you can still sign in from your own phone or laptop. Forgot password and reset links have limits too.',
     friction: 'None for you. It makes it much harder for a stranger to guess their way in or to lock you out.',
     where: 'The sign-in page and My account, Two-factor. If you ever see Too many tries, wait 15 minutes.' },
-  { v: '1.9.24', date: '4 Dec 2026', title: 'Sign agreements on a phone',
+  { v: '1.9.25', date: '4 Dec 2026', title: 'Sign agreements on a phone',
     what: 'Contracts now has real agreements to sign, above the sample cards. Upload the final PDF, add each person who signs (UNS too), and make one private link for each of them.',
     does: 'The signer opens the link on a phone, reads the PDF, gets a code by email if you switched that on, ticks I agree to sign this electronically, types their full name and draws their signature with a finger. You see Sent, Viewed and Signed for each person. When the last person signs, the app adds a certificate page to the PDF: who signed, when, from which IP and device, and the fingerprint of the exact file they saw. Both sides download the signed PDF.',
     friction: 'No printing, scanning or outside signing tool. The client signs in two minutes on the phone, and the proof sits in the app.',

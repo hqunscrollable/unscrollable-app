@@ -1,4 +1,4 @@
-/* UNS Sign (1.9.24): the signer's page. No sign-in: the link in the address is the only credential.
+/* UNS Sign (1.9.25): the signer's page. No sign-in: the link in the address is the only credential.
    Everything from the server is added with textContent, never as HTML, so nothing a person typed can run as code.
    The PDF is drawn with the pdf.js copy on this site. Its SHA-256 is worked out here, in the browser, from the exact bytes shown,
    and sent with the signature, so the server can check the signer saw the same file it holds. */

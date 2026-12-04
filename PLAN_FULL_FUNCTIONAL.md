@@ -159,7 +159,7 @@ Needs from Tabish: nothing new. No LinkedIn change, no secrets.
 ## Phase 5h: Post editor redesign (28 Nov 2026, build 1.9.11)
 - From a design critique: sections with contrast (public/app/js/editorview.js decides which and in what order), status first, results first on live posts, sticky Save bar, sticky preview, team strip hidden while editing.
 
-## Phase 4a: UNS Sign, agreements signed on a phone (4 Dec 2026, build 1.9.24, branch uns-sign)
+## Phase 4a: UNS Sign, agreements signed on a phone (4 Dec 2026, build 1.9.25, branch uns-sign)
 
 Why: nobody could sign a UNS agreement in the app. First real use: Katarzyna's LinkedIn access agreement. Only the signing part of Contracts; money screens stay blocked on Tabish.
 

@@ -1,4 +1,4 @@
-// UNS Sign (1.9.24): the rules for signing links. Pure functions, so they can be unit tested. The Worker does the database work around them.
+// UNS Sign (1.9.25): the rules for signing links. Pure functions, so they can be unit tested. The Worker does the database work around them.
 import { emailOk } from './mail.js';
 
 export const SIGN_LINK_DAYS = 7;          // a signing link works for 7 days

@@ -1,4 +1,4 @@
-/* UNS Sign (1.9.24): real agreements to sign, on the Contracts screen, above the sample cards.
+/* UNS Sign (1.9.25): real agreements to sign, on the Contracts screen, above the sample cards.
    Upload a PDF, name the signers, make one private link each, see sent, viewed and signed, download the signed PDF.
    Every value from the server goes through esc() before it is put in the page. */
 (function () {

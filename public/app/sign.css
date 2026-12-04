@@ -1,4 +1,4 @@
-/* UNS Sign (1.9.24): the signer's page. Builds on review.css. */
+/* UNS Sign (1.9.25): the signer's page. Builds on review.css. */
 .hero.state-signed,.hero.state-completed{border-color:var(--ok)}
 .pages{display:flex;flex-direction:column;gap:10px;margin:10px 0 0}
 .pages canvas{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line);border-radius:6px}
