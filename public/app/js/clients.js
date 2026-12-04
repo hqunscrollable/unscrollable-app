@@ -238,7 +238,7 @@
     var i = document.getElementById('door_url'); if (!i) return;
     (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function () { U.toast('Copied.'); }).catch(function () { i.select(); U.toast('Press Ctrl+C to copy.'); });
   };
-  /* 1.9.25: Reports. PDF reports for this client, shown on their client door, newest first. Read only for them.
+  /* 1.9.24: Reports. PDF reports for this client, shown on their client door, newest first. Read only for them.
      Every title, period and name goes through esc(). The PDF is sent as it is; the server checks it really is a PDF. */
   var REP = {}, repBusy = false, upBusy = false;
   function repLoad(cid) {
@@ -251,7 +251,7 @@
     var list = REP[c.id], first = String(c.name || '').split(' ')[0];
     if (!list) repLoad(c.id);
     var h = '<div class="card stack" style="gap:10px"><div class="row" style="justify-content:space-between"><h3>Reports</h3>' + pill(!list ? '...' : list.length ? list.length + ' shared' : 'None yet', list && list.length ? 'good' : 'mut') + '</div>'
-      + '<div class="sm mut">PDF reports for ' + esc(first) + '. They open or save them on their client door, newest first. They cannot change or delete them.</div>';
+      + '<div class="sm mut">PDF reports for this client. They open or save them on their client door, newest first. They cannot change or delete them.</div>';
     if (list && list.length) h += '<div class="list">' + list.map(function (r) {
       var seen = r.opened ? 'Opened ' + r.opened + ' time' + (r.opened === 1 ? '' : 's') + ', last on ' + repDay(r.last_opened_at) : 'Not opened yet';
       return '<div class="item" style="flex-wrap:wrap;gap:8px"><div class="mn" style="min-width:200px"><div class="t" style="overflow-wrap:anywhere">' + esc(r.title) + (r.is_new ? ' ' + pill('New', 'warn') : '') + '</div>'

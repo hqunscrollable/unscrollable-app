@@ -1,4 +1,4 @@
-// 1.9.25 Reports on the client door. A founder uploads a PDF report for one client; the client opens or downloads it on their door.
+// 1.9.24 Reports on the client door. A founder uploads a PDF report for one client; the client opens or downloads it on their door.
 // Pure checks so they can be unit tested; the Worker does storage (R2) and the database.
 import { cleanFileName } from './files.js';
 
