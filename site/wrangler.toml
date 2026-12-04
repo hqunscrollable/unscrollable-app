@@ -6,10 +6,10 @@ account_id = "ec2f152af8a9c76d57b6cb4dc413fc64"
 main = "src/worker.js"
 compatibility_date = "2026-10-01"
 
-# Only the home page and its own files. Everything else on the domain is left alone.
+# site 1.1.2: the whole domain, so links with extras (?utm_source=..., /index.html) never fall through to the old
+# Hostinger parked page. The app keeps /app* and /privacy: Cloudflare picks the most exact route, so those win.
 routes = [
-  { pattern = "unscrollable.studio/", zone_name = "unscrollable.studio" },
-  { pattern = "unscrollable.studio/launch*", zone_name = "unscrollable.studio" }
+  { pattern = "unscrollable.studio/*", zone_name = "unscrollable.studio" }
 ]
 
 [assets]
