@@ -128,3 +128,19 @@ test('Save all on a page never sends a post to Inspiration, and the bars only ta
   assert.ok(!/fetch\(/.test(c), 'the page script never calls the network itself');
   assert.ok(!/innerHTML/.test(c), 'the page script builds with DOM calls only');
 });
+
+// 1.9.27: Tabish, 4 Dec 2026: "never ship anything without icons". The button has its icon in every size Chrome asks for, in the folder and in the zip.
+test('the button ships with its icons in every size', () => {
+  const m = JSON.parse(rd('extension/manifest.json'));
+  const z = readFileSync(new URL('../../public/app/save-to-uns.zip', import.meta.url));
+  for (const s of [16, 32, 48, 128]) {
+    const p = 'icons/icon-' + s + '.png';
+    assert.equal(m.icons && m.icons[s], p, 'manifest icons has ' + s);
+    assert.equal(m.action && m.action.default_icon && m.action.default_icon[s], p, 'the toolbar icon has ' + s);
+    const png = readFileSync(new URL('../../extension/' + p, import.meta.url));
+    assert.equal(png.subarray(1, 4).toString(), 'PNG', p + ' is a PNG');
+    assert.equal(png.readUInt32BE(16), s, p + ' is ' + s + ' wide');
+    assert.equal(png.readUInt32BE(20), s, p + ' is ' + s + ' high');
+    assert.ok(z.includes(Buffer.from('save-to-uns/' + p)) && z.includes(png), p + ' is in the zip, unchanged (run node scripts/pack-extension.mjs)');
+  }
+});
