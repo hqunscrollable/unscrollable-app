@@ -76,6 +76,36 @@
     {
       "priority": "P1",
       "section": "Hired Abroad",
+      "task": "7 Dec: post 13 \"December, still worth applying\" (content/katarzyna-posts/13-december-still-worth-applying.md) sent to HQ for her approval. Waits on Katarzyna: OK the copy; the third screenshot is 2 meetings, not an offer; the 3 people are fine with blurred messages shown. Pinned comment not chosen yet",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "LinkedIn About rewrite (content/katarzyna-linkedin-about-2026-12.md): Tabish sent it for approval 4 Dec. Waits on Katarzyna",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "Email signature for Katarzyna (D:\\Projects\\brand\\hired-abroad\\email-signature), added in Hostinger mail. Waits on Katarzyna: OK role and tagline, send her LinkedIn profile URL for the image link",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "UNS 1.9.28 is live with Approvals on the client door (reported by the Uns app built session, not checked from here). Waits on Tabish: add the About and the signature there, or not",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "Resend for Hired Abroad (Tabish, started 4 Dec): free account on the tabishcreates login, domain mail.katarzynaslezak.com (eu-west-1), DNS in Cloudflare, sending-only key set by Tabish with wrangler secret put, then MAIL_FROM, reply-to katarzyna@katarzynaslezak.com, one test email. Current account state not confirmed. Never add a second SPF record on the root domain",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
       "task": "24 Nov: job seeker survey LIVE at https://survey.katarzynaslezak.com (landing page + 26 question survey in the app look, 10 question version at /survey/?f=quick). Results screen in the app (Survey tab) on https://hired-abroad-dev.tabishcreates.workers.dev. Katarzyna approved the survey. App code pushed to GitHub (app only). Notes: app/STATE.md, app/src/modules/survey/README.md",
       "status": "Done"
     },

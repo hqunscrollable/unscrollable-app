@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-07",
-  "live": "1.9.28",
+  "live": "1.9.28.1",
   "built": "1.9.28.1",
   "next": "Phase 4",
   "pending_on_pc": [
@@ -742,7 +742,8 @@
       "v": "1.2.3",
       "date": "2026-10-30",
       "text": "Eye icon, recovery codes, remember this device."
-    }
+    },
+    "[main] 1.9.28.1 deployed (7 Dec 2026, version a056aa2a). No migration. Database backup uns-app-20261207-2340-pre-1.9.28.1.sql on E: first. Tabish said yes in the room. Live check: new app files served, API refuses without login."
   ],
   "known_issues": []
 }
