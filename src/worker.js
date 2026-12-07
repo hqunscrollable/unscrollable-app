@@ -17,7 +17,7 @@ import { ITEM_MAX_PER_CLIENT, ITEM_MAX_FILES, ITEM_MAX_BYTES, ITEM_COMMENT_MAX, 
 import { REPORT_MAX_BYTES, REPORT_MAX_PER_CLIENT, isPdf, cleanTitle, cleanPeriod, readMeta, reportsForDoor, reportDisposition } from './reports.js';
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem } from './delivery.js';
-import { cleanSave, guessWhose, isSaveKey, idTimes, isTwin } from './savepost.js';
+import { isFullerText, cleanSave, guessWhose, isSaveKey, idTimes, isTwin } from './savepost.js';
 import { readLiPage, profileSlug, PAGE_MAX } from './linumbers.js';   // 1.9.27
 import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, SUGGEST_PER_DAY } from './clientspace.js';
 import { cleanInspEdit } from './inspiration.js';
@@ -1080,9 +1080,9 @@ async function saveLinkedIn(env, user, req) {
   const old = await postByLinkedIn(env, x.url, null, { owner: w0 });
   if (old) {
     const cur = await env.DB.prepare('SELECT id, body, version, client_id, for_founder FROM posts WHERE id = ?').bind(old.id).first();
-    // 1.9.27: an empty text, or the short start the analytics page gave, is replaced by the full text
+    // 1.9.27: an empty text, or the short start the analytics page gave, is replaced by the full text (1.9.28.1: line breaks and flags may differ)
     const have = (cur.body || '').trim();
-    if (x.text && (!have || (x.text.length > have.length && x.text.startsWith(have)))) await env.DB.batch([
+    if (isFullerText(have, x.text)) await env.DB.batch([
       env.DB.prepare("UPDATE posts SET body = ?, updated_at = ? WHERE id = ? AND COALESCE(body, '') = ?").bind(x.text, nowIso(), cur.id, cur.body || ''),
       env.DB.prepare('UPDATE post_versions SET body = ? WHERE post_id = ? AND n = ?').bind(x.text, cur.id, cur.version)
     ]);

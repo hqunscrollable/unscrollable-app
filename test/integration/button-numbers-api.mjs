@@ -124,6 +124,28 @@ r = await call(tab, 'POST', '/posts/stats-file', { file }, { 'x-uns': null }); o
 r = await call(tab, 'POST', '/posts/stats-file', { file }, { origin: 'https://evil.example' }); ok('a foreign origin is refused', r.s === 403, r.s);
 r = await btn(key, 'POST', '/posts/stats-file', { file }); ok('the button key cannot send export files', r.s === 401 || r.s === 403, r.s);
 
+// ---- 5. (1.9.28.1) numbers first, then Save to UNS: the short start is replaced by the full text
+{
+  const fid = idAt(Date.now() - 3 * 3600000);
+  const start = ['🇩🇰The new permit opens soon.', 'From January a salary can be enough.', 'Wha'];
+  const whole = '🇩🇰The new permit opens soon.\n\nFrom January a salary can be enough.\n\nWhat would you apply for?\n<img src=x onerror=alert(1)>';
+  const pageStart = ['Post analytics', 'Export', 'Kasia Nickname posted this • 3h', ...start, '…', 'Discovery', '10', 'Impressions'].join('\n');
+  r = await btn(key, 'POST', '/save/numbers', { url: liUrl(fid), text: pageStart, client_id: cid });
+  ok('numbers first makes the post with the short start', r.s === 200 && r.j.created === true, r.j);
+  const q = r.j.post_id, body = () => sqlRows("SELECT body FROM posts WHERE id = '" + q + "'")[0].body;
+  ok('the start is short', body() === start.join('\n'), body());
+  r = await btn(key, 'POST', '/save/linkedin', { url: liUrl(fid), text: 'Something else that is much longer than the start we already have saved here', client_id: cid });
+  ok('other words never overwrite it', r.s === 200 && body() === start.join('\n'), body());
+  r = await btn('uk_' + '0'.repeat(64), 'POST', '/save/linkedin', { url: liUrl(fid), text: whole, client_id: cid });
+  ok('a wrong button key changes nothing', r.s === 401 && body() === start.join('\n'), r.s);
+  r = await btn(key, 'POST', '/save/linkedin', { url: liUrl(fid), text: whole, client_id: cid });
+  ok('Save to UNS then fills in the full text', r.s === 200 && r.j.created === false && r.j.id === q && body() === whole, body());
+  const v = sqlRows("SELECT body FROM post_versions WHERE post_id = '" + q + "'");
+  ok('the version holds the full text too', v.length === 1 && v[0].body === whole, v);
+  r = await btn(key, 'POST', '/save/linkedin', { url: liUrl(fid), text: start.join('\n'), client_id: cid });
+  ok('saving the short start again does not cut it', r.s === 200 && body() === whole, body());
+}
+
 // leave the sample post free for the other tests
 for (const t of ['post_stat_readings', 'post_stats', 'post_versions']) sql('DELETE FROM ' + t + " WHERE post_id = '" + pf + "'");
 sql("DELETE FROM posts WHERE id = '" + pf + "'");

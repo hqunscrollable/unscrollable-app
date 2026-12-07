@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-07",
   "live": "1.9.28",
-  "built": "1.9.28",
+  "built": "1.9.28.1",
   "next": "Phase 4",
   "pending_on_pc": [
     "[main] 1.9.28 is LIVE (7 Dec 2026, version bcb8df30, migration 0036 applied, backup uns-app-20261207-2013-pre-1.9.28.sql on E:): Approvals for things that are not posts, all planned comments slide in the post preview, home screen icon on the private link pages. To do: open Katarzyna in Clients, Approvals, add her About text, email signature and 3 emails, then Send to the client. Ask her to remove the old home screen shortcut and add her link again.",
@@ -540,6 +540,7 @@
   ],
   "changelog": [
     "[main] 1.9.25 deployed (4 Dec 2026, version b7171401). Migration 0032_sign applied, backup uns-app-20261204-1715-pre-1.9.25.sql on E: first. Rebased onto live 1.9.27 first; full test run passed (410 unit, all integration).",
+    "[main] 1.9.28.1 built (7 Dec 2026): Save to UNS now replaces the short start from the analytics page with the full post text, even when blank lines or flags differ (PO-0025 was cut). No migration. Also checked the live data: automatic comment posting is refused by LinkedIn (403 on 5 Dec); reminders still work.",
     "[main] 1.9.28 deployed (7 Dec 2026, version bcb8df30). Migration 0036_client_items applied, backup on E: first. Full test run passed (429 unit, 2380 checks, 0 failures). Live check: new files served, client page names the icon, icon loads, door API refuses a missing link.",
     "[main] 1.9.28 also (7 Dec 2026): the post preview (client page, approval link, team editor) shows all planned comments as a slider; the private link pages (client, approval, sign, photo) have the home screen icon, with a test so no app page ships without one. Rebased on UNS Sign (1.9.25).",
     "[main] 1.9.28 built (4 Dec 2026): Approvals on the client door, asked for by the Hired Abroad room with picks agreed by Tabish. The team adds an item (title and up to 12 parts, each text, an image or PDF, or both) on the client card, saves it as a draft, then sends it. The client sees it on their door, approves the whole item or asks for changes, and can comment on one part. Approved items lock: saving a change sends a new version, back to waiting. Every answer goes to the team inbox, Discord, and an email to the person who added it and to Tabish. The client cannot upload files. Migration 0036. Tests first; unit and integration tests pass; security pass in test/integration/items-api.mjs.",

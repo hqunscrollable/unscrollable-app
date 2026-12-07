@@ -57,3 +57,22 @@ export function isTwin(a, b, max = TWIN_MS) {
   const ta = idTimes(a), tb = idTimes(b);
   return ta.some((x) => tb.some((y) => Math.abs(x - y) <= max));
 }
+
+/** 1.9.28.1: should the text from the post replace what is saved? Yes when nothing is saved, or when the saved words are
+    the start of the new ones. LinkedIn's analytics page gives a short start (300 at most) without the blank lines, and
+    sometimes without a flag or emoji, so that case is compared on letters and numbers only. */
+const SNIPPET_MAX = 300;
+const words = (s) => String(s)
+  .replace(/(…|\.\.\.)\s*(see\s+)?more\s*$/i, '')
+  .replace(/\bhashtag\s*(?=#)/gi, '')
+  .normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+export function isFullerText(have, full) {
+  const h = String(have || '').trim(), f = String(full || '').trim();
+  if (!f) return false;
+  if (!h) return true;
+  if (f.length <= h.length) return false;
+  if (f.startsWith(h)) return true;
+  if (h.length > SNIPPET_MAX || /\n\s*\n/.test(h)) return false;   // the analytics start never has blank lines
+  const a = words(h), b = words(f);
+  return a.length >= 20 && b.length >= a.length && b.startsWith(a);
+}

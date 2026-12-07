@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.28.1', date: '7 Dec 2026', title: 'Save to UNS fills in the whole post',
+    what: 'If you saved the numbers first, UNS kept only the first lines of the post. Save to UNS now replaces them with the whole text.',
+    does: 'On LinkedIn, open the post and press Save to UNS. The full text takes the place of the short start. Text you wrote or edited in UNS is left alone.',
+    friction: 'No more posts cut off in the middle of a word.',
+    where: 'The Save to UNS button on LinkedIn. No update of the button is needed.' },
   { v: '1.9.28', date: '7 Dec 2026', title: 'Approvals, all comments in the preview, home screen icon',
     what: 'A client can now approve things that are not LinkedIn posts, such as an About text, an email signature or a set of emails, on their client door. The post preview now shows every planned comment as a slider, and the private link pages have a home screen icon.',
     does: 'Open the client, find the Approvals card and press Add something for approval. Give it a title and one or more parts, each with text, an image or a PDF. Save it as a draft, then Send to the client. They approve the whole thing or ask for changes, and they can comment on one part. Once approved it is locked: if you change it, it goes back to them as a new version. When they answer, the person who added it and Tabish get an email.',
