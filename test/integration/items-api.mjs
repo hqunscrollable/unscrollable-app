@@ -189,4 +189,14 @@ r = await door(t1, 'GET', '/items/' + iSeq); ok('a revoked door cannot open an i
 r = await door(t1, 'POST', '/items/' + iSeq + '/approve', { version: 2 }); ok('a revoked door cannot approve', r.s === 404, r.s);
 r = await call(tab, 'GET', P(cid) + '/' + iSeq); ok('and nothing changed', r.j.status === 'pending' && r.j.version === 2, r.j.status);
 
+// ---- 13. the client page has its home screen icon, with no sign-in (never ship without icons)
+{
+  const page = await (await fetch(B + '/app/c/')).text();
+  ok('the client page names a home screen icon', page.includes('rel="apple-touch-icon" href="/app/icon-180.png"') && !page.includes('rel="manifest"'), page.slice(0, 80));
+  for (const f of ['icon-180.png', 'icon-192.png']) {
+    const g = await fetch(B + '/app/' + f);
+    ok(f + ' loads without signing in', g.status === 200 && String(g.headers.get('content-type')).startsWith('image/png'), g.status);
+  }
+}
+
 done('approval items');

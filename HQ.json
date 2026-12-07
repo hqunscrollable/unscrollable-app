@@ -1,6 +1,78 @@
 {
-  "updated": "2026-12-04",
+  "updated": "2026-12-07",
   "tasks": [
+    {
+      "priority": "P1",
+      "section": "Hired Abroad launch, mid January 2027",
+      "task": "Agree the plan with Katarzyna; give every item an owner and a date",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad launch, mid January 2027",
+      "task": "Dec: launch lineup and final prices agreed (use the survey results), before the website is finished",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad launch, mid January 2027",
+      "task": "Dec (Unscrollable): Hired Abroad website, clover logo, blue and purple, butter yellow as highlight only; connect .com and .dk",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad launch, mid January 2027",
+      "task": "Dec (Unscrollable): checkout (Lemon Squeezy, Paddle or Stripe). Check payout before the CVR exists; no personal Stripe until her advisor approves",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad launch, mid January 2027",
+      "task": "Dec: legal pages before anyone pays: terms of sale, privacy policy, cookie consent, EU 14-day withdrawal (and the waiver for instant downloads and sessions)",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad launch, mid January 2027",
+      "task": "Dec: \"7 Days to Get Noticed in Denmark\" playbook with email signup on the site, moved from the Lovable page",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad launch, mid January 2027",
+      "task": "Dec (Unscrollable): booking system for sessions",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad launch, mid January 2027",
+      "task": "Early Jan (Katarzyna): CVR, business bank account, bookkeeping",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad launch, mid January 2027",
+      "task": "Early Jan: Hired Abroad and Unscrollable agreement and invoicing (UNS templates 01 + 02, with data processing). Open: is the party her new company or Holdkraft ApS?",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad launch, mid January 2027",
+      "task": "Mid Jan: launch post plus a week of success stories and the offer; email the playbook downloaders; move DM requests to booking on the site",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad launch, mid January 2027",
+      "task": "After launch: about 10 clients a month, weekly content, collect results and testimonials. Then the app, CV audit tool, job search agent",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad launch, mid January 2027",
+      "task": "LinkedIn access agreement with Katarzyna (contracts/linkedin-access-agreement-katarzyna-DRAFT.md): fill law, profile URL, end date, Holdkraft, cap; sign with a free e-sign tool. She changes her password and turns on 2FA",
+      "status": "Open"
+    },
     {
       "priority": "P1",
       "section": "Hired Abroad",
@@ -112,7 +184,7 @@
     {
       "priority": "P1",
       "section": "Hired Abroad",
-      "task": "Waitlist email sequence (3 to 5) and early-bird offer, before the 15 or 16 Dec soft launch",
+      "task": "Waitlist email sequence (3 to 5) and early-bird offer, before the mid January launch (was the 15 or 16 Dec soft launch)",
       "status": "Open"
     },
     {
@@ -214,7 +286,7 @@
     {
       "priority": "P1",
       "section": "Katarzyna's plan",
-      "task": "Soft launch 15 or 16 Dec: plan in plan/SOFT_LAUNCH_PLAN_2026-11-18.md. Go or no-go on 12 Dec.",
+      "task": "~~Soft launch 15 or 16 Dec~~ moved to mid January 2027 (4 Dec, Tabish). See the launch section at the top and plan/LAUNCH_PLAN_2027-01_DRAFT.md. Old plan kept: plan/SOFT_LAUNCH_PLAN_2026-11-18.md",
       "status": "Open"
     },
     {

@@ -440,7 +440,7 @@
     var nm = f.id ? ownerName(f) : ownerNameFromSel(f);
     D.prevKey = nm + '|' + (f.first_comment || '') + '|' + D.view;
     box.textContent = '';
-    var o = { name: nm, sub: 'Now', body: f.body || '', marks: openQuotes(f), files: f.id ? (f.files || []) : [], urlOf: fileUrl, firstComment: f.first_comment || '', size: D.view, counts: f.numbers || null };
+    var o = { name: nm, sub: 'Now', body: f.body || '', marks: openQuotes(f), files: f.id ? (f.files || []) : [], urlOf: fileUrl, comments: window.UNSFeed.commentList(f.first_comment, f.comment_plan), size: D.view, counts: f.numbers || null };
     box.appendChild(D.view === 'both' ? window.UNSFeed.pair(o) : window.UNSFeed.card(o));
   }
   function filesBlock(f) {

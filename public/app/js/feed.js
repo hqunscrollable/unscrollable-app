@@ -27,7 +27,10 @@
     + '.uf-bar{display:flex;justify-content:space-around;padding:4px 8px;color:#666;font-weight:600;font-size:14px;border-top:1px solid #e8e8e8}.uf-bar span{padding:10px 8px;display:flex;align-items:center;gap:6px}.uf-bar svg{width:20px;height:20px;flex:0 0 20px}'
     + '.uf-card.phone .uf-bar span{flex-direction:column;gap:2px;font-size:12px;padding:8px 4px}'
     + '.uf-cnt{display:flex;justify-content:space-between;align-items:center;padding:6px 16px;color:#666;font-size:12px}.uf-cnt .uf-r{display:flex;align-items:center;gap:4px}.uf-cnt i{display:inline-block;width:16px;height:16px;border-radius:50%;background:#378fe9;border:1px solid #fff}'
-    + '.uf-fc{display:flex;gap:8px;padding:4px 16px 14px}.uf-fc .uf-av{width:32px;height:32px;flex:0 0 32px;font-size:13px}.uf-fcb{background:#f2f2f2;border-radius:0 8px 8px 8px;padding:8px 12px;flex:1 1 auto;min-width:0}.uf-fcb .uf-tx{font-size:13px;line-height:18px}';
+    + '.uf-fc{display:flex;gap:8px;padding:4px 16px 14px}.uf-fc .uf-av{width:32px;height:32px;flex:0 0 32px;font-size:13px}.uf-fcb{background:#f2f2f2;border-radius:0 8px 8px 8px;padding:8px 12px;flex:1 1 auto;min-width:0}.uf-fcb .uf-tx{font-size:13px;line-height:18px}'
+    /* 1.9.28: all the planned comments, one slide each */
+    + '.uf-when{color:#666;font-size:12px;margin-bottom:2px}.uf-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.uf-track::-webkit-scrollbar{display:none}.uf-track .uf-fc{flex:0 0 100%;box-sizing:border-box;scroll-snap-align:start;padding-bottom:6px}'
+    + '.uf-nav{display:flex;align-items:center;justify-content:center;gap:14px;padding:0 16px 12px;color:#666;font-size:13px;font-weight:600}.uf-card .uf-arrow{width:36px;height:36px;min-height:0;padding:0;margin:0;border-radius:50%;border:1px solid #d0d0d0;background:#fff;color:#333;font-size:18px;line-height:1;cursor:pointer}';
   document.head.appendChild(css);
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
@@ -152,7 +155,39 @@
     p.setAttribute('d', d); s.appendChild(p); return s;
   }
   function fmtNum(v) { return Number(v).toLocaleString('en-US'); }
-  /* opts: name, sub, body, marks (array of quotes), textId, files [{id,kind,w,h,name}], urlOf(file), firstComment, size ('desktop' or 'phone'), counts {reactions, comments, reposts} */
+  /* 1.9.28: every comment that goes under the post. The plan wins; with no plan it is the single first comment. */
+  function whenText(c) {
+    var m = c.after_min;
+    var t = m == null ? '' : m === 0 ? 'As it goes live' : m < 60 ? m + ' min after' : (m % 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min after' : (m / 60) + ' h after');
+    return t + (c.pin ? (t ? ' · pinned' : 'Pinned') : '');
+  }
+  function commentList(first, plan) {
+    var l = (plan || []).filter(function (c) { return c && c.text; }).map(function (c) { return { text: String(c.text), when: whenText(c) }; });
+    return l.length ? l : first ? [{ text: String(first), when: '' }] : [];
+  }
+  function oneComment(name, c) {
+    var fc = el('div', 'uf-fc'), b = el('div', 'uf-fcb');
+    fc.appendChild(el('div', 'uf-av', initial(name)));
+    b.appendChild(el('div', 'uf-nm', name || '')); if (c.when) b.appendChild(el('div', 'uf-when', c.when));
+    var t = el('div', 'uf-tx'); t.textContent = c.text; b.appendChild(t);
+    fc.appendChild(b); return fc;
+  }
+  function slider(name, list) {
+    var box = el('div', 'uf-fcs'), track = el('div', 'uf-track'), nav = el('div', 'uf-nav'), count = el('span', 'uf-count', '1 of ' + list.length), at = 0;
+    count.setAttribute('aria-live', 'polite');
+    list.forEach(function (c) { track.appendChild(oneComment(name, c)); });
+    function show(i) { at = Math.max(0, Math.min(list.length - 1, i)); count.textContent = (at + 1) + ' of ' + list.length; }
+    function arrow(sign, label, step) {
+      var b = el('button', 'uf-arrow', sign); b.setAttribute('type', 'button'); b.setAttribute('aria-label', label);
+      b.addEventListener('click', function () { show(at + step); var x = at * track.clientWidth; if (track.scrollTo) track.scrollTo({ left: x, behavior: 'smooth' }); else track.scrollLeft = x; });
+      return b;
+    }
+    /* a swipe moves the track by itself; only the counter follows */
+    track.addEventListener('scroll', function () { if (track.clientWidth) show(Math.round(track.scrollLeft / track.clientWidth)); });
+    nav.appendChild(arrow('‹', 'Previous comment', -1)); nav.appendChild(count); nav.appendChild(arrow('›', 'Next comment', 1));
+    box.appendChild(track); box.appendChild(nav); return box;
+  }
+  /* opts: name, sub, body, marks (array of quotes), textId, files [{id,kind,w,h,name}], urlOf(file), firstComment or comments [{text, when}], size ('desktop' or 'phone'), counts {reactions, comments, reposts} */
   function card(opts) {
     var c = el('div', 'uf-card ' + (opts.size === 'phone' ? 'phone' : 'desktop'));
     var hd = el('div', 'uf-hd'), who = el('div');
@@ -175,12 +210,9 @@
       cnt.appendChild(l); cnt.appendChild(el('span', '', parts.join(' · '))); c.appendChild(cnt);
     }
     var bar = el('div', 'uf-bar'); ICONS.forEach(function (x) { var s = el('span'); s.appendChild(icon(x[1])); s.appendChild(document.createTextNode(x[0])); bar.appendChild(s); }); c.appendChild(bar);
-    if (opts.firstComment) {
-      var fc = el('div', 'uf-fc'), b = el('div', 'uf-fcb');
-      fc.appendChild(el('div', 'uf-av', initial(opts.name)));
-      b.appendChild(el('div', 'uf-nm', opts.name || '')); var t = el('div', 'uf-tx'); t.textContent = opts.firstComment; b.appendChild(t);
-      fc.appendChild(b); c.appendChild(fc);
-    }
+    var cms = opts.comments || commentList(opts.firstComment, null);
+    if (cms.length === 1) c.appendChild(oneComment(opts.name, cms[0]));
+    else if (cms.length > 1) c.appendChild(slider(opts.name, cms));
     return c;
   }
   /* update only the words of a card already on screen (used while typing) */
@@ -203,5 +235,5 @@
   function loadSize(st, key, fallback, allowed) { try { return pickSize(st ? st.getItem(key) : null, fallback, allowed); } catch (e) { return fallback; } }
   function saveSize(st, key, v, allowed) { if (pickSize(v, null, allowed) !== v || !st) return; try { st.setItem(key, v); } catch (e) { /* private mode: this visit only */ } }
   window.addEventListener('resize', function () { [].forEach.call(document.querySelectorAll('.uf-tw'), fold); });
-  window.UNSFeed = { card: card, pair: pair, setText: setText, ratio: ratio, pickSize: pickSize, loadSize: loadSize, saveSize: saveSize };
+  window.UNSFeed = { commentList: commentList, card: card, pair: pair, setText: setText, ratio: ratio, pickSize: pickSize, loadSize: loadSize, saveSize: saveSize };
 })();

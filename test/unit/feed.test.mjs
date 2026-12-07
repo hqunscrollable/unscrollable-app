@@ -127,3 +127,48 @@ test('the counts line shows reactions, comments and reposts only when there are 
   assert.equal(row.children[0].children[1].text, '1,234');
   assert.equal(row.children[1].textContent, '1 comment · 3 reposts');
 });
+
+// 1.9.28: every planned comment shows in the preview, as a slider
+const PLAN = [{ n: 1, text: 'First <b>one</b>', after_min: 0, pin: true }, { n: 2, text: 'Second', after_min: 30 }, { n: 3, text: 'Third', after_min: 120 }];
+const words = (n) => (n.textContent || n.text || '') + (n.children || []).map(words).join(' ');
+const mk = (o) => F.card({ name: 'Sam', body: 'Hi', files: [], urlOf: () => '', ...o });
+
+test('commentList: the plan wins, with plain times; no plan falls back to the first comment', () => {
+  const l = F.commentList('First <b>one</b>', PLAN);
+  assert.deepEqual(JSON.parse(JSON.stringify(l.map((c) => c.text))), ['First <b>one</b>', 'Second', 'Third']);
+  assert.deepEqual(JSON.parse(JSON.stringify(l.map((c) => c.when))), ['As it goes live · pinned', '30 min after', '2 h after']);
+  assert.equal(F.commentList('Only this', []).length, 1);
+  assert.equal(F.commentList('Only this', undefined)[0].text, 'Only this');
+  assert.equal(F.commentList('', []).length, 0);
+  assert.equal(F.commentList(null, [{ text: '' }, null]).length, 0);
+});
+test('every comment is in the preview, one slide each, with arrows and a counter', () => {
+  for (const size of ['phone', 'desktop']) {
+    const c = mk({ size, comments: F.commentList('', PLAN) });
+    assert.equal(find(c, 'uf-fc').length, 3, size);
+    for (const t of ['First <b>one</b>', 'Second', 'Third', '30 min after']) assert.ok(words(c).includes(t), t);
+    assert.equal(find(c, 'uf-arrow').length, 2);
+    assert.equal(find(c, 'uf-count')[0].textContent, '1 of 3');
+    for (const b of find(c, 'uf-arrow')) { assert.equal(b.attrs.type, 'button'); assert.ok(b.attrs['aria-label']); }
+  }
+});
+test('the arrows and a swipe move the counter and stop at both ends', () => {
+  const c = mk({ comments: F.commentList('', PLAN) });
+  const track = find(c, 'uf-track')[0], [prev, next] = find(c, 'uf-arrow'), count = find(c, 'uf-count')[0];
+  track.clientWidth = 300; track.scrollLeft = 0; track.scrollTo = (o) => { track.scrollLeft = o.left; };
+  const click = (b) => b.on.click.forEach((f) => f());
+  click(prev); assert.equal(track.scrollLeft, 0);
+  click(next); assert.equal(track.scrollLeft, 300); assert.equal(count.textContent, '2 of 3');
+  click(next); click(next); assert.equal(track.scrollLeft, 600); assert.equal(count.textContent, '3 of 3');
+  track.scrollLeft = 310; track.on.scroll.forEach((f) => f()); assert.equal(count.textContent, '2 of 3');
+});
+test('one comment has no arrows; the old firstComment option still works', () => {
+  assert.equal(find(mk({ comments: F.commentList('Hello', []) }), 'uf-arrow').length, 0);
+  assert.equal(find(mk({ firstComment: 'Hello' }), 'uf-fc').length, 1);
+  assert.equal(find(mk({}), 'uf-fc').length, 0);
+});
+test('the client page, the approval link page and the team editor all pass every comment', () => {
+  assert.match(rd('public/app/door.js'), /comments: window\.UNSFeed\.commentList\(P\.first_comment, P\.comment_plan\)/);
+  assert.match(rd('public/app/review.js'), /comments: window\.UNSFeed\.commentList\(D\.first_comment, D\.comment_plan\)/);
+  assert.match(rd('public/app/js/delivery.js'), /comments: window\.UNSFeed\.commentList\(f\.first_comment, f\.comment_plan\)/);
+});
