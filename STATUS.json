@@ -1,10 +1,10 @@
 {
-  "updated": "2026-12-04",
-  "live": "1.9.27",
+  "updated": "2026-12-07",
+  "live": "1.9.28",
   "built": "1.9.28",
   "next": "Phase 4",
   "pending_on_pc": [
-    "[main] 1.9.28 Approvals on the client door is built on branch items-1928, migration 0036 (four new tables: client_items, client_item_versions, client_item_files, client_item_comments). After deploy: open Katarzyna in Clients, Approvals card, add her LinkedIn About, email signature and the 3-email sequence, then Send to the client.",
+    "[main] 1.9.28 is LIVE (7 Dec 2026, version bcb8df30, migration 0036 applied, backup uns-app-20261207-2013-pre-1.9.28.sql on E:): Approvals for things that are not posts, all planned comments slide in the post preview, home screen icon on the private link pages. To do: open Katarzyna in Clients, Approvals, add her About text, email signature and 3 emails, then Send to the client. Ask her to remove the old home screen shortcut and add her link again.",
     "[main] 1.9.27 Save to UNS button upgrade is LIVE (4 Dec 2026, 16:56 UTC, version 88a8fab2, migration 0035 applied). To do: update the button to 1.2.0 (My account, download Save to UNS, unzip over the old folder, chrome://extensions, reload arrow; it now has the lilac U icon). Then Clients, Katarzyna, paste her LinkedIn profile link.",
     "[main] 1.9.26 Sign-in hardening is LIVE (4 Dec 2026, 16:35 UTC, version 120f9d6c, migration 0034 applied). To do: sign out and sign in once with your password and two-factor code to check. If you ever see Too many tries, wait 15 minutes.",
     "[main] 1.9.24 Reports on the client door is LIVE (4 Dec 2026, migration 0033_client_reports applied). First shipped as 1.9.25, renumbered to 1.9.24 the same day so the version list has no gap; UNS Sign will be 1.9.25. To do: open Katarzyna in Clients, Reports card, and upload her LinkedIn report.",
@@ -35,7 +35,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.27 Save to UNS button upgrade is live (4 Dec 2026, 16:56 UTC, version 88a8fab2): save all posts on a profile Activity page, save numbers from Post analytics, many export files at once, client LinkedIn link, readings show how a post grew. 1.9.26 Sign-in hardening went live 20 minutes before.",
+  "right_now": "1.9.28 is live (7 Dec 2026, version bcb8df30): clients approve things that are not posts, the post preview slides through every planned comment, and client link pages have a home screen icon.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -523,7 +523,7 @@
     },
     {
       "name": "Approvals on the client door: things that are not posts (an About text, an email signature, emails). The client approves the whole item or asks for changes, comments on one part; approved items lock and a change is a new version; email alerts to the person who added it and Tabish",
-      "state": "Built",
+      "state": "Live",
       "ver": "1.9.28"
     }
   ],
@@ -540,7 +540,8 @@
   ],
   "changelog": [
     "[main] 1.9.25 deployed (4 Dec 2026, version b7171401). Migration 0032_sign applied, backup uns-app-20261204-1715-pre-1.9.25.sql on E: first. Rebased onto live 1.9.27 first; full test run passed (410 unit, all integration).",
-    "[main] 1.9.28 also (7 Dec 2026): the post preview (client page, approval link, team editor) shows all planned comments as a slider; the private link pages (client, approval, sign, photo) have the home screen icon, with a test so no app page ships without one. Rebased on UNS Sign (1.9.25). Not deployed yet.",
+    "[main] 1.9.28 deployed (7 Dec 2026, version bcb8df30). Migration 0036_client_items applied, backup on E: first. Full test run passed (429 unit, 2380 checks, 0 failures). Live check: new files served, client page names the icon, icon loads, door API refuses a missing link.",
+    "[main] 1.9.28 also (7 Dec 2026): the post preview (client page, approval link, team editor) shows all planned comments as a slider; the private link pages (client, approval, sign, photo) have the home screen icon, with a test so no app page ships without one. Rebased on UNS Sign (1.9.25).",
     "[main] 1.9.28 built (4 Dec 2026): Approvals on the client door, asked for by the Hired Abroad room with picks agreed by Tabish. The team adds an item (title and up to 12 parts, each text, an image or PDF, or both) on the client card, saves it as a draft, then sends it. The client sees it on their door, approves the whole item or asks for changes, and can comment on one part. Approved items lock: saving a change sends a new version, back to waiting. Every answer goes to the team inbox, Discord, and an email to the person who added it and to Tabish. The client cannot upload files. Migration 0036. Tests first; unit and integration tests pass; security pass in test/integration/items-api.mjs.",
     "[main] 1.9.27 deployed (4 Dec 2026, 16:56 UTC, version 88a8fab2). Migration 0035_post_readings applied, backup on E: first. Button 1.2.0 now has icons (16, 32, 48, 128, from the app icon), with a unit test so it never ships without them. Full npm test passed.",
     "[main] 1.9.27 built (4 Dec 2026): Save to UNS button 1.2.0. On a profile's Activity page a bar at the top saves every post on the page (text and images), skips posts by other people and posts already in UNS, and asks once whose posts they are. On a post's analytics page \"Save numbers to UNS\" reads impressions, reach, profile viewers, new followers, reactions, comments, reposts, saves and sends, and makes the post if it is not in UNS yet. Posts screen: Add numbers from LinkedIn files takes many export files at once. A client can have a LinkedIn profile link, so their posts are found even when the name differs. Every save of numbers is kept as a reading (not when nothing changed), and the post shows How it grew. Migration 0035. Tests first; unit and integration tests pass; security pass in test/integration/button-numbers-api.mjs.",
