@@ -82,7 +82,7 @@ test('releases.js is valid JavaScript (a stray apostrophe once broke What is new
   runInNewContext(rd('public/app/js/releases.js'), ctx);
   assert.ok(Array.isArray(ctx.window.UNS_RELEASES) && ctx.window.UNS_RELEASES.length > 10);
   // The newest entry is the highest of live and built (1.9.26 went live before 1.9.25 shipped)
-  const num = (v) => v.split('.').map(Number).reduce((a, n) => a * 1000 + n, 0);
+  const num = (v) => { const p = v.split('.').map(Number); while (p.length < 4) p.push(0); return p.reduce((a, n) => a * 1000 + n, 0); };   // 1.9.29 is newer than 1.9.28.1
   const top = num(status.live) > num(status.built) ? status.live : status.built;
   assert.equal(ctx.window.UNS_RELEASES[0].v, top);
 });

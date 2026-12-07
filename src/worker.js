@@ -338,6 +338,32 @@ async function setMyEmail(env, user, req) {
   await log(env, user.login_id, 'email_set', 'user', user.id);
   return json({ ok: true, email: e || null });
 }
+// A second Google address, for signing in only (password reset stays on the first one). Founders only.
+// An address that already belongs to another sign-in is refused: two matches would lock both out of Google.
+async function saveSecondEmail(env, target, raw) {
+  if (typeof raw !== 'string') return bad('That email address does not look right.');
+  const e = raw.trim().toLowerCase();
+  if (e && !emailOk(e)) return bad('That email address does not look right.');
+  if (e) {
+    if (String(target.email || '').toLowerCase() === e) return bad('That is already your first email.');
+    const taken = await env.DB.prepare('SELECT id FROM users WHERE id <> ? AND (lower(email) = ? OR lower(email2) = ?) LIMIT 1').bind(target.id, e, e).first();
+    if (taken) return bad('That address is already on another sign-in.');
+  }
+  // The same check again inside the write, so two saves at the same moment cannot both take one address.
+  const w = await env.DB.prepare('UPDATE users SET google_sub2 = CASE WHEN email2 IS ? THEN google_sub2 ELSE NULL END, email2 = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM users o WHERE o.id <> ? AND (lower(o.email) = ? OR lower(o.email2) = ?))').bind(e || null, e || null, target.id, target.id, e, e).run();
+  if (!(w.meta && w.meta.changes > 0)) return bad('That address is already on another sign-in.');
+  return json({ ok: true, email2: e || null });
+}
+async function setMySecondEmail(env, user, req) {
+  if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
+  const b = await readJson(req);
+  const cred = await env.DB.prepare('SELECT * FROM credentials WHERE user_id = ?').bind(user.id).first();
+  const cp = await currentPwProblem(env, user, cred, b.current); if (cp) return cp;
+  const me = await env.DB.prepare('SELECT id, email FROM users WHERE id = ?').bind(user.id).first();
+  const r = await saveSecondEmail(env, me, b.email);
+  if (r.status === 200) await log(env, user.login_id, 'email2_set', 'user', user.id);
+  return r;
+}
 async function setSeenRelease(env, user, req) {
   if (user.claude) return bad('Not allowed.', 403);
   const b = await readJson(req);
@@ -351,8 +377,14 @@ async function adminSetEmail(env, user, req) {
   const b = await readJson(req);
   const e = String(b.email || '').trim().toLowerCase();
   if (e && !emailOk(e)) return bad('That email address does not look right.');
-  const t = await env.DB.prepare('SELECT id, login_id FROM users WHERE login_id = ?').bind(String(b.login_id || '').toLowerCase()).first();
+  const t = await env.DB.prepare('SELECT id, login_id, role, email FROM users WHERE login_id = ?').bind(String(b.login_id || '').toLowerCase()).first();
   if (!t) return bad('No such user.', 404);
+  if (b.second) {
+    if (t.role !== 'founder') return bad('Only a founder can have a second Google email.');
+    const r = await saveSecondEmail(env, t, b.email || '');
+    if (r.status === 200) await log(env, user.login_id, 'email2_set_by_dev', 'user', t.id);
+    return r;
+  }
   await env.DB.prepare('UPDATE users SET email = ?, google_sub = NULL WHERE id = ?').bind(e || null, t.id).run();
   await log(env, user.login_id, 'email_set_by_dev', 'user', t.id);
   return json({ ok: true });
@@ -3650,10 +3682,10 @@ async function googleCallback(env, req, url) {
     await log(env, 'google', 'google_failed', 'user', null, scrub(e && e.message, [code, env.GOOGLE_CLIENT_SECRET]));
     return back('failed');
   }
-  const cols = 'SELECT u.id, u.login_id, u.name, u.role, u.client_id, u.active, u.email, u.google_sub, c.locked_until FROM users u JOIN credentials c ON c.user_id = u.id';
+  const cols = 'SELECT u.id, u.login_id, u.name, u.role, u.client_id, u.active, u.email, u.google_sub, u.email2, u.google_sub2, c.locked_until FROM users u JOIN credentials c ON c.user_id = u.id';
   const [bySub, byEmail] = await Promise.all([
-    env.DB.prepare(cols + ' WHERE u.google_sub = ?').bind(claims.sub).first(),
-    env.DB.prepare(cols + ' WHERE lower(u.email) = ?').bind(claims.email).all()]);
+    env.DB.prepare(cols + ' WHERE u.google_sub = ? OR u.google_sub2 = ?').bind(claims.sub, claims.sub).first(),
+    env.DB.prepare(cols + ' WHERE lower(u.email) = ? OR lower(u.email2) = ?').bind(claims.email, claims.email).all()]);
   const pick = chooseUser(claims, { bySub, byEmail: byEmail.results }, Date.now());
   if (pick.refusal) {
     await log(env, 'google', 'login_failed', 'user', null, 'google, ' + pick.refusal);
@@ -3661,7 +3693,7 @@ async function googleCallback(env, req, url) {
   }
   const u = pick.user;
   if (pick.pin) {
-    const r = await env.DB.prepare('UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL').bind(claims.sub, u.id).run();
+    const r = await env.DB.prepare(pick.slot === 2 ? 'UPDATE users SET google_sub2 = ? WHERE id = ? AND google_sub2 IS NULL' : 'UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL').bind(claims.sub, u.id).run();
     if (!(r.meta && r.meta.changes > 0)) return back('nolink');
     await log(env, u.login_id, 'google_linked', 'user', u.id);
   }
@@ -3925,7 +3957,7 @@ async function route(req, env, ctx) {
     }
     if (!user) return bad('Sign in first.', 401);
     let m;
-    if (api === '/me' && method === 'GET') { const ck = user.claude ? null : await renewSession(env, req).catch(() => null); return json({ id: user.id, name: ownerOf(user), full_name: user.name, login_id: user.login_id, role: user.role, is_dev: !!user.is_dev, totp_enabled: !!user.totp_enabled, recovery_left: user.claude ? 0 : await recoveryLeft(env, user.id), ...(user.claude ? { email: null, seen_release: null } : (await env.DB.prepare('SELECT email, seen_release, avatar_v FROM users WHERE id = ?').bind(user.id).first()) || {}) }, 200, ck ? { 'set-cookie': ck } : {}); }
+    if (api === '/me' && method === 'GET') { const ck = user.claude ? null : await renewSession(env, req).catch(() => null); return json({ id: user.id, name: ownerOf(user), full_name: user.name, login_id: user.login_id, role: user.role, is_dev: !!user.is_dev, totp_enabled: !!user.totp_enabled, recovery_left: user.claude ? 0 : await recoveryLeft(env, user.id), ...(user.claude ? { email: null, seen_release: null } : (await env.DB.prepare('SELECT email, email2, seen_release, avatar_v FROM users WHERE id = ?').bind(user.id).first()) || {}) }, 200, ck ? { 'set-cookie': ck } : {}); }
     if (api === '/logout' && method === 'POST') return logout(env, req);
     if (api === '/password' && method === 'POST') return changePassword(env, user, req);
     if (api === '/2fa/setup' && method === 'POST') return twofaSetup(env, user, req);
@@ -3933,6 +3965,7 @@ async function route(req, env, ctx) {
     if (api === '/2fa/recovery' && method === 'POST') return recoveryNew(env, user, req);
     if (api === '/2fa/forget-devices' && method === 'POST') return forgetDevices(env, user);
     if (api === '/me/email' && method === 'POST') return setMyEmail(env, user, req);
+    if (api === '/me/email2' && method === 'POST') return setMySecondEmail(env, user, req);
     if (api === '/me/seen' && method === 'POST') return setSeenRelease(env, user, req);
     // 1.9.10: button keys for Save to UNS. Founders only, never Claude.
     if (api === '/save-keys' || api.startsWith('/save-keys/')) {

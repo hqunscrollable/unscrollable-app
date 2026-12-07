@@ -83,3 +83,23 @@ test('chooseUser: a client with a real client tie may sign in', () => {
 test('chooseUser: the same email on a founder and a client is refused, nobody is guessed', () => {
   assert.deepEqual(chooseUser(claims, { bySub: null, byEmail: [u(), u({ id: 'u2', role: 'client', client_id: 'cl_1' })] }, NOW), { refusal: 'nolink' });
 });
+
+// 1.9.29: a second Google address for the same person. Each address pins its own Google id.
+const two = (o) => u({ email2: 'ali.second@example.com', google_sub2: null, ...o });
+const claims2 = { sub: 'S2', email: 'ali.second@example.com', name: 'Ali' };
+test('second address: finds the person and pins in the second place', () => {
+  const p = two({ google_sub: 'S1' });
+  assert.deepEqual(chooseUser(claims2, { bySub: null, byEmail: [p] }, NOW), { user: p, pin: true, slot: 2 });
+});
+test('second address: the first address still pins in the first place', () => {
+  const p = two({ google_sub2: 'S2' });
+  assert.deepEqual(chooseUser(claims, { bySub: null, byEmail: [p] }, NOW), { user: p, pin: true });
+});
+test('second address: pinned to one Google id, another id with that address is refused', () => {
+  assert.deepEqual(chooseUser(claims2, { bySub: null, byEmail: [two({ google_sub2: 'OTHER' })] }, NOW), { refusal: 'nolink' });
+});
+test('second address: refused for a switched-off, locked or shared one', () => {
+  assert.deepEqual(chooseUser(claims2, { bySub: null, byEmail: [two({ active: 0 })] }, NOW), { refusal: 'nolink' });
+  assert.deepEqual(chooseUser(claims2, { bySub: null, byEmail: [two({ locked_until: '2026-12-01T10:30:00.000Z' })] }, NOW), { refusal: 'locked' });
+  assert.deepEqual(chooseUser(claims2, { bySub: null, byEmail: [two(), u({ id: 'u2', email: 'ali.second@example.com' })] }, NOW), { refusal: 'nolink' });
+});

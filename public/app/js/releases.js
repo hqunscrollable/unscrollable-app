@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.29', date: '8 Dec 2026', title: 'A second Google email for signing in',
+    what: 'A founder can now keep two Google accounts on one sign-in.',
+    does: 'Continue with Google works with either address and opens the same account. Password reset links still go to the first email.',
+    friction: 'No more signing out of one Google account to get into UNS.',
+    where: 'My account, the email card, Second Google email.' },
   { v: '1.9.28.1', date: '7 Dec 2026', title: 'Save to UNS fills in the whole post',
     what: 'If you saved the numbers first, UNS kept only the first lines of the post. Save to UNS now replaces them with the whole text.',
     does: 'On LinkedIn, open the post and press Save to UNS. The full text takes the place of the short start. Text you wrote or edited in UNS is left alone.',

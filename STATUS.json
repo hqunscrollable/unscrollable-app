@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-07",
   "live": "1.9.28.1",
-  "built": "1.9.28.1",
+  "built": "1.9.29",
   "next": "Phase 4",
   "pending_on_pc": [
     "[main] 1.9.28 is LIVE (7 Dec 2026, version bcb8df30, migration 0036 applied, backup uns-app-20261207-2013-pre-1.9.28.sql on E:): Approvals for things that are not posts, all planned comments slide in the post preview, home screen icon on the private link pages. To do: open Katarzyna in Clients, Approvals, add her About text, email signature and 3 emails, then Send to the client. Ask her to remove the old home screen shortcut and add her link again.",
@@ -743,7 +743,8 @@
       "date": "2026-10-30",
       "text": "Eye icon, recovery codes, remember this device."
     },
-    "[main] 1.9.28.1 deployed (7 Dec 2026, version a056aa2a). No migration. Database backup uns-app-20261207-2340-pre-1.9.28.1.sql on E: first. Tabish said yes in the room. Live check: new app files served, API refuses without login."
+    "[main] 1.9.28.1 deployed (7 Dec 2026, version a056aa2a). No migration. Database backup uns-app-20261207-2340-pre-1.9.28.1.sql on E: first. Tabish said yes in the room. Live check: new app files served, API refuses without login.",
+    "[main] 1.9.29 built (8 Dec 2026): a founder can have a second Google email for signing in (Ali asked via Tabish). Password reset stays on the first email. Migration 0037_second_google."
   ],
   "known_issues": []
 }

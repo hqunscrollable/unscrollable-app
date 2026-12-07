@@ -157,6 +157,61 @@ ok('changing the email clears the pinned Google id', chg.s === 200 && rows[0].go
 r = await flow({ email: mail('ga'), sub: 'gsub-a-' + run }); ok('the old email no longer signs in', hash(r) === 'g=nolink', r);
 r = await flow({ email: mail('ga2'), sub: 'gsub-a2-' + run }); ok('the new email signs in and pins a new Google id', r.s === 302 && !!r.session, r);
 
+// ---- 1.9.29: a second Google address for one person (sign-in only)
+const S = await person('gs' + run, 'founder', mail('gs1'));
+const sc = (await login(S.login)).cookie;
+const set2 = (cookie, email, current = PW, extra) => call(cookie, 'POST', '/me/email2', { email, current }, extra);
+const row2 = () => sqlRows("SELECT email, email2, google_sub, google_sub2 FROM users WHERE id = '" + S.id + "'")[0];
+r = await set2('', mail('gs2')); ok('second: no login is 401', r.s === 401, r.s);
+r = await set2(sc, mail('gs2'), 'wrong-password-123'); ok('second: a wrong password changes nothing', r.s >= 400 && row2().email2 === null, [r.s, row2()]);
+r = await set2((await login(T.login)).cookie, mail('gs2')); ok('second: a contractor is 403', r.s === 403, r.s);
+const clientCookie = (await flow({ email: mail('gc'), sub: 'gsub-c-' + run })).session;
+r = await set2(clientCookie, mail('gs2')); ok('second: a client is refused', [401, 403, 404].includes(r.s), r.s);
+const cl2 = (await call(tab, 'POST', '/admin/claude-token', { minutes: 30, write: true })).j.token;
+let rr = await fetch(B + '/app/api/me/email2', { method: 'POST', headers: { 'content-type': 'application/json', 'x-uns': '1', authorization: 'Bearer ' + cl2 }, body: JSON.stringify({ email: mail('gs2'), current: PW }) });
+ok('second: a Claude token is 403', rr.status === 403, rr.status);
+await call(tab, 'POST', '/admin/claude-token/revoke');
+rr = await fetch(B + '/app/api/me/email2', { method: 'POST', headers: { 'content-type': 'application/json', cookie: sc }, body: JSON.stringify({ email: mail('gs2'), current: PW }) });
+ok('second: no x-uns header is 403', rr.status === 403, rr.status);
+rr = await fetch(B + '/app/api/me/email2', { method: 'POST', headers: { 'content-type': 'application/json', 'x-uns': '1', origin: 'https://evil.example', cookie: sc }, body: JSON.stringify({ email: mail('gs2'), current: PW }) });
+ok('second: a foreign origin is 403', rr.status === 403, rr.status);
+for (const junk of ['nope', '<script>alert(1)</script>@x.com', 'a'.repeat(5000) + '@example.com', { a: 1 }]) { r = await set2(sc, junk); ok('second: junk "' + String(junk).slice(0, 12) + '" is 400', r.s === 400 && row2().email2 === null, [r.s, row2()]); }
+r = await set2(sc, mail('gs1').toUpperCase()); ok('second: the same as the first address is refused', r.s === 400, r.s);
+r = await set2(sc, mail('gt')); ok('second: an address on another person is refused', r.s === 400 && row2().email2 === null, r.s);
+r = await set2(sc, ' ' + mail('gs2').toUpperCase() + ' '); ok('second: saved, trimmed and lower case', r.s === 200 && row2().email2 === mail('gs2'), [r.s, row2()]);
+r = await set2(sc, mail('gs2')); ok('second: saving it again is fine', r.s === 200, r.s);
+r = await call(sc, 'GET', '/me'); ok('second: /me shows it', r.j.email2 === mail('gs2'), r.j);
+r = await flow({ email: mail('gs1'), sub: 'gsub-s1-' + run }); ok('second: the first address signs in', r.s === 302 && !!r.session, r);
+r = await flow({ email: mail('gs2'), sub: 'gsub-s2-' + run }); ok('second: the second address signs in too', r.s === 302 && !!r.session, r);
+r = await call(r.session, 'GET', '/me'); ok('second: as the same person', r.j.login_id === S.login, r.j);
+ok('second: each address has its own Google id', row2().google_sub === 'gsub-s1-' + run && row2().google_sub2 === 'gsub-s2-' + run, row2());
+r = await flow({ email: mail('gs1'), sub: 'gsub-s1-' + run }); ok('second: the first still works after that', !!r.session, r);
+r = await flow({ email: mail('gs2'), sub: 'gsub-s2-' + run }); ok('second: and the second again', !!r.session, r);
+r = await flow({ email: mail('gs2'), sub: 'gsub-evil2-' + run }); ok('second: a different Google id with that address is refused', hash(r) === 'g=nolink' && !r.session, r);
+await call(sc, 'POST', '/me/email', { current: PW, email: mail('gs3') });
+ok('second: changing the first address keeps the second', row2().email2 === mail('gs2') && row2().google_sub2 === 'gsub-s2-' + run && row2().google_sub === null, row2());
+r = await set2(sc, ''); ok('second: removing it clears the address and its Google id', r.s === 200 && row2().email2 === null && row2().google_sub2 === null, [r.s, row2()]);
+r = await flow({ email: mail('gs2'), sub: 'gsub-s2-' + run }); ok('second: a removed address no longer signs in', hash(r) === 'g=nolink' && !r.session, r);
+// the developer can set it for someone else (that is how it is added for a person who only uses Google)
+r = await call(tab, 'POST', '/admin/user-email', { login_id: S.login, email: mail('gs4'), second: true });
+ok('second: the developer can set it for a founder, the first stays', r.s === 200 && row2().email2 === mail('gs4') && row2().email === mail('gs3'), [r.s, row2()]);
+r = await call(tab, 'POST', '/admin/user-email', { login_id: T.login, email: mail('gs5'), second: true });
+ok('second: not for a contractor', r.s === 400, r.s);
+r = await call(sc, 'POST', '/admin/user-email', { login_id: 'tabish', email: mail('gs6'), second: true });
+ok('second: another founder cannot set it for someone else', r.s === 403, r.s);
+sql("UPDATE users SET role = 'contractor' WHERE id = '" + S.id + "'");
+r = await flow({ email: mail('gs4'), sub: 'gsub-s4-' + run }); ok('second: stops working if the person is no longer a founder', hash(r) === 'g=nolink' && !r.session, r);
+sql("UPDATE users SET role = 'founder' WHERE id = '" + S.id + "'");
+
+const P = [await person('gp1' + run, 'founder', mail('gp1')), await person('gp2' + run, 'founder', mail('gp2'))];
+const pc = [(await login(P[0].login)).cookie, (await login(P[1].login)).cookie];
+for (let i = 0; i < 5; i++) {
+  await Promise.all(pc.map((c) => set2(c, mail('race' + i))));
+  const n = sqlRows("SELECT id FROM users WHERE email2 = '" + mail('race' + i) + "'").length;
+  ok('second: two people saving one address at once, only one gets it (' + i + ')', n === 1, n);
+  await Promise.all(pc.map((c) => set2(c, '')));
+}
+
 // ---- injected text never becomes markup: the login page only shows fixed messages
 const page = await (await fetch(B + '/app/login.js')).text();
 ok('login page: only fixed Google messages, never text from the URL', /G_MSG\[gm\[1\]\]/.test(page) && !/innerHTML/.test(page.split('Sign in with Google')[1] || ''), 'login.js');

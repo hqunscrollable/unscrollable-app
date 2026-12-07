@@ -68,16 +68,20 @@ const roleOk = (u) => TEAM.includes(u.role) && (u.role !== 'client' || !!u.clien
  * First time: the email finds the user and the Google id is pinned to them, so a later email swap cannot hand the account over.
  */
 export function chooseUser(claims, { bySub, byEmail }, now = Date.now()) {
-  let user = null, pin = false;
-  if (bySub) user = bySub;
+  let user = null, pin = false, second = false;
+  if (bySub) { user = bySub; second = bySub.google_sub !== claims.sub && bySub.google_sub2 === claims.sub; }
   else {
     const list = (byEmail || []).filter((x) => x && x.active && roleOk(x));
     if (list.length !== 1) return { refusal: 'nolink' };
     user = list[0];
-    if (user.google_sub && user.google_sub !== claims.sub) return { refusal: 'nolink' };
-    pin = !user.google_sub;
+    const is = (e) => String(e || '').toLowerCase() === claims.email;
+    second = !is(user.email) && is(user.email2);
+    const pinned = second ? user.google_sub2 : user.google_sub;
+    if (pinned && pinned !== claims.sub) return { refusal: 'nolink' };
+    pin = !pinned;
   }
   if (!user.active || !roleOk(user)) return { refusal: 'nolink' };
+  if (second && user.role !== 'founder') return { refusal: 'nolink' };   // the second address is for founders only
   if (user.locked_until && ms(user.locked_until) > now) return { refusal: 'locked' };
-  return { user, pin };
+  return second ? { user, pin, slot: 2 } : { user, pin };
 }
