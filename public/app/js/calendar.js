@@ -181,7 +181,8 @@
     var h = '<div class="card tight stack" style="gap:10px;margin:10px 0;border-color:var(--brand)"><div class="row" style="justify-content:space-between"><b>' + (log ? 'Log a post that is already live' : 'Schedule a post') + '</b><button type="button" class="btn sm" data-act="calpostx">Close</button></div>'
       + (f.added ? '<div class="banner">' + esc(f.added) + ' Add another for this day, or close.</div>' : '')
       + '<div class="cal-form"><label class="f">Whose post<select id="pf_who">' + whoseOpts(f.who) + '</select></label>' + inputF('Time', 'pf_time', f.time, 'type="time"')
-      + '<label class="f">Funnel stage<select id="pf_stage">' + opts([['', 'No stage']].concat(K.STAGES), f.stage || '') + '</select></label>';
+      + '<label class="f">Funnel stage<select id="pf_stage">' + opts([['', 'No stage']].concat(K.STAGES), f.stage || '') + '</select></label>'
+      + '<label class="f">Pillar<select id="pf_pillar">' + pillarOpts(f.who, f.pillar) + '</select></label>';
     if (log) h += '<div class="w">' + inputF('LinkedIn link of the post', 'pf_url', f.url, 'type="url" placeholder="https://www.linkedin.com/posts/..." autocomplete="off"') + '</div>';
     h += '<div class="w">' + inputF('Title (for us' + (log ? ', optional' : '') + ')', 'pf_title', f.title, 'maxlength="160" autocomplete="off"') + '</div>'
       + '<div class="w"><label class="f">Post text (optional)<textarea id="pf_body" rows="4" maxlength="3000">' + esc(f.body || '') + '</textarea></label></div></div>'
@@ -190,12 +191,21 @@
     h += '</div><div class="sm mut">' + (log ? 'The LinkedIn file brings the link, date, time and every number in one go. On LinkedIn open the post, press View analytics, then Export.' : 'Our own posts go straight to Scheduled. A client post starts as a draft and still needs the client\'s yes.') + '</div></div>';
     return h;
   }
-  function pfRead() { var f = C.pform; if (!f) return; ['who', 'time', 'url', 'title', 'body', 'stage'].forEach(function (k) { var e = document.getElementById('pf_' + k); if (e) f[k] = e.value; }); }
+  /* 1.9.30: the pillars of whoever the post is for */
+  function pillarOpts(who, cur) {
+    var list = ((C.data && C.data.pillars) || []).filter(function (x) { return x.owner_key === who; });
+    return opts([['', list.length ? 'No pillar' : 'No pillars yet']].concat(list.map(function (x) { return [x.id, x.name]; })), cur || '');
+  }
+  document.addEventListener('change', function (e) {
+    if (!e.target || e.target.id !== 'pf_who') return;
+    var s = document.getElementById('pf_pillar'); if (s) s.innerHTML = pillarOpts(e.target.value, '');
+  });
+  function pfRead() { var f = C.pform; if (!f) return; ['who', 'time', 'url', 'title', 'body', 'stage', 'pillar'].forEach(function (k) { var e = document.getElementById('pf_' + k); if (e) f[k] = e.value; }); }
   function whoBody(v) { return v.indexOf('c:') === 0 ? { client_id: v.slice(2) } : v.indexOf('f:') === 0 ? { for_founder: v.slice(2) } : null; }
   function defaultWho() { var w = C.owner === 'Me' ? ME.name : C.owner; return PEOPLE.indexOf(w) >= 0 ? 'f:' + w : (PEOPLE.indexOf(ME.name) >= 0 ? 'f:' + ME.name : ''); }
   function pfDone(msg) {
     var f = C.pform; C.saving = false;
-    C.pform = { mode: f.mode, date: f.date, who: f.who, stage: f.stage, time: '', url: '', title: '', body: '', added: msg };
+    C.pform = { mode: f.mode, date: f.date, who: f.who, stage: f.stage, pillar: f.pillar, time: '', url: '', title: '', body: '', added: msg };
     return refresh().then(function () { U.toast(msg); });
   }
   A_post();
@@ -209,11 +219,14 @@
       C.saving = true;
       if (f.mode === 'log') {
         api('POST', '/posts/log', Object.assign({ url: (f.url || '').trim(), date: f.date, time: f.time || null, tz: 'Asia/Karachi', title: (f.title || '').trim() || null, body: f.body || '' }, who))
-          .then(function (r) { return f.stage && r && r.id ? api('PATCH', '/posts/' + r.id, { stage: f.stage }) : null; })
+          .then(function (r) {
+            var tag = {}; if (f.stage) tag.stage = f.stage; if (f.pillar) tag.pillar_id = f.pillar;
+            return (f.stage || f.pillar) && r && r.id ? api('PATCH', '/posts/' + r.id, tag) : null;
+          })
           .then(function () { return pfDone('Post logged.'); }).catch(fail);
         return;
       }
-      var b = Object.assign({ title: (f.title || '').trim() || 'Post for ' + shortDay(f.date), body: f.body || '', scheduled_date: f.date, post_time: f.time || null, tz: 'Asia/Karachi', stage: f.stage || null }, who);
+      var b = Object.assign({ title: (f.title || '').trim() || 'Post for ' + shortDay(f.date), body: f.body || '', scheduled_date: f.date, post_time: f.time || null, tz: 'Asia/Karachi', stage: f.stage || null, pillar_id: f.pillar || null }, who);
       api('POST', '/posts', b).then(function (r) { return who.for_founder ? api('PATCH', '/posts/' + r.id, { status: 'scheduled' }) : null; })
         .then(function () { return pfDone(who.for_founder ? 'Post scheduled.' : 'Draft added. Send it to the client for approval from Posts.'); }).catch(fail);
     };

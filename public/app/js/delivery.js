@@ -94,6 +94,12 @@
   function refOf(p) { return p.ref || 'PO-????'; }
   function ownerName(p) { return p.client_id ? (clientName(p.client_id) || 'Client') : (p.for_founder || ''); }
   function ownerVal(p) { return p.client_id ? 'c:' + p.client_id : p.for_founder ? 'f:' + p.for_founder : ''; }
+  /* 1.9.30: the pillars of whoever the post belongs to. For us only, the client never sees them. */
+  function pillarOpts(key, cur) {
+    var list = ((D.data && D.data.pillars) || []).filter(function (x) { return x.owner_key === key; });
+    return opts([['', list.length ? 'No pillar' : 'No pillars yet']].concat(list.map(function (x) { return [x.id, x.name]; })), cur || '');
+  }
+  function pillarBox(key, cur) { return '<label class="f">Pillar<select id="p_pillar" data-owner="' + esc(key) + '">' + pillarOpts(key, cur) + '</select></label>'; }
   function ownerOpts(sel) {
     var cl = D.data.clients.map(function (c) { return [('c:' + c.id), c.name]; });
     return '<option value="">Choose whose post it is</option>' + (cl.length ? '<optgroup label="Clients">' + opts(cl, sel) + '</optgroup>' : '') + '<optgroup label="Our own posts">' + opts(PEOPLE.map(function (n) { return ['f:' + n, n]; }), sel) + '</optgroup>';
@@ -192,7 +198,7 @@
       visual: function () { return sec('visual', 'Visual', filesBlock(f)); },
       details: function () {
         return sec('details', 'Details', '<div class="dv-form"><div class="w"><label class="f">Whose post<select id="p_owner"' + dis + '>' + ownerOpts(f.id ? ownerVal(f) : (f.sel || '')) + '</select></label></div>'
-          + '<label class="f">Post type<select id="p_type">' + opts(PTYPES, f.post_type || 'text') + '</select></label><label class="f">Who writes it<select id="p_writer">' + opts(PEOPLE, f.owner || ME.name) + '</select></label><label class="f">Funnel stage<select id="p_stage">' + opts(STAGE_OPTS, f.stage || '') + '</select></label>'
+          + '<label class="f">Post type<select id="p_type">' + opts(PTYPES, f.post_type || 'text') + '</select></label><label class="f">Who writes it<select id="p_writer">' + opts(PEOPLE, f.owner || ME.name) + '</select></label><label class="f">Funnel stage<select id="p_stage">' + opts(STAGE_OPTS, f.stage || '') + '</select></label>' + pillarBox(f.id ? ownerVal(f) : (f.sel || ''), f.pillar_id)
           + inp('Publish date', 'p_date', f.scheduled_date, 'type="date"' + dis) + inp('Time', 'p_time', f.post_time, 'type="time"' + dis)
           + '<label class="f w">Time zone<select id="p_tz"' + dis + '>' + opts(ZONES, f.tz || '') + '</select></label>'
           + (isNew ? '<div class="w"><label class="f">First comment (optional: you paste it under the post once it is live)<textarea id="p_fc" rows="2" maxlength="1250">' + esc(f.first_comment || '') + '</textarea></label></div>' : '') + '</div>'
@@ -200,7 +206,7 @@
           + (isNew ? '<div class="sm mut" style="margin-top:10px">Add the post first, then its images, comments and next step.</div>' : ''));
       },
       summary: function () {
-        return sec('summary', 'Details', '<div class="dv-sum">' + esc(E ? E.summary(f, name) : name) + '</div><div class="dv-form"><label class="f">Post type<select id="p_type">' + opts(PTYPES, f.post_type || 'text') + '</select></label><label class="f">Who writes it<select id="p_writer">' + opts(PEOPLE, f.owner || ME.name) + '</select></label><label class="f">Funnel stage<select id="p_stage">' + opts(STAGE_OPTS, f.stage || '') + '</select></label></div>'
+        return sec('summary', 'Details', '<div class="dv-sum">' + esc(E ? E.summary(f, name) : name) + '</div><div class="dv-form"><label class="f">Post type<select id="p_type">' + opts(PTYPES, f.post_type || 'text') + '</select></label><label class="f">Who writes it<select id="p_writer">' + opts(PEOPLE, f.owner || ME.name) + '</select></label><label class="f">Funnel stage<select id="p_stage">' + opts(STAGE_OPTS, f.stage || '') + '</select></label>' + pillarBox(ownerVal(f), f.pillar_id) + '</div>'
           /* 1.9.12.1: remove a live post from UNS (a copy, a test). LinkedIn keeps it. */
           + '<div class="dv-del">' + (f.confirmLiveDel ? '<span class="sm">Remove this post from UNS, with its numbers and notes? It stays on LinkedIn.</span><button type="button" class="btn sm" data-act="dvplivedel"' + (D.saving ? ' disabled' : '') + '>Yes, remove it from UNS</button><button type="button" class="btn sm" data-act="dvplivekeep">Keep it</button>'
             : '<button type="button" class="btn sm" data-act="dvplivedelask">Remove from UNS</button><span class="sm mut">For a copy or a test. It stays on LinkedIn.</span>') + '</div>');
@@ -592,7 +598,7 @@
   };
   function saveLive(id) {
     var f = D.post; if (!f || f.id !== id || f.status !== 'published') return;
-    var b = {}, now = { title: val('p_title').trim(), body: val('p_body'), post_type: val('p_type'), owner: val('p_writer'), stage: val('p_stage') }, last = f.liveSaved || {};
+    var b = {}, now = { title: val('p_title').trim(), body: val('p_body'), post_type: val('p_type'), owner: val('p_writer'), stage: val('p_stage'), pillar_id: val('p_pillar') }, last = f.liveSaved || {};
     Object.keys(now).forEach(function (k) { if (now[k] !== (k in last ? last[k] : f['_' + k + '0'])) b[k] = now[k]; });
     if (!b.title && 'title' in b) { savedNote('A title is needed.'); return; }
     if (!Object.keys(b).length) return;
@@ -610,13 +616,13 @@
   }
   document.addEventListener('input', function (e) {
     var el = e.target, f = D.post; if (!el || !el.id || !f || !f.id || f.status !== 'published') return;
-    if (/^p_(title|body|type|writer|stage)$/.test(el.id)) later('live', 900, function () { saveLive(f.id); });
+    if (/^p_(title|body|type|writer|stage|pillar)$/.test(el.id)) later('live', 900, function () { saveLive(f.id); });
     else if (el.id === 'tk_note') { f.takeaway = el.value; later('tk', 900, function () { saveTakeaway(f.id); }); }
     else if (/^nb_(impressions|reactions|comments|reposts|saves)$/.test(el.id)) later('nb', 900, function () { saveNumbers(f.id); });
   });
   document.addEventListener('change', function (e) {   /* selects fire change, not always input */
     var el = e.target, f = D.post; if (!el || !f || !f.id || f.status !== 'published') return;
-    if (el.id === 'p_type' || el.id === 'p_writer' || el.id === 'p_stage') later('live', 50, function () { saveLive(f.id); });
+    if (el.id === 'p_type' || el.id === 'p_writer' || el.id === 'p_stage' || el.id === 'p_pillar') later('live', 50, function () { saveLive(f.id); });
   });
 
   U.acts.dvnbpick = function () { var i = document.getElementById('nb_file'); if (i) i.click(); };
@@ -660,7 +666,7 @@
       .then(function () { D.saving = false; U.toast('Numbers read from the LinkedIn file.'); return loadVersions(id); }).catch(fail);
   });
 
-  function openPost(p) { D.post = Object.assign({}, p, { versions: null, _title0: p.title, _body0: p.body, _post_type0: p.post_type || 'text', _owner0: p.owner, _stage0: p.stage || '', liveSaved: null }); D.cmp = null; D.approving = false; }
+  function openPost(p) { D.post = Object.assign({}, p, { versions: null, _title0: p.title, _body0: p.body, _post_type0: p.post_type || 'text', _owner0: p.owner, _stage0: p.stage || '', _pillar_id0: p.pillar_id || '', liveSaved: null }); D.cmp = null; D.approving = false; }
   function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; D.post.files = r.files || []; D.post.comment_plan = r.comment_plan || []; D.post.numbers = r.numbers || null; D.post.readings = r.readings || []; D.cp = null; U.render(); } }).catch(function () {}); }
   U.acts.dvpopen = function (el) { var id = el.getAttribute('data-id'), p = D.data.posts.filter(function (x) { return x.id === id; })[0]; if (!p) return; openPost(p); U.render(); window.scrollTo(0, 0); loadVersions(id); };
   U.acts.dvpclose = function () { D.post = null; D.cmp = null; D.approving = false; U.render(); };
@@ -670,6 +676,9 @@
     var t = e.target; if (!t || !D.post || !t.id || t.id.indexOf('p_') !== 0) return;
     var f = D.post, has = function (id) { return !!document.getElementById(id); };
     f.body = val('p_body'); if (has('p_fc')) f.first_comment = val('p_fc'); if (has('p_type')) f.post_type = val('p_type'); if (has('p_stage')) f.stage = val('p_stage'); f.title = val('p_title');
+    var pb = document.getElementById('p_pillar');
+    if (pb && has('p_owner') && pb.getAttribute('data-owner') !== val('p_owner')) { pb.setAttribute('data-owner', val('p_owner')); pb.innerHTML = pillarOpts(val('p_owner'), ''); }
+    if (pb) f.pillar_id = pb.value;
     if (has('p_date')) f.scheduled_date = val('p_date'); if (has('p_time')) f.post_time = val('p_time'); if (has('p_tz')) f.tz = val('p_tz'); f.owner = val('p_writer') || f.owner;
     var sel0 = has('p_owner') ? val('p_owner') : (f.sel || ''); f.sel = sel0;
     var sr = document.getElementById('p_srcrow'); if (sr) sr.style.display = sel0.indexOf('c:') === 0 ? '' : 'none';
@@ -680,7 +689,7 @@
     if (key !== D.prevKey) mountPreview(); else if (window.UNSFeed) [].forEach.call(document.querySelectorAll('#p_prev .uf-card'), function (c) { window.UNSFeed.setText(c, f.body, openQuotes(f)); });
   });
   function pform() {
-    var sel = val('p_owner'), b = { title: val('p_title').trim(), body: val('p_body'), post_type: val('p_type'), owner: val('p_writer'), stage: val('p_stage') || null, scheduled_date: val('p_date') || null, post_time: val('p_time') || null, tz: val('p_tz') || null, };
+    var sel = val('p_owner'), b = { title: val('p_title').trim(), body: val('p_body'), post_type: val('p_type'), owner: val('p_writer'), stage: val('p_stage') || null, pillar_id: val('p_pillar') || null, scheduled_date: val('p_date') || null, post_time: val('p_time') || null, tz: val('p_tz') || null, };
     if (document.getElementById('p_fc')) b.first_comment = val('p_fc') || null;
     if (sel.indexOf('c:') === 0) { b.client_id = sel.slice(2); b.for_founder = null; } else if (sel.indexOf('f:') === 0) { b.for_founder = sel.slice(2); b.client_id = null; } else { b.client_id = null; b.for_founder = null; }
     return b;
@@ -689,6 +698,7 @@
   U.acts.dvpsave = function () {
     if (D.saving || !D.post) return; var f = D.post, b = pform();
     if (!b.client_id && !b.for_founder) { U.toast('Choose whose post it is first.'); return; }
+    if (f.id && (b.pillar_id || '') === (f._pillar_id0 || '')) delete b.pillar_id;   // untouched: leave the tag as it is
     if (!f.id) { var src = document.getElementById('p_src'); b.source = b.client_id && src && src.checked ? 'client' : 'us'; }
     D.saving = true;
     var cpRows = null;   // 1.9.5: the main Save also saves the comment plan, so edits there are never lost

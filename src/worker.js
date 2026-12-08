@@ -4,6 +4,7 @@ import {
 } from './crypto.js';
 import { notify } from './discord.js';
 import { fldStage } from './stages.js';
+import { PILLAR_COLORS, MAX_PILLARS, MIN_PILLARS, MIN_FOR_BEST, cleanPillar, parseWho, ownerKeyOf, fldPillar, weekRange, monthRange, mixOf, performanceOf } from './pillars.js';
 import { sendMail, emailOk } from './mail.js';
 import { wordDiff } from './diff.js';
 import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, imageSize, canAdd, contentDisposition } from './files.js';
@@ -792,7 +793,7 @@ async function calendarAll(env, url) {
     if (c.next_checkin && c.next_checkin >= from && c.next_checkin <= to) items.push({ kind: 'client', ref: c.id, date: c.next_checkin, title: c.name, sub: c.next_step || 'Check-in', owner: c.owner });
     if (c.pilot_end && c.pilot_end >= from && c.pilot_end <= to) items.push({ kind: 'pilot', ref: c.id, date: c.pilot_end, title: c.name, sub: 'Pilot ends', owner: c.owner });
   }
-  return json({ from, to, today, events: ev.results, items, clients: cn.results });
+  return json({ from, to, today, events: ev.results, items, clients: cn.results, pillars: (await pillarRows(env)).results });
 }
 async function eventClean(env, b, base) {
   const e = { ...base };
@@ -1448,9 +1449,84 @@ async function deliveryAll(env) {
   ]);
   const pf = (await env.DB.prepare('SELECT f.post_id, f.id, f.kind, f.mime, f.size, f.name, f.w, f.h, f.position FROM post_files f JOIN posts p ON p.id = f.post_id AND p.version = f.version ORDER BY f.position, f.created_at').all()).results;
   const byPost = {}; for (const f of pf) { const { post_id, ...rest } = f; (byPost[post_id] = byPost[post_id] || []).push(rest); }
-  return json({ today: todayStr(), posts: po.results.map((p) => ({ ...postOut(p), files: byPost[p.id] || [] })), templates: tp.results, inbox: ib.results, audits: au.results.map(a => ({ ...a, fixes: safeList(a.fixes) })), clients: cl.results });
+  return json({ today: todayStr(), posts: po.results.map((p) => ({ ...postOut(p), files: byPost[p.id] || [] })), templates: tp.results, inbox: ib.results, audits: au.results.map(a => ({ ...a, fixes: safeList(a.fixes) })), clients: cl.results, pillars: (await pillarRows(env)).results });
 }
 function safeList(s) { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; } }
+
+// ----- 1.9.30 Content pillars (founders only: the routes sit past the founders check)
+const pillarRows = (env, key) => env.DB.prepare('SELECT id, owner_key, name, covers, color FROM content_pillars' + (key ? ' WHERE owner_key = ?' : '') + ' ORDER BY created_at, rowid LIMIT 500').bind(...(key ? [key] : [])).all();
+const NOT_THEIRS = 'That pillar belongs to someone else, or it was deleted.';
+async function pillarFits(env, pillarId, key) {
+  return !!(await env.DB.prepare('SELECT 1 AS x FROM content_pillars WHERE id = ? AND owner_key = ?').bind(pillarId, key).first());
+}
+async function pillarsView(env, user, url) {
+  const me = ownerOf(user);
+  const who = parseWho(url.searchParams.get('who') || 'f:' + (OWNERS.includes(me) ? me : OWNERS[0]), OWNERS);
+  if (!who) return bad('Bad person.');
+  const date = url.searchParams.get('date') || todayStr();
+  if (!isRealDate(date)) return bad('Bad date.');
+  const [cl, counts] = await Promise.all([
+    env.DB.prepare('SELECT id, name, stage FROM clients ORDER BY name').all(),
+    env.DB.prepare('SELECT owner_key, COUNT(*) AS n FROM content_pillars GROUP BY owner_key').all()
+  ]);
+  if (who.clientId && !cl.results.some((c) => c.id === who.clientId)) return bad('Not found.', 404);
+  const n = new Map(counts.results.map((x) => [x.owner_key, x.n]));
+  const owners = OWNERS.map((o) => ({ who: 'f:' + o, name: o, client: false }))
+    .concat(cl.results.filter((c) => c.stage !== 'ended' || n.has('c:' + c.id) || c.id === who.clientId).map((c) => ({ who: 'c:' + c.id, name: c.name, client: true })))
+    .map((o) => ({ ...o, count: n.get(o.who) || 0 }));
+  const pillars = (await pillarRows(env, who.key)).results;
+  const posts = (await env.DB.prepare('SELECT p.id, p.ref_no, p.title, p.status, p.pillar_id, COALESCE(p.scheduled_date, substr(p.published_at, 1, 10)) AS day, s.impressions, s.reactions, s.comments, s.reposts FROM posts p LEFT JOIN post_stats s ON s.post_id = p.id WHERE '
+    + (who.clientId ? 'p.client_id = ?' : 'p.client_id IS NULL AND p.for_founder = ?') + ' ORDER BY day IS NULL, day DESC, p.created_at DESC LIMIT 1000').bind(who.clientId || who.founder).all()).results;
+  const ids = pillars.map((p) => p.id), wk = weekRange(date), mo = monthRange(date);
+  const loose = posts.filter((p) => !ids.includes(p.pillar_id));
+  return json({
+    today: todayStr(), date, who: who.key, owners, pillars, colors: PILLAR_COLORS, max: MAX_PILLARS, min: MIN_PILLARS, min_for_best: MIN_FOR_BEST,
+    week: mixOf(posts, ids, wk.from, wk.to), month: mixOf(posts, ids, mo.from, mo.to),
+    untagged: loose.slice(0, 20).map((p) => ({ id: p.id, ref: refLabel(p.ref_no), title: p.title, status: p.status, date: p.day })), untagged_total: loose.length,
+    performance: performanceOf(posts, ids)
+  });
+}
+const SAME_NAME = 'They already have a pillar with that name.';
+async function pillarCreate(env, user, req) {
+  const b = await readJson(req);
+  const who = parseWho(b.who, OWNERS);
+  if (!who) return bad('Choose whose pillar it is.');
+  const c = cleanPillar(b); if (c.err) return bad(c.err);
+  if (who.clientId && !(await exists(env, 'clients', who.clientId))) return bad('Client not found.', 404);
+  const pid = id('pl_'), t = nowIso();
+  let r;
+  try {
+    // one statement: the count and the insert cannot be split by another request
+    r = await env.DB.prepare('INSERT INTO content_pillars(id,owner_key,name,covers,color,created_by,created_at,updated_at) SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM content_pillars WHERE owner_key = ?) < ?')
+      .bind(pid, who.key, c.v.name, c.v.covers, c.v.color, ownerOf(user), t, t, who.key, MAX_PILLARS).run();
+  } catch (e) { if (/UNIQUE/i.test(String(e && e.message))) return bad(SAME_NAME); throw e; }
+  if (!r.meta.changes) return bad('Five pillars at most. Delete one first.');
+  await log(env, user.login_id, 'pillar_created', 'pillar', pid, c.v.name);
+  return json({ id: pid });
+}
+async function pillarUpdate(env, user, pid, req) {
+  const b = await readJson(req);
+  const c = cleanPillar(b, { partial: true }); if (c.err) return bad(c.err);
+  const keys = Object.keys(c.v);   // only name, covers and color can come out of cleanPillar
+  let r;
+  try {
+    r = await env.DB.prepare('UPDATE content_pillars SET ' + keys.map((k) => k + ' = ?').join(', ') + ', updated_at = ? WHERE id = ?').bind(...keys.map((k) => c.v[k]), nowIso(), pid).run();
+  } catch (e) { if (/UNIQUE/i.test(String(e && e.message))) return bad(SAME_NAME); throw e; }
+  if (!r.meta.changes) return bad('Not found.', 404);
+  await log(env, user.login_id, 'pillar_updated', 'pillar', pid, keys.join(','));
+  return json({ ok: true });
+}
+async function pillarDelete(env, user, pid) {
+  const cur = await env.DB.prepare('SELECT name FROM content_pillars WHERE id = ?').bind(pid).first();
+  if (!cur) return bad('Not found.', 404);
+  const r = await env.DB.batch([
+    env.DB.prepare('UPDATE posts SET pillar_id = NULL WHERE pillar_id = ?').bind(pid),
+    env.DB.prepare('DELETE FROM content_pillars WHERE id = ?').bind(pid)
+  ]);
+  if (!r[1].meta.changes) return bad('Not found.', 404);
+  await log(env, user.login_id, 'pillar_deleted', 'pillar', pid, cur.name);
+  return json({ ok: true });
+}
 
 // ----- posts
 const postOut = (p) => ({ ...p, ref: refLabel(p.ref_no), post_type: newType(p.post_type), logged: p.logged === 1 || p.logged === true });
@@ -1480,18 +1556,20 @@ function fldType(b) {
 async function postCreate(env, user, req) {
   const b = await readJson(req);
   const title = fld(b, 'title', 160), body = fld(b, 'body', 3000, false), ow = fldOwner(b), sd = fldDate(b, 'scheduled_date'), fc = fld(b, 'first_comment', 1250, false);
-  const tm = fldTime(b), tz = fldTz(b), ty = fldType(b), fo = fldFounder(b), st = fldStage(b);
+  const tm = fldTime(b), tz = fldTz(b), ty = fldType(b), fo = fldFounder(b), st = fldStage(b), pl = fldPillar(b);
   const cid = await refField(env, b, 'client_id', 'clients', 'client');
-  const err = firstErr(title, body, ow, sd, fc, tm, tz, ty, fo, cid, st); if (err) return bad(err);
+  const err = firstErr(title, body, ow, sd, fc, tm, tz, ty, fo, cid, st, pl); if (err) return bad(err);
   if (!title.has || !title.v) return bad('Title needed.');
   if (cid.v && fo.v) return bad('A post belongs to a client or to a founder, not both.');
   if (!cid.v && !fo.v) return bad('Choose whose post it is first: a client or one of us.');
+  const key = ownerKeyOf({ client_id: cid.v, for_founder: fo.v });
+  if (pl.v && !(await pillarFits(env, pl.v, key))) return bad(NOT_THEIRS);
   let source = cid.v ? 'client' : 'us';
   if ('source' in b && b.source !== null) { if (b.source !== 'client' && b.source !== 'us') return bad('Bad source.'); source = b.source; }
   const pid = id('po_'), t = nowIso(), owner = ow.has ? ow.v : ownerOf(user), text = body.has ? body.v : '';
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,scheduled_date,post_time,tz,first_comment,post_type,stage,version,ref_no,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?)')
-      .bind(pid, cid.v, fo.has ? fo.v : null, title.v, text, 'draft', owner, sd.has ? sd.v : null, tm.has ? tm.v : null, tz.has ? tz.v : null, fc.has ? fc.v : null, ty.has ? ty.v : 'text', st.has ? st.v : null, 1, ownerOf(user), t, t),
+    env.DB.prepare('INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,scheduled_date,post_time,tz,first_comment,post_type,stage,pillar_id,version,ref_no,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT id FROM content_pillars WHERE id = ? AND owner_key = ?),?,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?)')
+      .bind(pid, cid.v, fo.has ? fo.v : null, title.v, text, 'draft', owner, sd.has ? sd.v : null, tm.has ? tm.v : null, tz.has ? tz.v : null, fc.has ? fc.v : null, ty.has ? ty.v : 'text', st.has ? st.v : null, pl.v || null, key, 1, ownerOf(user), t, t),
     env.DB.prepare('INSERT INTO post_versions(post_id,n,body,at,by,source) VALUES (?,?,?,?,?,?)').bind(pid, 1, text, t, ownerOf(user), source),
     ...(fc.has && fc.v ? firstCommentStmts(env, pid, fc.v, t) : [])
   ]);
@@ -1524,8 +1602,9 @@ async function postCompare(env, pid, url) {
 // 1.9.8: a live post can still be finished: its type, title, text and who wrote it. The text changes in place, no new draft.
 async function postLiveUpdate(env, user, cur, b) {
   const problem = liveEditProblem(b); if (problem) return bad(problem, 409);
-  const title = fld(b, 'title', 160), body = fld(b, 'body', 3000, false), ty = fldType(b), ow = fldOwner(b), st = fldStage(b);
-  const err = firstErr(title, body, ty, ow, st); if (err) return bad(err);
+  const title = fld(b, 'title', 160), body = fld(b, 'body', 3000, false), ty = fldType(b), ow = fldOwner(b), st = fldStage(b), pl = fldPillar(b);
+  const err = firstErr(title, body, ty, ow, st, pl); if (err) return bad(err);
+  if (pl.v && !(await pillarFits(env, pl.v, ownerKeyOf(cur)))) return bad(NOT_THEIRS);
   if (title.has && !title.v) return bad('Title needed.');
   const set = [], vals = [], t = nowIso();
   if (title.has) { set.push('title = ?'); vals.push(title.v); }
@@ -1533,6 +1612,8 @@ async function postLiveUpdate(env, user, cur, b) {
   if (ty.has) { set.push('post_type = ?'); vals.push(ty.v); }
   if (ow.has) { set.push('owner = ?'); vals.push(ow.v); }
   if (st.has) { set.push('stage = ?'); vals.push(st.v); }
+  // written from the pillar table in the same statement, so a pillar deleted a moment ago cannot be left on a post
+  if (pl.has) { set.push('pillar_id = (SELECT id FROM content_pillars WHERE id = ? AND owner_key = ?)'); vals.push(pl.v, ownerKeyOf(cur)); }
   if (!set.length) return bad('Nothing to change.');
   set.push('updated_at = ?'); vals.push(t);
   const stmts = [env.DB.prepare('UPDATE posts SET ' + set.join(', ') + " WHERE id = ? AND status = 'published'").bind(...vals, cur.id)];
@@ -1561,9 +1642,9 @@ async function postUpdate(env, user, ctx, pid, req) {
   // 1.9.4: while Publish now is sending this post, nothing may change it (text, status, a hand-pasted link).
   if (cur.li_started_at && Date.parse(cur.li_started_at) > Date.now() - CLAIM_MINUTES * 60000) return bad('This post is going out to LinkedIn right now. Wait a minute.', 409);
   const title = fld(b, 'title', 160), body = fld(b, 'body', 3000, false), ow = fldOwner(b), sd = fldDate(b, 'scheduled_date'), url = fld(b, 'url', 300), fc = fld(b, 'first_comment', 1250, false);
-  const tm = fldTime(b), tz = fldTz(b), ty = fldType(b), fo = fldFounder(b), st = fldStage(b);
+  const tm = fldTime(b), tz = fldTz(b), ty = fldType(b), fo = fldFounder(b), st = fldStage(b), pl = fldPillar(b);
   const cid = await refField(env, b, 'client_id', 'clients', 'client');
-  const err = firstErr(title, body, ow, sd, cid, url, fc, tm, tz, ty, fo, st); if (err) return bad(err);
+  const err = firstErr(title, body, ow, sd, cid, url, fc, tm, tz, ty, fo, st, pl); if (err) return bad(err);
   const fcChanged = fc.has && (fc.v || null) !== (cur.first_comment || null);   // 1.9.5
   if (fcChanged && !PLAN_OPEN.includes(cur.status)) return bad(FROZEN_PLAN, 409);
   if (title.has && !title.v) return bad('Title needed.');
@@ -1574,6 +1655,8 @@ async function postUpdate(env, user, ctx, pid, req) {
   else if (fo.has) { newFounder = fo.v; if (fo.v) newClient = null; }
   if ((cid.has || fo.has) && newClient && newFounder) return bad('A post belongs to a client or to a founder, not both.');
   if (!newClient && !newFounder) return bad('A post must belong to a client or to one of us.');
+  const newKey = ownerKeyOf({ client_id: newClient, for_founder: newFounder });
+  if (pl.v && !(await pillarFits(env, pl.v, newKey))) return bad(NOT_THEIRS);
   // 1.9.6: our own posts need nobody's yes. Judged by who the post belongs to after this change.
   const own = !newClient && !cur.client_id;   // a client post first becomes ours as a draft, then moves on
   if (newClient && !cur.client_id && ['review', 'approved', 'scheduled'].includes(cur.status)) return bad('Move it back to Draft before it goes to a client.', 409);
@@ -1606,6 +1689,8 @@ async function postUpdate(env, user, ctx, pid, req) {
   if (tz.has) add('tz', tz.v);
   if (ty.has) add('post_type', ty.v);
   if (st.has) add('stage', st.v);
+  if (pl.has) { set.push('pillar_id = (SELECT id FROM content_pillars WHERE id = ? AND owner_key = ?)'); vals.push(pl.v, newKey); }
+  else if (newKey !== ownerKeyOf(cur)) add('pillar_id', null);   // a pillar belongs to one person: it does not travel
   if (newClient !== cur.client_id) add('client_id', newClient);
   if (newFounder !== cur.for_founder) add('for_founder', newFounder);
   if (status !== cur.status) add('status', status);
@@ -4007,6 +4092,12 @@ async function route(req, env, ctx) {
     if ((m = api.match(/^\/linkedin\/clients\/([\w]+)$/)) && method === 'DELETE') return liDisconnect(env, ctx, 'client', m[1], user.login_id);
     if (api === '/delivery' && method === 'GET') return deliveryAll(env);
     if (api === '/posts' && method === 'POST') return postCreate(env, user, req);
+    if (api === '/pillars' && method === 'GET') return pillarsView(env, user, url);
+    if (api === '/pillars' && method === 'POST') return pillarCreate(env, user, req);
+    if ((m = api.match(/^\/pillars\/([\w]+)$/))) {
+      if (method === 'PATCH') return pillarUpdate(env, user, m[1], req);
+      if (method === 'DELETE') return pillarDelete(env, user, m[1]);
+    }
     // 1.9.12: Inspiration (founders only: this is past the founders check)
     if (api === '/inspiration' && method === 'GET') return inspList(env);
     if ((m = api.match(/^\/inspiration\/([\w]+)$/))) {

@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.30', date: '8 Dec 2026', title: 'Content pillars',
+    what: 'Each person and each client can now have 3 to 5 content pillars: the things they post about, each with a name, one line and a colour. Only we see them. Clients never do.',
+    does: 'Open Pillars, pick a person or a client, add their pillars. Choose a pillar for each post next to Funnel stage, or tag the untagged ones right on the Pillars screen. You see the mix for this week and this month, and which pillar does best from the numbers on live posts. A pillar is called best once it and one other have 3 posts with numbers.',
+    friction: 'You can see at a glance if one topic is taking over, and write more of what works.',
+    where: 'Menu, Delivery, Pillars. Post editor, Details. Calendar, Schedule a post.' },
   { v: '1.9.29.1', date: '8 Dec 2026', title: 'The reminder now says why a comment did not post',
     what: 'When LinkedIn refuses an automatic comment, the app now keeps what LinkedIn answered instead of only saying no.',
     does: 'The Inbox reminder for that comment shows what LinkedIn answered. You still post the comment by hand.',

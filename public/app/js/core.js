@@ -22,7 +22,7 @@ var OWNERS=['Tabish','Ali','Mehak'];
 var POST_ST=[['draft','Draft'],['review','Sent for review'],['feedback','Feedback'],['approved','Approved'],['scheduled','Scheduled'],['published','Published']];
 var SECTIONS=[
  ['home','Today','home','Daily'],['leads','Leads','target','Daily'],['tasks','Tasks','check','Daily'],['calendar','Calendar','cal','Daily'],['analytics','Analytics','chart','Daily'],
- ['clients','Clients','users','Delivery'],['posts','Posts','file','Delivery'],['inspiration','Inspiration','bulb','Delivery'],['inbox','Inbox','inbox','Delivery'],['templates','Templates','layers','Delivery'],['audits','Audits','clip','Delivery'],
+ ['clients','Clients','users','Delivery'],['posts','Posts','file','Delivery'],['pillars','Pillars','columns','Delivery'],['inspiration','Inspiration','bulb','Delivery'],['inbox','Inbox','inbox','Delivery'],['templates','Templates','layers','Delivery'],['audits','Audits','clip','Delivery'],
  ['onboarding','Onboarding','check','Agreements'],['ndas','NDAs','clip','Agreements'],['contracts','Contracts','file','Agreements'],
  ['billing','Billing','receipt','Business'],['contractors','Contractors','brief','Business'],['decisions','Decisions','book','Business'],
  ['settings','Settings','sliders','System'],['developer','Developer','code','System']
