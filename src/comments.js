@@ -74,6 +74,15 @@ export function commentVerdict(status) {
   if (s >= 400 && s < 500) return 'refused';
   return 'down';
 }
+/** LinkedIn's own words for a refusal, safe to keep: "403 ACCESS_DENIED: Not enough permissions...". No keys, no markup, one short line. */
+export function refusalReason(status, body, secrets = []) {
+  let j, words = '';
+  try { j = JSON.parse(body); } catch { words = String(body || '').replace(/<[^>]*>/g, ' '); }
+  if (j && typeof j === 'object') words = [j.code, j.message].filter((x) => typeof x === 'string' && x).join(': ');
+  for (const s of secrets) if (typeof s === 'string' && s) words = words.split(s).join('[hidden]');
+  words = words.replace(/Bearer\s+\S+/gi, '[hidden]').replace(/[\w-]{40,}/g, '[hidden]').replace(/[\u0000-\u001f\u007f<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return Number(status) + (words ? ' ' + words : '');
+}
 /** After a "blocked" answer the app does not try again for a day. */
 export function blockedRecently(lastAt, now = Date.now()) {
   const t = Date.parse(String(lastAt || ''));

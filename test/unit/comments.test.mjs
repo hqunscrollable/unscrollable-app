@@ -108,3 +108,27 @@ test('autoCommentProblem: a comment is only posted by itself when it is switched
   assert.equal(autoCommentProblem({ auto_comments: 1, client_id: 'c1', approved_version: null, version: 1 }), 'client_not_approved');
   assert.equal(autoCommentProblem(null), 'not_switched_on');
 });
+
+// 1.9.29.1: keep LinkedIn's own words when it refuses a comment, so we know why, with nothing secret in them.
+import { refusalReason } from '../../src/comments.js';
+const denied = JSON.stringify({ status: 403, serviceErrorCode: 100, code: 'ACCESS_DENIED', message: 'Not enough permissions to access: partnerApiSocialActions.CREATE.20260901' });
+test('refusal: status, code and message from LinkedIn', () => {
+  assert.equal(refusalReason(403, denied), '403 ACCESS_DENIED: Not enough permissions to access: partnerApiSocialActions.CREATE.20260901');
+});
+test('refusal: no body, junk body and non-text fields do not crash', () => {
+  assert.equal(refusalReason(403, ''), '403');
+  assert.equal(refusalReason(500, undefined), '500');
+  assert.equal(refusalReason(403, '{"message":{"a":1},"code":7}'), '403');
+  assert.equal(refusalReason(403, 'null'), '403');
+  assert.equal(refusalReason(502, '<html><body><h1>Bad gateway</h1></body></html>'), '502 Bad gateway');
+});
+test('refusal: tokens never stay in it', () => {
+  const tok = 'AQV' + 'x9_-'.repeat(20);
+  const a = refusalReason(422, JSON.stringify({ message: 'rejected (seen with ' + tok + ') Bearer abc.def' }), [tok]);
+  assert.ok(!a.includes(tok) && !a.includes('abc.def') && a.includes('[hidden]'), a);
+  assert.ok(!refusalReason(422, 'unknown long secret ' + tok).includes(tok));
+});
+test('refusal: no markup or line breaks, and short', () => {
+  const a = refusalReason(403, JSON.stringify({ message: 'bad <img src=x onerror=alert(1)>\n\n' + 'word '.repeat(500) }));
+  assert.ok(!/[<>\n]/.test(a) && a.length <= 210, a);
+});

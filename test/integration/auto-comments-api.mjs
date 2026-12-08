@@ -55,6 +55,14 @@ ok('the comments stay open, so a person does them', plan(p2).every((x) => x.done
 ok('both comments got the normal reminder', plan(p2).every((x) => x.reminded_at) && notes(p2).filter((t) => /is due now/.test(t)).length === 2, notes(p2));
 ok('the app remembers that LinkedIn said no', sqlRows("SELECT last_run_at FROM integrations WHERE key = 'li_comments_blocked'").length === 1);
 
+// 1.9.29.1: LinkedIn's own words are kept, so we know why
+const said = 'Not enough permissions to create a comment';
+ok('the reminder says what LinkedIn answered, for both comments', notes(p2).filter((t) => t.includes(said) && t.includes('403')).length === 2, notes(p2));
+let kept = sqlRows("SELECT last_error FROM integrations WHERE key = 'li_comments_blocked'")[0].last_error;
+ok('the answer is kept with the block', kept.includes('403') && kept.includes(said), kept);
+let logged = sqlRows("SELECT actor, detail FROM activity_log WHERE action = 'comment_refused' AND entity_id = '" + p2 + "'");
+ok('and written in the log once, for the one real try', logged.length === 1 && logged[0].detail.includes(said), logged);
+
 // ---- 3. LinkedIn throttles or refuses one comment: the reminder goes out for that one
 const S3 = 'cmcommentfail' + run, c3 = await mkClient('fail');
 const p3 = await livePost(c3, S3, [{ text: 'Refused', after_min: 0 }]);
@@ -62,6 +70,10 @@ sql("DELETE FROM integrations WHERE key = 'li_comments_blocked'");
 await tick();
 ok('a refused comment falls back to the reminder', plan(p3)[0].done_at === null && notes(p3).some((t) => /is due now/.test(t)), [plan(p3), notes(p3)]);
 ok('a refusal of one comment is not remembered as "LinkedIn blocks comments"', sqlRows("SELECT * FROM integrations WHERE key = 'li_comments_blocked'").length === 0);
+
+ok('a refusal of one comment keeps the words too, without the LinkedIn key', notes(p3).some((t) => t.includes('422') && t.includes('Comment rejected') && t.includes('[hidden]')), notes(p3));
+logged = sqlRows("SELECT detail FROM activity_log WHERE action = 'comment_refused' AND entity_id = '" + p3 + "'");
+ok('no LinkedIn key in the log either', logged.length === 1 && logged[0].detail.includes('[hidden]') && logged[0].detail.includes('seen with [hidden]'), logged);
 
 // ---- 4. the connection drops after the comment may have gone out: never post twice, tell the person to look first
 const S4 = 'cmcommentlost' + run, c4 = await mkClient('drop');

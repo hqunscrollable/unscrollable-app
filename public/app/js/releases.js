@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.29.1', date: '8 Dec 2026', title: 'The reminder now says why a comment did not post',
+    what: 'When LinkedIn refuses an automatic comment, the app now keeps what LinkedIn answered instead of only saying no.',
+    does: 'The Inbox reminder for that comment shows what LinkedIn answered. You still post the comment by hand.',
+    friction: 'We can see the real reason and fix it, instead of guessing.',
+    where: 'Inbox, the comment reminder.' },
   { v: '1.9.29', date: '8 Dec 2026', title: 'A second Google email for signing in',
     what: 'A founder can now keep two Google accounts on one sign-in.',
     does: 'Continue with Google works with either address and opens the same account. Password reset links still go to the first email.',

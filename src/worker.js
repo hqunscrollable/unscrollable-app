@@ -27,7 +27,7 @@ import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween 
 import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
 import { googleEndpoints, googleAuthorizeUrl, readIdToken, chooseUser } from './google.js';
 import { pktDayStart, launchSummary } from './launchlist.js';
-import { cleanPlan, dueAt, commentState, whatToSend, commentRequest, commentVerdict, blockedRecently, commentConnProblem, autoCommentProblem } from './comments.js';
+import { cleanPlan, dueAt, commentState, whatToSend, commentRequest, commentVerdict, refusalReason, blockedRecently, commentConnProblem, autoCommentProblem } from './comments.js';
 import { trapFor, trapResponse, hitRow, alertMail, cleanPath, ALERT_WINDOW_MS, IP_LOG_CAP, ALL_LOG_CAP, ALL_ALERT_CAP, DAY_ALERT_CAP, KEEP_DAYS } from './traps.js';
 import { LI_VERSION, CLAIM_MINUTES, publishTarget, publishProblem, postBody, postLink, readUpload, readPostId } from './publish.js';
 import STATUS from '../STATUS.json';
@@ -3368,8 +3368,8 @@ async function autoComment(env, c, now) {
   }
   const prob = commentConnProblem(conn, now);
   if (prob) return { done: false, note: '(Not posted by itself: ' + prob + ')' };
-  const blk = await env.DB.prepare("SELECT last_run_at FROM integrations WHERE key = 'li_comments_blocked'").first();
-  if (blk && blockedRecently(blk.last_run_at, now)) return { done: false, note: '(LinkedIn does not let the app post comments yet.)' };
+  const blk = await env.DB.prepare("SELECT last_run_at, last_error FROM integrations WHERE key = 'li_comments_blocked'").first();
+  if (blk && blockedRecently(blk.last_run_at, now)) return { done: false, note: '(LinkedIn does not let the app post comments yet. ' + str(blk.last_error, 300) + ')' };
   const req = commentRequest({ postUrn: c.li_urn, memberId: conn.member_id, text: c.text });
   if (!req) return { done: false };
   let token = '';
@@ -3382,12 +3382,16 @@ async function autoComment(env, c, now) {
   }
   const v = commentVerdict(r.status);
   if (v === 'ok') return { done: true };
+  // Keep what LinkedIn actually said: the number alone does not tell us why.
+  const reason = refusalReason(r.status, (await r.text().catch(() => '')).slice(0, 4000), [token]);
+  await log(env, 'app', 'comment_refused', 'post', c.post_id, 'comment ' + c.n + ': ' + reason);
   if (v === 'blocked') {
     await env.DB.prepare("INSERT INTO integrations(key,last_run_at,last_error) VALUES ('li_comments_blocked',?,?) ON CONFLICT(key) DO UPDATE SET last_run_at = excluded.last_run_at, last_error = excluded.last_error")
-      .bind(new Date(now).toISOString(), scrub('LinkedIn answered ' + r.status + ' to a comment', [token])).run();
-    return { done: false, note: '(LinkedIn does not let the app post comments yet.)' };
+      .bind(new Date(now).toISOString(), 'LinkedIn answered ' + reason).run();
+    return { done: false, note: '(LinkedIn does not let the app post comments yet. LinkedIn answered ' + reason + ')' };
   }
-  return { done: false, note: v === 'throttled' ? '(LinkedIn asked us to slow down, so it was not posted by itself.)' : v === 'down' ? '(LinkedIn did not answer well, so it was not posted by itself.)' : '(LinkedIn refused this comment.)' };
+  const what = v === 'throttled' ? 'LinkedIn asked us to slow down, so it was not posted by itself.' : v === 'down' ? 'LinkedIn did not answer well, so it was not posted by itself.' : 'LinkedIn refused this comment.';
+  return { done: false, note: '(' + what + ' It answered ' + reason + ')' };
 }
 async function commentsTick(env, now = Date.now()) {
   const rows = (await env.DB.prepare("SELECT c.*, p.published_at, p.ref_no, p.title, p.client_id, p.for_founder, p.owner, p.li_urn, p.auto_comments, p.approved_version, p.version FROM post_comment_plan c JOIN posts p ON p.id = c.post_id WHERE p.status = 'published' AND p.published_at IS NOT NULL AND (c.done_at IS NULL OR (c.pin = 1 AND c.pinned_at IS NULL)) AND (c.reminded_at IS NULL OR c.nudged_at IS NULL) LIMIT 500").all()).results;
