@@ -1,10 +1,10 @@
 {
   "updated": "2026-12-08",
-  "live": "1.9.29.1",
+  "live": "1.9.30",
   "built": "1.9.30",
   "next": "Phase 4",
   "pending_on_pc": [
-    "[main] 1.9.30 Content pillars is BUILT on branch pillars, NOT deployed (migration 0038_pillars). Deploy only when Tabish says go: back up the database first, apply the migration, then deploy.",
+    "[main] 1.9.30 Content pillars is LIVE (8 Dec 2026, version 762a630c, migration 0038_pillars applied, backup uns-app-20261208-2218-pre-1.9.30.sql on E:). To do: open Pillars, add your 3 to 5 pillars, then tag your live posts so What performs has something to compare.",
     "[main] 1.9.28 is LIVE (7 Dec 2026, version bcb8df30, migration 0036 applied, backup uns-app-20261207-2013-pre-1.9.28.sql on E:): Approvals for things that are not posts, all planned comments slide in the post preview, home screen icon on the private link pages. To do: open Katarzyna in Clients, Approvals, add her About text, email signature and 3 emails, then Send to the client. Ask her to remove the old home screen shortcut and add her link again.",
     "[main] 1.9.27 Save to UNS button upgrade is LIVE (4 Dec 2026, 16:56 UTC, version 88a8fab2, migration 0035 applied). To do: update the button to 1.2.0 (My account, download Save to UNS, unzip over the old folder, chrome://extensions, reload arrow; it now has the lilac U icon). Then Clients, Katarzyna, paste her LinkedIn profile link.",
     "[main] 1.9.26 Sign-in hardening is LIVE (4 Dec 2026, 16:35 UTC, version 120f9d6c, migration 0034 applied). To do: sign out and sign in once with your password and two-factor code to check. If you ever see Too many tries, wait 15 minutes.",
@@ -529,7 +529,7 @@
     },
     {
       "name": "Content pillars: 3 to 5 per person or client (name, one line, colour), one pillar per post next to Funnel stage, week and month mix, which pillar performs from post numbers. Founders only",
-      "state": "Built",
+      "state": "Live",
       "ver": "1.9.30"
     }
   ],
@@ -754,7 +754,7 @@
     "[main] 1.9.29 deployed (8 Dec 2026, version 5d6f31b5). Migration 0037_second_google applied, backup uns-app-20261208-0259-pre-1.9.29.sql on E: first. Ali's second Google email added (Tabish confirmed the spelling); it links on the first Google sign-in.",
     "[main] 1.9.29.1 built (8 Dec 2026): when LinkedIn refuses an automatic comment, the app keeps its exact answer (Inbox reminder and log), keys removed. No migration. Auto comments were really tried on 3 and 5 Dec and refused.",
     "[main] 1.9.29.1 deployed (8 Dec 2026, version 72b0f54e). No migration, backup uns-app-20261208-1824-pre-1.9.29.1.sql on E: first. Next: Tabish tries one automatic comment on his own post to read LinkedIn's answer.",
-    "[main] 1.9.30 built (8 Dec 2026): Content pillars screen under Delivery, Pillar box in the post editor and in Calendar Schedule a post. Founders only, clients never see it. Migration 0038_pillars. Not deployed."
+    "[main] 1.9.30 deployed (8 Dec 2026, version 762a630c). Content pillars, founders only. Migration 0038_pillars applied, backup uns-app-20261208-2218-pre-1.9.30.sql on E: first. Full test run passed (454 unit, all integration)."
   ],
   "known_issues": []
 }
