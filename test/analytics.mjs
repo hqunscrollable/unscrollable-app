@@ -14,7 +14,7 @@ for (const [label, vp] of [['desktop', { width: 1100, height: 900 }], ['phone', 
   ok(label + ': no sideways scroll', await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await pg.click('[data-act=anwho][data-id=Ali]'); await pg.waitForTimeout(1500);
   ok(label + ': person filter switches', (await pg.getAttribute('[data-act=anwho][data-id=Ali]', 'aria-pressed')) === 'true');
-  if (label === 'desktop') for (const s of ['leads', 'tasks', 'calendar', 'home']) {
+  if (label === 'desktop') for (const s of ['leads', 'tasks', 'calendar', 'home', 'inbox', 'clients', 'templates']) {
     await pg.evaluate((x) => { location.hash = '#' + x; }, s); await pg.waitForTimeout(1800);
     const has = (await pg.locator('.nm-strip, .nm-wk').count()) > 0 || /Nothing/.test(await pg.textContent('#main'));
     ok(label + ': ' + s + ' shows the Numbers strip (or nothing yet)', has);

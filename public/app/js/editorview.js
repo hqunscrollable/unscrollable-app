@@ -78,5 +78,12 @@
   }
   /* live posts fold to three per person, so the work to do stays in view */
   function liveShown(n, filter, open) { return filter === 'live' || open ? n : Math.min(3, n); }
-  window.UNSEditor = { sections: sections, summary: summary, listOrder: listOrder, rowLine: rowLine, groupLine: groupLine, dateChip: dateChip, postsSummary: postsSummary, focusLine: focusLine, liveShown: liveShown, bucket: bucket };
+  /* 1.9.31: one colour per status (draft orange, changes pink, waiting lilac, ready and live green, late coral). Same rule as src/feedback.js statusTone. */
+  function tone(p, today) {
+    var s = p && p.status;
+    if (s === 'published') return 'live';
+    if (today && p.scheduled_date && p.scheduled_date < today) return 'late';
+    return s === 'feedback' ? 'changes' : s === 'review' ? 'waiting' : s === 'approved' || s === 'scheduled' ? 'ready' : 'draft';
+  }
+  window.UNSEditor = { tone: tone, sections: sections, summary: summary, listOrder: listOrder, rowLine: rowLine, groupLine: groupLine, dateChip: dateChip, postsSummary: postsSummary, focusLine: focusLine, liveShown: liveShown, bucket: bucket };
 })();

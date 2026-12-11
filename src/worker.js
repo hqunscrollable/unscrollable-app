@@ -5,6 +5,7 @@ import {
 import { notify } from './discord.js';
 import { fldStage } from './stages.js';
 import { PILLAR_COLORS, MAX_PILLARS, MIN_PILLARS, MIN_FOR_BEST, cleanPillar, parseWho, ownerKeyOf, fldPillar, weekRange, monthRange, mixOf, performanceOf } from './pillars.js';
+import { feedbackOf, openNote, parseFeedback } from './feedback.js';
 import { sendMail, emailOk } from './mail.js';
 import { wordDiff } from './diff.js';
 import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, imageSize, canAdd, contentDisposition } from './files.js';
@@ -1449,7 +1450,9 @@ async function deliveryAll(env) {
   ]);
   const pf = (await env.DB.prepare('SELECT f.post_id, f.id, f.kind, f.mime, f.size, f.name, f.w, f.h, f.position FROM post_files f JOIN posts p ON p.id = f.post_id AND p.version = f.version ORDER BY f.position, f.created_at').all()).results;
   const byPost = {}; for (const f of pf) { const { post_id, ...rest } = f; (byPost[post_id] = byPost[post_id] || []).push(rest); }
-  return json({ today: todayStr(), posts: po.results.map((p) => ({ ...postOut(p), files: byPost[p.id] || [] })), templates: tp.results, inbox: ib.results, audits: au.results.map(a => ({ ...a, fixes: safeList(a.fixes) })), clients: cl.results, pillars: (await pillarRows(env)).results });
+  // 1.9.31: the client's newest change note on each post marked Changes asked (read from the Inbox, every row, not only the last 300)
+  const fb = feedbackOf((await env.DB.prepare("SELECT i.id, i.kind, i.text, i.post_id, i.created_at FROM inbox_items i JOIN posts p ON p.id = i.post_id WHERE i.kind = 'feedback' AND p.status = 'feedback' ORDER BY i.created_at DESC LIMIT 2000").all()).results);
+  return json({ today: todayStr(), posts: po.results.map((p) => ({ ...postOut(p), files: byPost[p.id] || [], feedback: openNote(p, fb[p.id]) })), templates: tp.results, inbox: ib.results.map((x) => ({ ...x, fb: parseFeedback(x) })), audits: au.results.map(a => ({ ...a, fixes: safeList(a.fixes) })), clients: cl.results, pillars: (await pillarRows(env)).results });
 }
 function safeList(s) { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; } }
 
@@ -1588,7 +1591,8 @@ async function postGet(env, pid) {
   const links = lk.results.map((l) => ({ ...l, state: linkState({ link: l, post, nowMs: Date.now() }) }));
   const counts = Object.fromEntries((await env.DB.prepare('SELECT version, COUNT(*) AS n FROM post_files WHERE post_id = ? GROUP BY version').bind(pid).all()).results.map((x) => [x.version, x.n]));
   const stRow = post.status === 'published' ? await env.DB.prepare('SELECT * FROM post_stats WHERE post_id = ?').bind(pid).first() : null;
-  return json({ post: postOut(post), numbers: numbersOut(stRow), readings: post.status === 'published' ? await readingsOf(env, pid) : [], comment_plan: planOut(await planRows(env, pid), post), versions: v.results.map((x) => ({ ...x, files: counts[x.n] || 0 })), files: await filesOf(env, pid, post.version), links, comments: cm.results.map((c) => ({ ...c, resolved: !!c.resolved })) });
+  const fb = feedbackOf((await env.DB.prepare("SELECT id, kind, text, post_id, created_at FROM inbox_items WHERE post_id = ? AND kind = 'feedback' ORDER BY created_at DESC LIMIT 100").bind(pid).all()).results)[pid] || [];
+  return json({ feedback: fb, post: postOut(post), numbers: numbersOut(stRow), readings: post.status === 'published' ? await readingsOf(env, pid) : [], comment_plan: planOut(await planRows(env, pid), post), versions: v.results.map((x) => ({ ...x, files: counts[x.n] || 0 })), files: await filesOf(env, pid, post.version), links, comments: cm.results.map((c) => ({ ...c, resolved: !!c.resolved })) });
 }
 async function postCompare(env, pid, url) {
   const a = url.searchParams.get('from'), c = url.searchParams.get('to');

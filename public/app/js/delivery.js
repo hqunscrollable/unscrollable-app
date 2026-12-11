@@ -104,7 +104,15 @@
     var cl = D.data.clients.map(function (c) { return [('c:' + c.id), c.name]; });
     return '<option value="">Choose whose post it is</option>' + (cl.length ? '<optgroup label="Clients">' + opts(cl, sel) + '</optgroup>' : '') + '<optgroup label="Our own posts">' + opts(PEOPLE.map(function (n) { return ['f:' + n, n]; }), sel) + '</optgroup>';
   }
-  function tone(s) { return s === 'approved' || s === 'published' ? 'good' : s === 'review' || s === 'feedback' ? 'warn' : s === 'scheduled' ? '' : 'mut'; }
+  /* 1.9.31: one AIOS colour per status (E.tone). The pill says the status, the colour says whose move it is. */
+  function stPill(p, big) { var E = window.UNSEditor; return pill(lab(ST, p.status), 'st st-' + (E ? E.tone(p) : 'draft') + (big ? ' lg' : '')); }
+  function niceDay(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+  function fbBox(n, open) {
+    if (!n) return '';
+    var by = n.via === 'logged' ? 'Changes asked, logged by ' + n.who : n.who + ' asked for changes';
+    return '<div class="dv-fb' + (open ? ' open' : '') + '"' + (open ? ' role="note"' : '') + '><div class="dv-fbh"><b class="priv">' + esc(by) + '</b><span>' + esc('draft ' + n.draft + ' · ' + niceDay(n.at) + (n.via === 'logged' ? '' : ' · on the ' + n.via)) + '</span></div>'
+      + (n.note ? '<blockquote class="priv">' + esc(n.note) + '</blockquote>' : '<div class="sm mut">No note was written down.</div>') + '</div>';
+  }
   function inFilter(p) {
     var f = D.filter; if (f === 'all') return true;
     if (f === 'us') return p.status === 'draft' || p.status === 'feedback';
@@ -143,9 +151,9 @@
         var shown = E.liveShown(live.length, D.filter, !!D.liveOpen[g.k]);
         var row = function (p) {
           var isLive = p.status === 'published', late = !isLive && p.scheduled_date && p.scheduled_date < t, c = E.dateChip(p);
-          return '<button type="button" class="dv-row' + (isLive ? ' live' : ' work b-' + E.bucket(p) + (late ? ' late' : '')) + '" data-act="dvpopen" data-id="' + esc(p.id) + '"><span class="dv-chip"><b>' + esc(c.d) + '</b><small>' + esc(c.m) + '</small></span>'
-            + '<span class="mn"><span class="t priv">' + esc(p.title) + '</span><span class="d">' + (isLive ? '<span class="dv-livedot" aria-hidden="true"></span>' : '') + esc(E.rowLine(p, g.name)).replace(/^Live/, '<b>Live</b>') + '<span class="dv-ref"> · ' + esc(refOf(p)) + '</span></span></span>'
-            + (isLive ? '' : '<span class="dv-pills">' + (late ? pill('Past its date', 'bad') : '') + pill(lab(ST, p.status), (p.status === 'draft' ? '' : tone(p.status)) + ' lg') + '</span>') + '</button>';
+          return '<button type="button" class="dv-row' + (isLive ? ' live' : ' work tn-' + E.tone(p, t) + (late ? ' late' : '')) + '" data-act="dvpopen" data-id="' + esc(p.id) + '"><span class="dv-chip"><b>' + esc(c.d) + '</b><small>' + esc(c.m) + '</small></span>'
+            + '<span class="mn"><span class="t priv">' + esc(p.title) + '</span><span class="d">' + (isLive ? '<span class="dv-livedot" aria-hidden="true"></span>' : '') + esc(E.rowLine(p, g.name)).replace(/^Live/, '<b>Live</b>') + '<span class="dv-ref"> · ' + esc(refOf(p)) + '</span></span>' + (p.feedback ? '<span class="dv-rfb"><b class="priv">' + esc(p.feedback.via === 'logged' ? 'Changes asked' : p.feedback.who.split(' ')[0] + ' asked:') + '</b> <span class="priv">' + esc(p.feedback.note || 'No note written down.') + '</span></span>' : '') + '</span>'
+            + (isLive ? '' : '<span class="dv-pills">' + (late ? pill('Past its date', 'bad') : '') + stPill(p, true) + '</span>') + '</button>';
         };
         return '<section class="card dv-grp"><div class="dv-gh"><span class="dv-av' + (g.own ? ' own' : '') + '" aria-hidden="true">' + esc((g.name || '?').charAt(0).toUpperCase()) + '</span><div class="gm"><h3 class="priv">' + esc(g.name) + '</h3><div class="sm mut">' + (g.own ? 'Our own posts' : 'Client') + '</div></div>'
           + '<div class="dv-gc">' + (work.length ? pill(work.length + ' to do', '') : '') + (live.length ? pill(live.length + ' live', 'good') : '') + '</div></div>'
@@ -183,9 +191,11 @@
     var E = window.UNSEditor, order = E ? E.sections(f) : ['post', 'details'];
     /* header: status first and loud, then the title, then whose it is */
     var h = '<div class="card dv-card"><div class="dv-head"><div class="dv-ht">'
-      + (f.id ? '<div class="row" style="gap:6px;flex-wrap:wrap">' + pill(lab(ST, f.status), tone(f.status) + ' lg') + pill(refOf(f), 'mut') + (locked ? '' : pill('Draft ' + f.version, 'mut')) + '</div>' : '')
+      + (f.id ? '<div class="row" style="gap:6px;flex-wrap:wrap">' + stPill(f, true) + pill(refOf(f), 'mut') + (locked ? '' : pill('Draft ' + f.version, 'mut')) + '</div>' : '')
       + '<h2 class="priv dv-title">' + esc(f.id ? (f.title || 'Post') : 'New post') + '</h2>' + (name ? '<div class="sm mut">' + esc(name) + '</div>' : '') + '</div>'
       + '<div class="row" style="gap:10px"><span class="sm mut" id="p_saved" aria-live="polite"></span><button type="button" class="btn sm" data-act="dvpclose">Close</button></div></div>';
+    var fbOpen = f.status === 'feedback' ? ((f.notes && f.notes[0]) || f.feedback || null) : null;
+    if (fbOpen) h += fbBox(fbOpen, true);
     if (locked) h += '<div class="dv-live"><span class="dot" aria-hidden="true"></span><b>Live on LinkedIn</b><span class="mut">Its link, date and time stay as they went out. Everything here saves on its own.</span>' + (f.url ? '<a href="' + esc(f.url) + '" target="_blank" rel="noopener noreferrer">Open the live post</a>' : '') + '</div>';
     else if (f.approved_version) h += '<div class="banner">Approved for draft ' + esc(String(f.approved_version)) + (f.approved_by ? (/\(approval link\)$/.test(f.approved_by) ? ' · approved on the link by ' + esc(f.approved_by.replace(/ \(approval link\)$/, '')) : ' · logged by ' + esc(f.approved_by) + (f.approved_note ? ' · ' + esc(f.approved_note) : '')) : '') + '.</div>';
     var parts = {
@@ -212,7 +222,7 @@
             : '<button type="button" class="btn sm" data-act="dvplivedelask">Remove from UNS</button><span class="sm mut">For a copy or a test. It stays on LinkedIn.</span>') + '</div>');
       },
       comments: function () { return sec('comments', 'Planned comments', planBlock(f) + (locked && !f.logged ? firstCommentBlock(f) : '')); },
-      history: function () { var c = commentsBlock(f); return c ? sec('history', 'Feedback and notes', c) : ''; }
+      history: function () { var old = (f.notes || []).filter(function (n) { return !fbOpen || n.id !== fbOpen.id; }).map(function (n) { return fbBox(n, false); }).join(''), c = commentsBlock(f); return old || c ? sec('history', 'Feedback and notes', old + c) : ''; }
     };
     var left = order.map(function (k) { return parts[k] ? parts[k]() : ''; }).join('');
     if (!locked) left += '<div class="dv-savebar"><button type="button" class="btn pri" data-act="dvpsave"' + (D.saving ? ' disabled' : '') + '>' + (isNew ? 'Add post' : 'Save changes') + '</button>'
@@ -667,7 +677,7 @@
   });
 
   function openPost(p) { D.post = Object.assign({}, p, { versions: null, _title0: p.title, _body0: p.body, _post_type0: p.post_type || 'text', _owner0: p.owner, _stage0: p.stage || '', _pillar_id0: p.pillar_id || '', liveSaved: null }); D.cmp = null; D.approving = false; }
-  function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.links = r.links || []; D.post.comments = r.comments || []; D.post.files = r.files || []; D.post.comment_plan = r.comment_plan || []; D.post.numbers = r.numbers || null; D.post.readings = r.readings || []; D.cp = null; U.render(); } }).catch(function () {}); }
+  function loadVersions(id) { return api('GET', '/posts/' + id).then(function (r) { if (D.post && D.post.id === id) { D.post.versions = r.versions; D.post.notes = r.feedback || []; D.post.links = r.links || []; D.post.comments = r.comments || []; D.post.files = r.files || []; D.post.comment_plan = r.comment_plan || []; D.post.numbers = r.numbers || null; D.post.readings = r.readings || []; D.cp = null; U.render(); } }).catch(function () {}); }
   U.acts.dvpopen = function (el) { var id = el.getAttribute('data-id'), p = D.data.posts.filter(function (x) { return x.id === id; })[0]; if (!p) return; openPost(p); U.render(); window.scrollTo(0, 0); loadVersions(id); };
   U.acts.dvpclose = function () { D.post = null; D.cmp = null; D.approving = false; U.render(); };
   /* keep the live preview and the counter in step with what is typed, without redrawing the form */
@@ -747,15 +757,30 @@
       + '<div class="w"><label class="f">What came in<textarea id="in_text" rows="3" maxlength="1000"></textarea></label></div></div><div class="row" style="margin-top:10px"><button type="button" class="btn pri sm" data-act="dvisave">Add</button><button type="button" class="btn sm" data-act="dvicancel">Cancel</button></div></div>';
     var xs = D.data.inbox;
     if (!xs.length) return h + '<div class="card empty">Nothing in the inbox yet. When a post is marked approved or feedback it lands here, and you can log a reply with Log something.</div></div>';
-    h += '<div class="card">' + xs.map(function (i) {
-      var links = [i.lead_id ? 'Lead: ' + leadName(i.lead_id) : '', i.client_id ? 'Client: ' + clientName(i.client_id) : '', i.post_id ? 'Post: ' + ((D.data.posts.filter(function (p) { return p.id === i.post_id; })[0] || {}).title || '') : ''].filter(Boolean).join(' · ');
-      return '<div class="dv-in"><span class="dv-dot' + (i.read ? ' r' : '') + '" aria-label="' + (i.read ? 'Read' : 'Unread') + '"></span><div class="mn"><div class="t" style="font-weight:' + (i.read ? 500 : 700) + '">' + esc(i.text) + '</div><div class="d sm mut">' + esc(String(i.created_at).slice(0, 10) + ' · ' + (i.created_by || '') + (links ? ' · ' + links : '')) + '</div></div>'
-        + pill(lab(IKINDS, i.kind), i.kind === 'approved' ? 'good' : i.kind === 'feedback' ? 'warn' : 'mut')
-        + '<button type="button" class="btn sm" data-act="dvitoggle" data-id="' + esc(i.id) + '" data-read="' + (i.read ? 0 : 1) + '">' + (i.read ? 'Unread' : 'Read') + '</button>'
-        + '<button type="button" class="btn sm" data-act="dvidel" data-id="' + esc(i.id) + '" aria-label="Delete">Delete</button></div>';
+    /* 1.9.31: one card per item, coloured by kind, the client's note pulled out, and the post one tap away. Built for the phone first. */
+    var unread = xs.filter(function (i) { return !i.read; }).length, fbN = xs.filter(function (i) { return i.kind === 'feedback'; }).length, fil = D.ifilter || 'all';
+    var shown = xs.filter(function (i) { return fil === 'unread' ? !i.read : fil === 'feedback' ? i.kind === 'feedback' : true; });
+    h += '<div class="ib-fil seg" role="group" aria-label="Show">' + [['all', 'All', xs.length], ['unread', 'Unread', unread], ['feedback', 'Client feedback', fbN]].map(function (x) {
+      return '<button type="button" data-act="dvifil" data-v="' + x[0] + '" aria-pressed="' + (fil === x[0]) + '">' + esc(x[1]) + ' <b class="tn">' + x[2] + '</b></button>'; }).join('') + '</div>';
+    if (!shown.length) return h + '<div class="card empty">Nothing here. Try All.</div></div>';
+    var KT = { feedback: 'changes', approved: 'ready', reply: 'waiting', comment: 'waiting', note: 'draft' };
+    h += '<div class="ib-list">' + shown.map(function (i) {
+      var po = i.post_id ? D.data.posts.filter(function (p) { return p.id === i.post_id; })[0] : null, fb = i.fb;
+      var who = [i.lead_id ? 'Lead: ' + leadName(i.lead_id) : '', i.client_id ? clientName(i.client_id) : ''].filter(Boolean).join(' · ');
+      var top = '<div class="ib-top"><span class="pill st st-' + (KT[i.kind] || 'draft') + '">' + esc(i.kind === 'comment' ? 'Comment' : lab(IKINDS, i.kind)) + '</span><span class="sm mut">' + esc(niceDay(i.created_at)) + '</span>' + (i.read ? '' : '<span class="ib-new">New</span>') + '</div>';
+      var body = fb
+        ? '<div class="ib-h priv">' + esc(fb.via === 'logged' ? 'Changes asked, logged by ' + fb.who : fb.who + ' asked for changes') + '</div>' + (po ? '<div class="ib-p priv">' + esc(refOf(po) + ' · ' + po.title + ' · draft ' + fb.draft) + '</div>' : '') + (fb.note ? '<blockquote class="priv">' + esc(fb.note) + '</blockquote>' : '')
+        : '<div class="ib-t priv">' + esc(i.text) + '</div>' + (po || who ? '<div class="ib-p priv">' + esc([po ? refOf(po) + ' · ' + po.title : '', who].filter(Boolean).join(' · ')) + '</div>' : '');
+      return '<article class="ib-item k-' + esc(KT[i.kind] || 'draft') + (i.read ? ' read' : '') + '">' + top + body + '<div class="ib-act">'
+        + (po ? '<button type="button" class="btn sm pri" data-act="dvigo" data-id="' + esc(po.id) + '" data-iid="' + esc(i.id) + '">Open post</button>' : '')
+        + '<button type="button" class="btn sm" data-act="dvitoggle" data-id="' + esc(i.id) + '" data-read="' + (i.read ? 0 : 1) + '">' + (i.read ? 'Mark unread' : 'Mark read') + '</button>'
+        + '<button type="button" class="btn sm ib-del" data-act="dvidel" data-id="' + esc(i.id) + '">Delete</button></div></article>';
     }).join('') + '</div>';
     return h + '</div>';
   };
+  U.acts.dvifil = function (el) { D.ifilter = el.getAttribute('data-v'); U.render(); };
+  /* open the post, and mark the item read on the way */
+  U.acts.dvigo = function (el) { var iid = el.getAttribute('data-iid'), it = (D.data.inbox || []).filter(function (x) { return x.id === iid; })[0]; if (it && !it.read) api('PATCH', '/inbox/' + iid, { read: true }).catch(function () {}); U.openPost(el.getAttribute('data-id')); };
   U.acts.dvinew = function () { D.iform = true; U.render(); };
   U.acts.dvicancel = function () { D.iform = false; U.render(); };
   U.acts.dvisave = function () {

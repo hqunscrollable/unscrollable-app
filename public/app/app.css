@@ -602,3 +602,59 @@ html.creator #mtop .cm-badge{margin:0 8px 0 auto;font-size:11px;padding:2px 8px}
   .an-form{grid-template-columns:repeat(2,minmax(0,1fr))}
   .an-wk{height:150px;gap:6px}.an-wk span{font-size:12px}.an-wk small{font-size:10px}
 }
+
+/* 1.9.31: AIOS map colours for status. Orange = draft (our move), pink = changes asked, lilac = waiting on the client,
+   green = approved, scheduled or live, coral = past its date. A soft fill, a darker edge of the same colour, dark text. */
+:root{--a-ink:#1F2A33;
+  --a-draft:#F4A64B;--a-draft-e:#D8711C;--a-changes:#F5C5D2;--a-changes-e:#E0849F;--a-waiting:#D8CCF1;--a-waiting-e:#9E85D4;
+  --a-ready:#C9DD8C;--a-ready-e:#93B24A;--a-live:#C9DD8C;--a-live-e:#93B24A;--a-late:#EF6F5E;--a-late-e:#C2412F}
+:root[data-theme="dark"]{--a-ink:#24160A;
+  --a-draft:#E39A45;--a-draft-e:#B95F15;--a-changes:#E7AFBF;--a-changes-e:#C86D89;--a-waiting:#C4B5EA;--a-waiting-e:#8A6FC6;
+  --a-ready:#B3CB72;--a-ready-e:#7F9C38;--a-live:#B3CB72;--a-live-e:#7F9C38;--a-late:#E8695A;--a-late-e:#A93626}
+.st-draft{--f:var(--a-draft);--e:var(--a-draft-e)}.st-changes{--f:var(--a-changes);--e:var(--a-changes-e)}.st-waiting{--f:var(--a-waiting);--e:var(--a-waiting-e)}
+.st-ready{--f:var(--a-ready);--e:var(--a-ready-e)}.st-live{--f:var(--a-live);--e:var(--a-live-e)}.st-late{--f:var(--a-late);--e:var(--a-late-e)}
+.pill.st{background:var(--f);color:var(--a-ink);border:1px solid var(--e)}
+.pill.st-draft{background:color-mix(in srgb,var(--a-draft) 55%,#fff)}
+/* Posts rows: the rail and the date block take the status colour */
+.pb .dv-row.work.tn-draft{--rail:var(--a-draft-e);--fill:var(--a-draft)}.pb .dv-row.work.tn-changes{--rail:var(--a-changes-e);--fill:var(--a-changes)}
+.pb .dv-row.work.tn-waiting{--rail:var(--a-waiting-e);--fill:var(--a-waiting)}.pb .dv-row.work.tn-ready{--rail:var(--a-ready-e);--fill:var(--a-ready)}
+.pb .dv-row.work.tn-late{--rail:var(--a-late-e);--fill:var(--a-late)}
+.pb .dv-row.work{box-shadow:inset 5px 0 0 var(--rail)}.pb .dv-row{align-items:flex-start}
+.pb .dv-row.work .dv-chip{background:color-mix(in srgb,var(--fill) 55%,var(--surface));color:var(--a-ink);border:1px solid var(--rail)}
+:root[data-theme="dark"] .pb .dv-row.work .dv-chip{background:var(--fill)}
+.pb .dv-row.live .dv-chip{background:color-mix(in srgb,var(--a-live) 40%,var(--surface));color:var(--a-ink);border:1px solid var(--a-live-e)}
+:root[data-theme="dark"] .pb .dv-row.live .dv-chip{background:var(--a-live)}
+.pb-tile.t-us{--tone:var(--a-draft-e)}.pb-tile.t-client{--tone:var(--a-waiting-e)}.pb-tile.t-ready{--tone:var(--a-ready-e)}.pb-tile.t-live{--tone:var(--a-live-e)}
+:root[data-theme="dark"] .pb-tile.t-ready{--tone:var(--a-ready)}
+.pb-tile::before{height:4px}
+/* the client's note on a list row */
+.dv-rfb{display:block;margin-top:6px;padding:7px 10px;border-radius:8px;background:color-mix(in srgb,var(--a-changes) 45%,var(--surface));border:1px solid var(--a-changes-e);color:var(--fg);font-size:13.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+:root[data-theme="dark"] .dv-rfb{background:color-mix(in srgb,var(--a-changes) 22%,var(--surface))}
+/* the client's note on the post */
+.dv-fb{border:1px solid var(--line);border-left:5px solid var(--a-changes-e);border-radius:12px;padding:12px 14px;margin:12px 0 4px;background:var(--surface)}
+.dv-fb.open{background:color-mix(in srgb,var(--a-changes) 40%,var(--surface));border-color:var(--a-changes-e)}
+:root[data-theme="dark"] .dv-fb.open{background:color-mix(in srgb,var(--a-changes) 18%,var(--surface))}
+.dv-fb+.dv-fb{margin-top:8px}
+.dv-fbh{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.dv-fbh b{font-size:15px}.dv-fbh span{font-size:12px;color:var(--muted)}
+.dv-fb blockquote,.ib-item blockquote{margin:8px 0 0;padding:0;font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg)}
+/* Inbox: one card per item */
+.ib-fil{align-self:flex-start;max-width:100%;overflow-x:auto}.ib-fil button b{font-weight:700;margin-left:2px}
+.ib-list{display:flex;flex-direction:column;gap:10px}
+.ib-item{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--e,var(--line));border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.ib-item.k-draft{--e:var(--a-draft-e)}.ib-item.k-changes{--e:var(--a-changes-e)}.ib-item.k-waiting{--e:var(--a-waiting-e)}.ib-item.k-ready{--e:var(--a-ready-e)}
+.ib-item.k-changes:not(.read){background:color-mix(in srgb,var(--a-changes) 30%,var(--surface))}
+:root[data-theme="dark"] .ib-item.k-changes:not(.read){background:color-mix(in srgb,var(--a-changes) 12%,var(--surface))}
+.ib-item.read{opacity:.85}
+.ib-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ib-new{margin-left:auto;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-text)}
+.ib-h{font:800 16px/1.3 var(--fd)}.ib-t{font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}.ib-item:not(.read) .ib-t{font-weight:600}
+.ib-p{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.ib-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.ib-act .ib-del{margin-left:auto;color:var(--muted)}
+@media (max-width:760px){
+  .ib-item{padding:12px}.ib-act .btn{min-height:44px;flex:1 1 auto}.ib-act .ib-del{flex:0 0 auto}
+  .ib-fil{display:flex;width:100%}.ib-fil button{flex:1 1 auto;min-height:40px;white-space:nowrap}
+  .dv-fb{margin:10px 0 2px}.dv-fb blockquote{font-size:16px}
+  .pb .dv-rfb{margin-left:0}
+  /* the Posts header: title and focus line full width, the buttons under them */
+  .pb-top{flex-direction:column;align-items:stretch;gap:12px}.pb-top>.row{display:flex;gap:8px}.pb-top>.row .btn{flex:1 1 0;white-space:normal;min-height:44px}
+}

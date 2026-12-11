@@ -88,7 +88,8 @@
     U.screens[name] = function () { var h = f.apply(this, arguments); if (name === 'posts' && U.postOpen && U.postOpen()) return h;   /* 1.9.11: the open post comes first */
       var s = strip(kind || name, who(kind || name)); return s ? '<div class="stack">' + (name === 'calendar' ? h + s : s + h) + '</div>' : h; };   /* 1.9.14: the calendar comes first, its numbers under it */
   }
-  wrap('home', 'home'); wrap('followups', 'followups'); wrap('tasks', 'tasks'); wrap('calendar', 'calendar'); wrap('inbox', 'inbox'); wrap('templates', 'templates'); wrap('audits', 'audits'); wrap('clients', 'clients');
+  /* 1.9.31: the numbers strip no longer sits on top of every screen (Tabish asked). The numbers live on Analytics only. */
+  void wrap;
 
   /* ---------- the Analytics screen (1.9.19): the person switch, six pills, one block at a time ---------- */
   var V = window.UNSAnView;

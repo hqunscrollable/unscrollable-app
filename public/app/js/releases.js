@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.31', date: '11 Dec 2026', title: 'Client feedback on the post, clearer colours, no number strips',
+    what: 'When a client asks for changes, what they wrote now shows on the post itself, not only in the Inbox. Each status has its own colour, the Inbox is easier to use on a phone, and the row of numbers on top of every screen is gone.',
+    does: 'Posts shows the client note under the post title. Open the post and the note is at the top, with who wrote it, which draft and when. Older notes stay under Feedback and notes. Colours: orange is a draft, pink is changes asked, lilac is waiting on the client, green is approved or live, coral is past its date. The Inbox shows one card per item, with All, Unread and Client feedback filters and an Open post button. The numbers now live only on Analytics (menu, All numbers).',
+    friction: 'You see what the client wants right where you fix it, and you can tell what needs you at a glance.',
+    where: 'Posts, the post editor and the Inbox, on phone and computer.' },
   { v: '1.9.30', date: '8 Dec 2026', title: 'Content pillars',
     what: 'Each person and each client can now have 3 to 5 content pillars: the things they post about, each with a name, one line and a colour. Only we see them. Clients never do.',
     does: 'Open Pillars, pick a person or a client, add their pillars. Choose a pillar for each post next to Funnel stage, or tag the untagged ones right on the Pillars screen. You see the mix for this week and this month, and which pillar does best from the numbers on live posts. A pillar is called best once it and one other have 3 posts with numbers.',
