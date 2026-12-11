@@ -47,8 +47,10 @@
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; });
     });
   }
-  function reload() {
-    return api('GET', '/data').then(function (d) { L = d; U.live = d; window.UNS_DATA = d; applyFlags(); U.render(); });
+  /* fresh: skip the phone's saved copy and wait for the network (1.9.32, after a slow start) */
+  function reload(fresh) {
+    var p = fresh === true ? fetch('/app/api/data', { credentials: 'same-origin', headers: { 'x-uns-fresh': '1' } }).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }) : api('GET', '/data');
+    return p.then(function (d) { L = d; U.live = d; window.UNS_DATA = d; applyFlags(); U.render(); });
   }
   U.reloadLive = reload;   // other screens (Delivery) call this after they change a lead
   function run(p, okMsg) {
@@ -545,7 +547,9 @@
   /* ---------- MY ACCOUNT ---------- */
   U.screens.account = function () {
     var h = head('My account', 'Signed in as ' + esc(ME.name) + ' (' + esc(ME.login_id) + ').');
-    h += '<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Your photo</h3><div class="row" style="gap:14px;align-items:center;flex-wrap:wrap"><span class="avbig">' + av('user', { id: ME.id, name: ME.name, avatar_v: ME.avatar_v }) + '</span><div class="stack" style="gap:8px;flex:1 1 220px"><div class="sm">Shows in the menu so you can see who is signed in. If you add no photo, you get coloured initials.</div><div class="row" style="gap:8px"><button type="button" class="btn" data-act="photo" data-kind="user" data-id="' + esc(ME.id) + '">' + (ME.avatar_v ? 'Change photo' : 'Add photo') + '</button>' + (ME.avatar_v ? '<button type="button" class="btn" data-act="photodel">Remove</button>' : '') + '</div></div></div></div>';
+    h += '<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Your photo</h3><div class="row" style="gap:14px;align-items:center;flex-wrap:wrap"><span class="avbig">' + av('user', { id: ME.id, name: ME.name, avatar_v: ME.avatar_v }) + '</span><div class="stack" style="gap:8px;flex:1 1 220px"><div class="sm">Shows in the menu, and on your posts in the LinkedIn preview. If you add no photo, you get coloured initials.</div><div class="row" style="gap:8px"><button type="button" class="btn" data-act="photo" data-kind="user" data-id="' + esc(ME.id) + '">' + (ME.avatar_v ? 'Change photo' : 'Add photo') + '</button>' + (ME.avatar_v ? '<button type="button" class="btn" data-act="photodel">Remove</button>' : '') + '</div></div></div>'
+      /* 1.9.32: the headline under your name in the post preview, as on LinkedIn */
+      + '<div class="stack" style="gap:8px;margin-top:12px"><label class="f">Your LinkedIn headline (shows under your name in the post preview)<input id="me_headline" maxlength="220" autocomplete="off" value="' + esc(ME.li_headline || '') + '" placeholder="Founder at Unscrollable | LinkedIn growth for experts"></label><div class="row"><button type="button" class="btn sm" data-act="headsave">Save headline</button></div></div></div>';
     h += '<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Save LinkedIn photos with one click</h3><div class="stack" style="gap:8px"><div class="sm"><b>Once:</b> drag this button to your bookmarks bar (press Ctrl+Shift+B to show it). <b>Then:</b> on anyone\'s LinkedIn profile, click it. Their photo is saved to that person in Leads or the Watchlist.</div><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><a class="btn pri" href="' + esc(bmCode()) + '" title="Drag me to your bookmarks bar. Do not click me here." onclick="return false">Save to UNS</a><button type="button" class="btn sm" data-act="bmcopy">Copy button code</button></div><div class="sm mut">Cannot drag it? Add any bookmark, then paste the copied code as its address.</div></div></div>';
     if (U.installCard) h += U.installCard();
     h += '<div class="grid g2" style="align-items:start"><div class="card"><h3 style="margin-bottom:8px">Change password</h3><div class="stack" style="gap:10px"><label class="f">Current password<input id="pw_cur" type="password" autocomplete="current-password"></label><label class="f">New password (12 characters or more)<input id="pw_new" type="password" autocomplete="new-password"></label><div><button type="button" class="btn pri" data-act="pwsave">Change password</button></div></div></div>'
@@ -728,7 +732,7 @@
       var m = Math.min(img.width, img.height), sx = (img.width - m) / 2, sy = (img.height - m) / 2;
       c.getContext('2d').drawImage(img, sx, sy, m, m, 0, 0, s, s);
       S.ui.ptarget = null;
-      run(api('PUT', '/avatar/' + t.kind + '/' + t.id, { data: c.toDataURL('image/jpeg', 0.85) }).then(function (r) { if (t.kind === 'user' && r && r.v) ME.avatar_v = r.v; return r; }), 'Photo saved.');
+      run(api('PUT', '/avatar/' + t.kind + '/' + t.id, { data: c.toDataURL('image/jpeg', 0.85) }).then(function (r) { if (t.kind === 'user' && r && r.v) ME.avatar_v = r.v; if (t.kind === 'client') document.dispatchEvent(new CustomEvent('uns-photo', { detail: { kind: 'client', id: t.id } })); return r; }), 'Photo saved.');
     }).catch(function () { U.toast('That file is not an image.'); });
   }
   function bmCode() {
@@ -746,6 +750,7 @@
     return 'javascript:(' + f.toString().replace('APP', app).replace(/\s*\n\s*/g, '') + ')()';
   }
   A.bmcopy = function (el) { U.copy(bmCode(), el); };
+  A.headsave = function () { run(api('PUT', '/me/headline', { headline: val('me_headline') }).then(function (r) { ME.li_headline = r.headline; return r; }), 'Headline saved.'); };
   A.photodel = function () { run(api('DELETE', '/avatar/user/' + ME.id).then(function (r) { ME.avatar_v = null; return r; }), 'Photo removed.'); };
   A.photo = function (el) {
     S.ui.ptarget = { kind: el.getAttribute('data-kind'), id: el.getAttribute('data-id'), at: Date.now() };

@@ -10,7 +10,14 @@
     + '.uf-card.desktop{max-width:555px}.uf-card.phone{max-width:375px;border-left:0;border-right:0;border-radius:0}'
     + '.uf-pair{display:grid;gap:14px}.uf-lab{font-size:12px;font-weight:600;color:var(--muted,#666);margin:0 0 6px}'
     + '.uf-card button.uf-arr{min-height:0;padding:0}.uf-hd{display:flex;gap:8px;padding:12px 16px 8px;align-items:center}.uf-av{width:48px;height:48px;border-radius:50%;background:#dce6f1;color:#0a66c2;display:grid;place-items:center;font-weight:700;font-size:18px;flex:0 0 48px}'
-    + '.uf-nm{font-weight:600;font-size:14px;line-height:18px}.uf-sub{color:#666;font-size:12px;line-height:16px}'
+    + '.uf-nm{font-weight:600;font-size:14px;line-height:18px}.uf-sub{color:#666;font-size:12px;line-height:16px;display:flex;align-items:center;gap:0}.uf-sub svg{width:14px;height:14px;flex:0 0 14px}'
+    /* 1.9.32: the real photo, the headline, the reaction badges, the feed view */
+    + '.uf-av{overflow:hidden}.uf-av img{width:100%;height:100%;object-fit:cover;display:block}.uf-hd>div:last-child{min-width:0;flex:1 1 auto}'
+    + '.uf-hl{color:#666;font-size:12px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.uf-card.desktop .uf-hl{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}'
+    + '.uf-rx{width:18px;height:18px;border-radius:50%;display:inline-grid;place-items:center;border:1.5px solid #fff;box-sizing:border-box;margin-left:-5px}.uf-rx:first-child{margin-left:0}.uf-rx svg{width:10px;height:10px}.uf-rx.like{background:#378fe9}.uf-rx.clap{background:#5f9b41}.uf-rx.love{background:#df704d}.uf-cnt .uf-n{margin-left:4px}'
+    + '.uf-feed{background:#f4f2ee;padding:12px 0;display:flex;flex-direction:column;gap:8px;margin:0 auto;width:100%}.uf-feed.phone{max-width:390px}.uf-feed.desktop{max-width:580px;padding:16px 12px}'
+    + '.uf-ghost{background:#fff;border:1px solid #e0dfdc;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}.uf-feed.phone .uf-ghost{border-radius:0;border-left:0;border-right:0}.uf-ghost i{display:block;height:10px;border-radius:5px;background:#e6e4e0}.uf-ghost .g-hd{display:flex;gap:8px;align-items:center}.uf-ghost .g-av{width:40px;height:40px;border-radius:50%;background:#e6e4e0;flex:0 0 40px}.uf-ghost .g-img{height:120px;border-radius:6px;background:#eceae6}'
+    + '.uf-ov{position:fixed;inset:0;z-index:1000;background:rgba(15,17,21,.6);display:flex;flex-direction:column}.uf-ov-top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:#fff;color:#191919;border-bottom:1px solid #e0dfdc}.uf-ov-top b{font-size:15px}.uf-ov-seg{display:flex;border:1px solid #d0d0d0;border-radius:999px;overflow:hidden}.uf-ov-seg button{border:0;background:#fff;color:#444;font:600 13px/1 inherit;padding:10px 14px;min-height:40px;cursor:pointer}.uf-ov-seg button[aria-pressed="true"]{background:#191919;color:#fff}.uf-ov-x{width:40px;height:40px;border:0;background:none;font-size:22px;cursor:pointer;color:#191919;border-radius:8px}.uf-ov-body{flex:1 1 auto;overflow:auto;background:#f4f2ee}'
     + '.uf-tw{position:relative;padding:0 16px 8px}.uf-tx{white-space:pre-wrap;overflow-wrap:anywhere}'
     + '.uf-tx.clamp{max-height:60px;overflow:hidden}'
     + '.uf-tx mark{background:#fff1a8;color:inherit;border-radius:2px}'
@@ -147,8 +154,28 @@
   }
 
   /* 1.9.9: simple line icons we drew ourselves (thumb, speech bubble, two arrows, paper plane), built with DOM calls */
-  var ICONS = [['Like', 'M7 10v10H4V10h3zm2 10V10l4-7c1.2 0 2 .9 2 2v4h4.5c1.1 0 1.9 1 1.7 2.1l-1.4 7.2c-.2.9-1 1.7-2 1.7H9z'],
-    ['Comment', 'M4 5h16v11H9l-5 4V5z'], ['Repost', 'M7 7h10l-3-3M17 17H7l3 3M17 7v6M7 17v-6'], ['Send', 'M3 11l18-8-6 18-3-8-9-2zM12 13l9-10']];
+  /* 1.9.32: our own line icons in LinkedIn's style (not LinkedIn's files) */
+  var ICONS = [['Like', 'M7.5 10.5V20H4.5a1 1 0 0 1-1-1v-7.5a1 1 0 0 1 1-1h3zM7.5 10.5l3.6-6.3a1.6 1.6 0 0 1 2.9 1.2l-.8 3.6h5.2a2 2 0 0 1 1.9 2.5l-1.7 6.8a2.3 2.3 0 0 1-2.2 1.7H7.5'],
+    ['Comment', 'M20 12.5c0 3.9-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 20l1.2-3.6C4.4 15.3 4 13.9 4 12.5c0-3.9 3.6-7 8-7s8 3.1 8 7zM8.5 11h7M8.5 14h4.5'],
+    ['Repost', 'M17 3.5l3 3-3 3M20 6.5H8.5A4.5 4.5 0 0 0 4 11v1M7 20.5l-3-3 3-3M4 17.5h11.5A4.5 4.5 0 0 0 20 13v-1'],
+    ['Send', 'M21 3L10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3z']];
+  var GLOBE = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.6 5.6 3.6 9s-1.1 6.4-3.6 9c-2.5-2.6-3.6-5.6-3.6-9S9.5 5.6 12 3z';
+  var RX = [['like', 'M7 10.5V19H5V10.5h2zm2 8.5v-8.5l3-5.3c1 0 1.7.8 1.5 1.8l-.6 3h4.3c1 0 1.6.9 1.4 1.8l-1.3 5.6c-.2.9-.9 1.6-1.9 1.6H9z'], ['clap', 'M8 13l3-6 2 1-2 5 4-6 2 1-3 6 3-3 1.5 1.3-4.5 5.2c-1.3 1.5-3.6 1.8-5.2.6-1.4-1-1.9-3-1-4.6z'], ['love', 'M12 19s-7-4.4-7-9.3C5 7.4 6.8 6 8.7 6c1.4 0 2.6.8 3.3 2 .7-1.2 1.9-2 3.3-2C17.2 6 19 7.4 19 9.7 19 14.6 12 19 12 19z']];
+  function badge(kind, d) {
+    var b = el('span', 'uf-rx ' + kind), NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); p.setAttribute('fill', '#fff'); s.appendChild(p); b.appendChild(s); return b;
+  }
+  /* only our own photo links, or a plain image data link (the client pages get the photo inline) */
+  function photoOk(u) {
+    if (typeof u !== 'string' || u.length > 140000) return false;
+    return /^\/app\/api\/avatar\/(user|client|lead|watch)\/\w+(\?v=\d+)?$/.test(u) || /^\/app\/people\/(tabish|ali|mehak)\.png$/.test(u) || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/.test(u);
+  }
+  function avatar(name, photo) {
+    var a = el('div', 'uf-av');
+    if (photoOk(photo)) { var i = el('img'); i.src = photo; i.alt = ''; i.decoding = 'async'; a.appendChild(i); i.addEventListener('error', function () { a.textContent = initial(name); }); }
+    else a.textContent = initial(name);
+    return a;
+  }
   function icon(d) {
     var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.8'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('stroke-linecap', 'round');
@@ -165,17 +192,17 @@
     var l = (plan || []).filter(function (c) { return c && c.text; }).map(function (c) { return { text: String(c.text), when: whenText(c) }; });
     return l.length ? l : first ? [{ text: String(first), when: '' }] : [];
   }
-  function oneComment(name, c) {
+  function oneComment(name, c, photo) {
     var fc = el('div', 'uf-fc'), b = el('div', 'uf-fcb');
-    fc.appendChild(el('div', 'uf-av', initial(name)));
+    fc.appendChild(avatar(name, photo));
     b.appendChild(el('div', 'uf-nm', name || '')); if (c.when) b.appendChild(el('div', 'uf-when', c.when));
     var t = el('div', 'uf-tx'); t.textContent = c.text; b.appendChild(t);
     fc.appendChild(b); return fc;
   }
-  function slider(name, list) {
+  function slider(name, list, photo) {
     var box = el('div', 'uf-fcs'), track = el('div', 'uf-track'), nav = el('div', 'uf-nav'), count = el('span', 'uf-count', '1 of ' + list.length), at = 0;
     count.setAttribute('aria-live', 'polite');
-    list.forEach(function (c) { track.appendChild(oneComment(name, c)); });
+    list.forEach(function (c) { track.appendChild(oneComment(name, c, photo)); });
     function show(i) { at = Math.max(0, Math.min(list.length - 1, i)); count.textContent = (at + 1) + ' of ' + list.length; }
     function arrow(sign, label, step) {
       var b = el('button', 'uf-arrow', sign); b.setAttribute('type', 'button'); b.setAttribute('aria-label', label);
@@ -191,9 +218,10 @@
   function card(opts) {
     var c = el('div', 'uf-card ' + (opts.size === 'phone' ? 'phone' : 'desktop'));
     var hd = el('div', 'uf-hd'), who = el('div');
-    hd.appendChild(el('div', 'uf-av', initial(opts.name)));
+    hd.appendChild(avatar(opts.name, opts.photo));
     who.appendChild(el('div', 'uf-nm', opts.name || 'Choose whose post it is'));
-    who.appendChild(el('div', 'uf-sub', opts.sub || 'Now'));
+    if (opts.headline) who.appendChild(el('div', 'uf-hl', String(opts.headline)));
+    var sub = el('div', 'uf-sub'); sub.appendChild(document.createTextNode((opts.sub && opts.sub !== 'Now' ? opts.sub : '1h') + ' • ')); sub.appendChild(icon(GLOBE)); who.appendChild(sub);
     hd.appendChild(who); c.appendChild(hd);
     c.appendChild(textBlock(String(opts.body || ''), opts.marks, opts.textId));
     var files = (opts.files || []).filter(function (f) { return f && f.id; });
@@ -204,16 +232,46 @@
     var n = opts.counts || null;
     if (n && (n.reactions || n.comments || n.reposts)) {
       var cnt = el('div', 'uf-cnt'), l = el('span', 'uf-r'), parts = [];
-      if (n.reactions) { l.appendChild(document.createElement('i')); l.appendChild(document.createTextNode(fmtNum(n.reactions))); }
+      if (n.reactions) { RX.forEach(function (x) { l.appendChild(badge(x[0], x[1])); }); l.appendChild(el('span', 'uf-n', fmtNum(n.reactions))); }
       if (n.comments) parts.push(fmtNum(n.comments) + (n.comments === 1 ? ' comment' : ' comments'));
       if (n.reposts) parts.push(fmtNum(n.reposts) + (n.reposts === 1 ? ' repost' : ' reposts'));
       cnt.appendChild(l); cnt.appendChild(el('span', '', parts.join(' · '))); c.appendChild(cnt);
     }
     var bar = el('div', 'uf-bar'); ICONS.forEach(function (x) { var s = el('span'); s.appendChild(icon(x[1])); s.appendChild(document.createTextNode(x[0])); bar.appendChild(s); }); c.appendChild(bar);
     var cms = opts.comments || commentList(opts.firstComment, null);
-    if (cms.length === 1) c.appendChild(oneComment(opts.name, cms[0]));
-    else if (cms.length > 1) c.appendChild(slider(opts.name, cms));
+    if (cms.length === 1) c.appendChild(oneComment(opts.name, cms[0], opts.photo));
+    else if (cms.length > 1) c.appendChild(slider(opts.name, cms, opts.photo));
     return c;
+  }
+  /* 1.9.32: See it in the feed. The post between two grey placeholder posts, so you see how it stops the scroll. */
+  function ghost(img) {
+    var g = el('div', 'uf-ghost'), hd = el('div', 'g-hd'), lines = el('div');
+    hd.appendChild(el('span', 'g-av')); lines.style.flex = '1'; [60, 40].forEach(function (w) { var i = el('i'); i.style.width = w + '%'; i.style.marginBottom = '6px'; lines.appendChild(i); }); hd.appendChild(lines); g.appendChild(hd);
+    [92, 84, 70].forEach(function (w) { var i = el('i'); i.style.width = w + '%'; g.appendChild(i); });
+    if (img) g.appendChild(el('div', 'g-img'));
+    g.setAttribute('aria-hidden', 'true'); return g;
+  }
+  function feedView(opts, size) {
+    var s = size === 'desktop' ? 'desktop' : 'phone', f = el('div', 'uf-feed ' + s);
+    f.appendChild(ghost(true)); f.appendChild(card(Object.assign({}, opts, { size: s, textId: null }))); f.appendChild(ghost(false));
+    return f;
+  }
+  /* the full-screen view with a Phone / Computer switch. Escape or the cross closes it. */
+  function openFeed(opts, size) {
+    var old = document.querySelector('.uf-ov'); if (old) old.remove();
+    var back = document.activeElement, ov = el('div', 'uf-ov'), top = el('div', 'uf-ov-top'), seg = el('div', 'uf-ov-seg'), body = el('div', 'uf-ov-body'), x = el('button', 'uf-ov-x', '×'), cur = size === 'desktop' ? 'desktop' : 'phone';
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'The post in the feed');
+    top.appendChild(el('b', '', 'In the feed'));
+    var btns = [['phone', 'Phone'], ['desktop', 'Computer']].map(function (v) {
+      var b = el('button', '', v[1]); b.type = 'button'; b.addEventListener('click', function () { cur = v[0]; draw(); }); seg.appendChild(b); return [v[0], b];
+    });
+    function draw() { btns.forEach(function (b) { b[1].setAttribute('aria-pressed', String(b[0] === cur)); }); body.textContent = ''; body.appendChild(feedView(opts, cur)); }
+    function close() { document.removeEventListener('keydown', key); ov.remove(); if (back && back.focus) back.focus(); }
+    function key(e) { if (e.key === 'Escape') close(); }
+    x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', close);
+    top.appendChild(seg); top.appendChild(x); ov.appendChild(top); ov.appendChild(body);
+    document.addEventListener('keydown', key); document.body.appendChild(ov); draw(); x.focus();
+    return ov;
   }
   /* update only the words of a card already on screen (used while typing) */
   function setText(cardEl, text, marks) {
@@ -235,5 +293,5 @@
   function loadSize(st, key, fallback, allowed) { try { return pickSize(st ? st.getItem(key) : null, fallback, allowed); } catch (e) { return fallback; } }
   function saveSize(st, key, v, allowed) { if (pickSize(v, null, allowed) !== v || !st) return; try { st.setItem(key, v); } catch (e) { /* private mode: this visit only */ } }
   window.addEventListener('resize', function () { [].forEach.call(document.querySelectorAll('.uf-tw'), fold); });
-  window.UNSFeed = { commentList: commentList, card: card, pair: pair, setText: setText, ratio: ratio, pickSize: pickSize, loadSize: loadSize, saveSize: saveSize };
+  window.UNSFeed = { photoOk: photoOk, feedView: feedView, openFeed: openFeed, commentList: commentList, card: card, pair: pair, setText: setText, ratio: ratio, pickSize: pickSize, loadSize: loadSize, saveSize: saveSize };
 })();

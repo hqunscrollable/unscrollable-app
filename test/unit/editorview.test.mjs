@@ -29,7 +29,7 @@ test('the one-line summary of a live post', () => {
 });
 test('the editor uses the sections and hides the team strip while a post is open', () => {
   const d = rd('public/app/js/delivery.js'), a = rd('public/app/js/analytics.js'), boot = rd('public/app/js/boot.js'), sw = rd('public/app/sw.js');
-  assert.ok(/window\.UNSEditor/.test(d) && /E\.sections\(f\)/.test(d) && /class="dv-sec/.test(d), 'sections in the editor');
+  assert.ok(/window\.UNSEditor/.test(d) && /E\.tabs\(f\)/.test(d) && /class="dv-sec/.test(d), '1.9.32: the editor is in tabs');
   assert.ok(/U\.postOpen/.test(d) && /U\.postOpen/.test(a), 'strip hidden while editing');
   assert.ok(boot.indexOf("'editorview.js'") >= 0 && boot.indexOf("'editorview.js'") < boot.indexOf("'delivery.js'"));
   assert.ok(sw.includes("'/app/js/editorview.js'"));
@@ -72,4 +72,50 @@ test('the filter row stays on one line and scrolls on a phone, with counts', () 
   assert.ok(/E\.listOrder\(/.test(d) && /E\.rowLine\(/.test(d), 'the list uses the new rules');
   // 1.9.18: the Posts filters are five tiles in one row at every width (counts from E.postsSummary): no wrapping, no sideways scroll
   assert.ok(/\.pb-tiles\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/.test(css), 'five tiles in one row');
+});
+
+// ---- 1.9.32: the post screen in tabs, with one main button and the rest behind the ... menu
+const J = (x) => JSON.parse(JSON.stringify(x));
+test('tabs: a new post has Post and Details; a post has Post, Preview, Details, Comments, History; a live post adds Results', () => {
+  assert.deepEqual(J(E.tabs({ id: null })), ['post', 'preview', 'details']);
+  assert.deepEqual(J(E.tabs({ id: 'p', status: 'draft' })), ['post', 'preview', 'details', 'comments', 'history']);
+  assert.deepEqual(J(E.tabs({ id: 'p', status: 'published' })), ['results', 'post', 'preview', 'details', 'comments', 'history']);
+  assert.deepEqual(J(E.tabs({ id: 'p', status: 'published', logged: true })), ['results', 'post', 'preview', 'details', 'history']);
+  assert.equal(E.firstTab({ id: 'p', status: 'draft' }), 'post');
+  assert.equal(E.firstTab({ id: 'p', status: 'published' }), 'results');
+  assert.equal(E.tabOk({ id: 'p', status: 'draft' }, 'results'), 'post', 'a tab the post does not have falls back');
+  assert.equal(E.tabOk({ id: 'p', status: 'draft' }, 'history'), 'history');
+});
+const P = (o) => J(E.primary(Object.assign({ id: 'p' }, o.p), o.o));
+test('main button: a client post goes Send for approval, Client approved, then Publish now', () => {
+  assert.deepEqual(P({ p: { client_id: 'c', status: 'draft' } }), { act: 'move', to: 'review', label: 'Send for approval' });
+  assert.deepEqual(P({ p: { client_id: 'c', status: 'feedback' } }), { act: 'move', to: 'review', label: 'Send for approval again' });
+  assert.deepEqual(P({ p: { client_id: 'c', status: 'review' } }), { act: 'approve', label: 'Client approved' });
+  assert.deepEqual(P({ p: { client_id: 'c', status: 'approved' } }), { act: 'publish', label: 'Publish now' });
+  assert.deepEqual(P({ p: { client_id: 'c', status: 'approved', scheduled_date: '2026-12-20', post_time: '09:00' } }), { act: 'move', to: 'scheduled', label: 'Schedule' });
+  assert.deepEqual(P({ p: { client_id: 'c', status: 'scheduled' } }), { act: 'publish', label: 'Publish now' });
+});
+test('main button: our own post skips approval; without a LinkedIn connection it is Mark published', () => {
+  assert.deepEqual(P({ p: { for_founder: 'Ali', status: 'draft' } }), { act: 'publish', label: 'Publish now' });
+  assert.deepEqual(P({ p: { for_founder: 'Ali', status: 'draft', scheduled_date: '2026-12-20', post_time: '09:00' } }), { act: 'move', to: 'scheduled', label: 'Schedule' });
+  assert.deepEqual(P({ p: { for_founder: 'Ali', status: 'scheduled' }, o: { canPublish: false } }), { act: 'manual', label: 'Mark published' });
+  assert.equal(E.primary({ id: 'p', status: 'published' }), null);
+  assert.deepEqual(J(E.primary({ id: null })), { act: 'add', label: 'Add post' });
+});
+const M = (p, o) => J(E.menu(Object.assign({ id: 'p' }, p), o)).map((x) => x.act + (x.to ? ':' + x.to : ''));
+test('the ... menu holds the other moves, never the main one twice', () => {
+  assert.deepEqual(M({ client_id: 'c', status: 'review' }), ['move:feedback', 'move:draft', 'link', 'copy']);
+  assert.deepEqual(M({ client_id: 'c', status: 'draft' }), ['copy', 'delete']);
+  assert.deepEqual(M({ client_id: 'c', status: 'approved' }), ['move:scheduled', 'manual', 'move:draft', 'copy']);
+  assert.deepEqual(M({ for_founder: 'Ali', status: 'draft' }), ['move:scheduled', 'manual', 'copy', 'delete']);
+  assert.deepEqual(M({ for_founder: 'Ali', status: 'scheduled' }, { canPublish: false }), ['move:draft', 'copy']);
+  assert.deepEqual(M({ for_founder: 'Ali', status: 'published' }), ['copy', 'remove']);
+  assert.deepEqual(M({ id: null }), []);
+});
+test('the save note says what happened in plain words', () => {
+  assert.equal(E.saveNote('saving'), 'Saving…');
+  assert.equal(E.saveNote('saved'), 'Saved');
+  assert.equal(E.saveNote('retry'), 'Not saved, retrying');
+  assert.equal(E.saveNote('offline'), 'Not saved, no connection. It saves when you are back online.');
+  assert.equal(E.saveNote('nope'), '');
 });

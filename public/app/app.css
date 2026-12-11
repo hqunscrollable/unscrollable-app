@@ -658,3 +658,72 @@ html.creator #mtop .cm-badge{margin:0 8px 0 auto;font-size:11px;padding:2px 8px}
   /* the Posts header: title and focus line full width, the buttons under them */
   .pb-top{flex-direction:column;align-items:stretch;gap:12px}.pb-top>.row{display:flex;gap:8px}.pb-top>.row .btn{flex:1 1 0;white-space:normal;min-height:44px}
 }
+
+/* 1.9.32: success and problem pop-ups (feel.js). Top centre on a phone, bottom right on a computer. */
+.pops{position:fixed;z-index:70;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;width:min(400px,calc(100% - 32px));pointer-events:none}
+.pop{pointer-events:auto;display:flex;align-items:center;gap:12px;background:var(--surface,#fff);color:var(--fg,#0F1115);border:1px solid var(--line,#DDE1EC);border-radius:14px;padding:12px 10px 12px 14px;font-size:15px;font-weight:600;line-height:1.35;animation:popin .18s ease-out}
+.pop-i{flex:0 0 28px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:800;color:#fff}
+.pop.ok .pop-i{background:#4E7A1E}.pop.err .pop-i{background:#C2412F}
+.pop.ok{border-color:#93B24A;background:#F3F8E4}.pop.err{border-color:#E8695A;background:#FDECEA}
+[data-theme="dark"] .pop.ok{background:#1E2A12;color:#EAF3D6}[data-theme="dark"] .pop.err{background:#3A1A16;color:#FBE3DF}
+.pop-t{flex:1 1 auto;min-width:0}
+.pop-a{flex:none;font-size:14px;font-weight:700;color:var(--accent-ink,#3A49B8);text-decoration:none;padding:8px 10px;border-radius:10px;min-height:40px;display:inline-flex;align-items:center}
+.pop-a:hover{text-decoration:underline}
+.pop-x{flex:none;border:0;background:transparent;width:40px;height:40px;border-radius:10px;font-size:22px;line-height:1;color:inherit;cursor:pointer;opacity:.7}
+.pop-x:hover{opacity:1}
+@keyframes popin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}}
+@media (max-width:760px){.pops{left:50%;right:auto;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));bottom:auto}}
+.vibsw{margin-top:8px;width:100%}
+.slow-note{margin-bottom:12px}
+
+/* 1.9.32: the post screen. Compact header, tabs, a sticky bar with one main button and the ... menu. */
+.pe .pe-head{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.pe .pe-hl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:32px}
+.pe .pe-ref{font-size:12px;color:var(--muted);font-weight:600}
+.pe .pe-saved{margin-left:auto;font-size:12px;color:var(--muted)}
+.pe .pe-saved.saved{color:#4E7A1E}.pe .pe-saved.retry,.pe .pe-saved.offline,.pe .pe-saved.err{color:#C2412F}
+.pe .pe-x{width:40px;height:40px;display:grid;place-items:center;border:0;background:none;color:inherit;border-radius:10px;cursor:pointer}
+.pe .pe-x:hover{background:var(--surface-2)}
+.pe .dv-title{font-size:20px;line-height:1.25;margin:0}
+.pe .pe-who{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+.pe .pe-ok{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;background:#F3F8E4;color:#3F6318;font-size:12px;font-weight:600}
+[data-theme="dark"] .pe .pe-ok{background:#24301A;color:#B9D98A}
+.pe .pe-tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin:0 0 14px;scrollbar-width:none}
+.pe .pe-tabs::-webkit-scrollbar{display:none}
+.pe .pe-tab{flex:0 0 auto;border:0;background:none;color:var(--muted);font:600 14px/1 inherit;padding:12px 12px;min-height:44px;border-bottom:2px solid transparent;cursor:pointer}
+.pe .pe-tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--brand)}
+.pe .pe-next{border:1px solid var(--brand);border-radius:12px;padding:12px;margin-bottom:14px;display:flex;flex-direction:column;gap:10px}
+.pe .pe-warn{font-size:13px;padding:8px 12px;border-radius:10px;background:#FFF6E5;border:1px solid #F1CF8A;margin-bottom:10px}
+[data-theme="dark"] .pe .pe-warn{background:#3A2E14;border-color:#7A5B1E}
+.pe .pe-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.pe .pe-tools .dv-tbrow{margin:0}
+.pe .pe-tools-r{display:flex;gap:6px;margin-left:auto}
+.pe .pe-ib{display:inline-flex;align-items:center;gap:6px;min-height:40px;min-width:40px;justify-content:center;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;font:600 13px/1 inherit;cursor:pointer}
+.pe .pe-ib:hover{background:var(--surface-2)}
+.pe .pe-emo{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;padding:8px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--surface)}
+.pe .pe-emo[hidden]{display:none}
+.pe .pe-emo button{height:40px;border:0;background:none;font-size:20px;border-radius:8px;cursor:pointer}
+.pe .pe-emo button:hover{background:var(--surface-2)}
+.pe .pe-pane[hidden]{display:none}
+.pe .pe-pane{display:flex;flex-direction:column;gap:14px}
+.pe .pe-feed{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;background:#EEF0FF;border:1px solid #C7CFFF;color:#2C3A9E;font-weight:700}
+[data-theme="dark"] .pe .pe-feed{background:#22264A;border-color:#3C4590;color:#C7CFFF}
+.pe .pe-bar{justify-content:space-between}
+.pe .pe-main{flex:1 1 auto;max-width:360px;min-height:44px}
+.pe .pe-more{position:relative}
+.pe .pe-dots{min-width:44px;min-height:44px;display:grid;place-items:center;padding:0}
+.pe .pe-menu{position:absolute;right:0;bottom:52px;min-width:230px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px -12px rgba(15,17,21,.45);padding:6px;display:flex;flex-direction:column;z-index:20}
+.pe .pe-menu button{text-align:left;border:0;background:none;color:inherit;font:inherit;padding:12px;border-radius:8px;min-height:44px;cursor:pointer}
+.pe .pe-menu button:hover,.pe .pe-menu button:focus-visible{background:var(--surface-2)}
+.pe .pe-menu button.danger{color:#C2412F}
+@media (min-width:821px){.pe .pe-only-phone{display:none}}
+@media (max-width:820px){
+  .pe:not(.t-preview) .dv-prev{display:none}
+  .pe.t-preview .pe-left{display:none}
+  .pe .dv-title{font-size:18px}
+}
+/* 1.9.32: the client photo on the client card */
+.cl-face{display:flex;align-items:center;gap:12px}
+.cl-ph{width:48px;height:48px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--surface-2);font-weight:800;flex:0 0 48px}
+.cl-ph img{width:100%;height:100%;object-fit:cover}

@@ -35,6 +35,17 @@ export function editEffect(status, bodyChanged, opt) {
   return { allowed: true, status };
 }
 
+// 1.9.32: auto-save writes into the open draft instead of making a new draft number on every pause in typing.
+// Only while that draft is ours, by the same writer, recent, and has not gone to the client or been approved.
+export const AUTOSAVE_MINUTES = 30;
+export function keepDraft(post, last, me, now) {
+  if (!post || !last || (post.status !== 'draft' && post.status !== 'feedback')) return false;
+  if (post.sent_version === post.version || post.approved_version === post.version) return false;
+  if (last.source !== 'us' || !me || last.by !== me) return false;
+  const t = Date.parse(last.at);
+  return Number.isFinite(t) && now - t <= AUTOSAVE_MINUTES * 60000 && now >= t - 60000;
+}
+
 export const isLinkedInUrl = (u) => typeof u === 'string' && u.length <= 300 && /^https:\/\/([a-z]+\.)?linkedin\.com\/[^\s/][^\s]*$/i.test(u);
 
 export const TEMPLATE_KINDS = ['First reply', 'Welcome', 'Follow-up', 'Audit', 'Other'];

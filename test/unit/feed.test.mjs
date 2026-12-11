@@ -124,7 +124,7 @@ test('the counts line shows reactions, comments and reposts only when there are 
   assert.equal(findAll(none, (n) => n.className === 'uf-cnt').length, 0);
   const c = F.card({ name: 'T', body: 'x', files: [], urlOf: () => '', counts: { reactions: 1234, comments: 1, reposts: 3 } });
   const row = findAll(c, (n) => n.className === 'uf-cnt')[0];
-  assert.equal(row.children[0].children[1].text, '1,234');
+  assert.equal(row.children[0].children[3].textContent, '1,234');   // 1.9.32: after the three reaction badges
   assert.equal(row.children[1].textContent, '1 comment · 3 reposts');
 });
 
@@ -171,4 +171,56 @@ test('the client page, the approval link page and the team editor all pass every
   assert.match(rd('public/app/door.js'), /comments: window\.UNSFeed\.commentList\(P\.first_comment, P\.comment_plan\)/);
   assert.match(rd('public/app/review.js'), /comments: window\.UNSFeed\.commentList\(D\.first_comment, D\.comment_plan\)/);
   assert.match(rd('public/app/js/delivery.js'), /comments: window\.UNSFeed\.commentList\(f\.first_comment, f\.comment_plan\)/);
+});
+
+// ---- 1.9.32: the card looks like LinkedIn: the real photo, the headline, "1h" and a globe, reaction badges, our own icons
+const flat = (n, out = []) => { if (!n) return out; if (n.text) out.push(n.text); if (n.textContent) out.push(n.textContent); (n.children || []).forEach((c) => flat(c, out)); return out; };
+const tagged = (n, tag, out = []) => { if (n && n.tagName === tag) out.push(n); (n && n.children || []).forEach((c) => tagged(c, tag, out)); return out; };
+test('photoOk: only our own avatar links or a plain image data link may be shown as a photo', () => {
+  for (const u of ['/app/api/avatar/user/u_1?v=3', '/app/api/avatar/client/c_9?v=1700000000', 'data:image/png;base64,iVBORw0KGgo=', 'data:image/jpeg;base64,/9j/4AA=', 'data:image/webp;base64,UklGR='])
+    assert.equal(F.photoOk(u), true, u);
+  for (const u of ['javascript:alert(1)', 'https://evil.example/a.png', '//evil.example/a.png', 'data:image/svg+xml;base64,PHN2Zz4=', 'data:text/html;base64,PGI+', '/app/api/avatar/user/../../x', '/app/api/avatar/user/u_1?v=3"onerror="x', '', null, 42])
+    assert.equal(F.photoOk(u), false, String(u));
+});
+test('the card shows the photo when there is one, the first letter when not', () => {
+  const withPhoto = F.card({ name: 'Ali Hamza', photo: '/app/api/avatar/user/u_1?v=3', headline: 'Founder at UNS', body: 'Hi' });
+  const av = find(withPhoto, 'uf-av')[0], im = tagged(av, 'IMG')[0];
+  assert.ok(im, 'an image in the avatar'); assert.equal(im.src, '/app/api/avatar/user/u_1?v=3'); assert.equal(im.alt, '');
+  const noPhoto = F.card({ name: 'Ali Hamza', photo: 'javascript:alert(1)', body: 'Hi' });
+  assert.equal(tagged(find(noPhoto, 'uf-av')[0], 'IMG').length, 0, 'an unsafe photo link is never used');
+  assert.equal(find(noPhoto, 'uf-av')[0].textContent, 'A');
+});
+test('the headline sits under the name as text; HTML in it stays text', () => {
+  const c = F.card({ name: 'Maria', headline: '<img src=x onerror=alert(1)> Helping people move abroad', body: 'Hi' });
+  const h = find(c, 'uf-hl')[0];
+  assert.equal(h.textContent, '<img src=x onerror=alert(1)> Helping people move abroad');
+  assert.equal(tagged(h, 'IMG').length, 0);
+  assert.equal(find(F.card({ name: 'Maria', body: 'Hi' }), 'uf-hl').length, 0, 'no headline, no empty line');
+});
+test('the time line reads like LinkedIn: 1h, a dot and the globe', () => {
+  const c = F.card({ name: 'Maria', body: 'Hi' });
+  const sub = find(c, 'uf-sub')[0];
+  assert.ok(flat(sub).join('').startsWith('1h • '), flat(sub).join(''));
+  assert.equal(tagged(sub, 'SVG').length, 1, 'a globe icon');
+});
+test('reactions show three coloured badges (like, celebrate, love) with the number', () => {
+  const c = F.card({ name: 'Maria', body: 'Hi', counts: { reactions: 128, comments: 14, reposts: 3 } });
+  const b = find(c, 'uf-rx');
+  assert.equal(b.length, 3);
+  assert.deepEqual(b.map((x) => x.className.split(' ')[1]), ['like', 'clap', 'love']);
+  assert.ok(flat(find(c, 'uf-cnt')[0]).join(' ').includes('128'));
+});
+test('the action bar has Like, Comment, Repost, Send, each with a drawn icon', () => {
+  const c = F.card({ name: 'Maria', body: 'Hi' });
+  const bar = find(c, 'uf-bar')[0];
+  assert.deepEqual(bar.children.map((s) => s.children[1].text), ['Like', 'Comment', 'Repost', 'Send']);
+  bar.children.forEach((s) => assert.equal(s.children[0].tagName, 'SVG'));
+});
+test('See it in the feed: the post sits between two grey placeholder posts, on a phone or a computer', () => {
+  const v = F.feedView({ name: 'Maria', body: 'Hi' }, 'phone');
+  assert.equal(find(v, 'uf-ghost').length, 2);
+  assert.equal(find(v, 'uf-card').length, 1);
+  assert.ok(v.className.includes('phone'));
+  assert.ok(F.feedView({ name: 'Maria', body: 'Hi' }, 'desktop').className.includes('desktop'));
+  assert.ok(F.feedView({ name: 'Maria', body: 'Hi' }, 'nonsense').className.includes('phone'), 'unknown size falls back to phone');
 });

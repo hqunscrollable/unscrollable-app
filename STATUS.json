@@ -1,9 +1,10 @@
 {
   "updated": "2026-12-11",
   "live": "1.9.31",
-  "built": "1.9.31",
+  "built": "1.9.32",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] 1.9.32 built (11 Dec 2026), not deployed. Migration 0039_headlines (users.li_headline, clients.li_headline, clients.avatar_v). Back up the database to E: first, apply 0039, then deploy. After: add your headline in My account, and each client's photo and headline on their client card.",
     "[main] 1.9.31 is LIVE (11 Dec 2026, version e9619f8d, no migration, backup uns-app-20261211-0512-pre-1.9.31.sql on E:). Client change notes on the post, AIOS status colours, phone Inbox, numbers strip gone.",
     "[main] 1.9.30 Content pillars is LIVE (8 Dec 2026, version 762a630c, migration 0038_pillars applied, backup uns-app-20261208-2218-pre-1.9.30.sql on E:). To do: open Pillars, add your 3 to 5 pillars, then tag your live posts so What performs has something to compare.",
     "[main] 1.9.28 is LIVE (7 Dec 2026, version bcb8df30, migration 0036 applied, backup uns-app-20261207-2013-pre-1.9.28.sql on E:): Approvals for things that are not posts, all planned comments slide in the post preview, home screen icon on the private link pages. To do: open Katarzyna in Clients, Approvals, add her About text, email signature and 3 emails, then Send to the client. Ask her to remove the old home screen shortcut and add her link again.",
@@ -37,7 +38,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.31 is live (11 Dec 2026, version e9619f8d): the client's change note shows on the post, AIOS status colours, the Inbox as cards on the phone, and no numbers strip on top of screens.",
+  "right_now": "1.9.31 is live. 1.9.32 is built and waiting for Tabish to look at it locally: a post screen in tabs that saves by itself, a LinkedIn-style preview with real photos and headlines, See it in the feed, a fix for slow mobile data, and vibration with clear Saved and Posted pop-ups.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -537,6 +538,11 @@
       "name": "Client feedback on the post, AIOS status colours, phone Inbox",
       "state": "Deployed",
       "ver": "1.9.31"
+    },
+    {
+      "name": "Post screen in tabs with auto-save, LinkedIn-style preview with photos and headlines, See it in the feed, slow-data fix, vibration and pop-ups",
+      "state": "Built",
+      "ver": "1.9.32"
     }
   ],
   "risks": [
@@ -762,7 +768,8 @@
     "[main] 1.9.29.1 deployed (8 Dec 2026, version 72b0f54e). No migration, backup uns-app-20261208-1824-pre-1.9.29.1.sql on E: first. Next: Tabish tries one automatic comment on his own post to read LinkedIn's answer.",
     "[main] 1.9.30 deployed (8 Dec 2026, version 762a630c). Content pillars, founders only. Migration 0038_pillars applied, backup uns-app-20261208-2218-pre-1.9.30.sql on E: first. Full test run passed (454 unit, all integration).",
     "[main] 1.9.31 built (11 Dec 2026), not deployed. Client change notes read from the Inbox and shown on the post (top of the editor, under the title in Posts, older ones in Feedback and notes). One AIOS colour per status: orange draft, pink changes asked, lilac waiting on the client, green approved and live, coral past its date. Inbox rebuilt as cards with filters and Open post; Posts header fixed on phones. The numbers strip removed from the top of every screen (numbers stay on Analytics). No migration.",
-    "[main] 1.9.31 deployed (11 Dec 2026, version e9619f8d). No migration. Backup uns-app-20261211-0512-pre-1.9.31.sql on E: first. Full run: 465 unit pass; integration all pass except 3 client-space auto-post checks that fail only in the first 10 minutes after midnight UTC (test clock edge), passed on rerun at 00:09 UTC."
+    "[main] 1.9.31 deployed (11 Dec 2026, version e9619f8d). No migration. Backup uns-app-20261211-0512-pre-1.9.31.sql on E: first. Full run: 465 unit pass; integration all pass except 3 client-space auto-post checks that fail only in the first 10 minutes after midnight UTC (test clock edge), passed on rerun at 00:09 UTC.",
+    "[main] 1.9.32 built (11 Dec 2026), not deployed. Migration 0039_headlines. Slow mobile data: app files open from the phone at once, data waits at most 3 seconds then shows the saved copy with a note and refreshes by itself, all scripts download together, a Still loading / Try again message after 8 seconds. Vibration on taps and on success (Android; iPhones do not let web apps vibrate), with an on/off switch; big Saved / Posted pop-ups (Posted has Open on LinkedIn), problems stay until closed. Post screen: tabs (Post, Preview, Details, Comments, History, and Results on live posts), compact header, one main button with a ... menu, the live link box only when you choose Mark published by hand, Copy post, an emoji panel, no Save button: it saves a second after you stop typing, on a tab switch and on close, into the same draft while you are still writing it. Preview: real photo and LinkedIn headline for founders and clients (set in My account and on the client card, copied from LinkedIn on connect when there is none), 1h and a globe, reaction badges, our own icons, and See it in the feed (phone or computer). The client space and the approval link show the client's own photo and headline."
   ],
   "known_issues": []
 }

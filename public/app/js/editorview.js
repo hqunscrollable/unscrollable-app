@@ -85,5 +85,53 @@
     if (today && p.scheduled_date && p.scheduled_date < today) return 'late';
     return s === 'feedback' ? 'changes' : s === 'review' ? 'waiting' : s === 'approved' || s === 'scheduled' ? 'ready' : 'draft';
   }
-  window.UNSEditor = { tone: tone, sections: sections, summary: summary, listOrder: listOrder, rowLine: rowLine, groupLine: groupLine, dateChip: dateChip, postsSummary: postsSummary, focusLine: focusLine, liveShown: liveShown, bucket: bucket };
+  /* ---- 1.9.32: the post screen in tabs, one main button, the rest behind the ... menu ---- */
+  var NEXT = { draft: [['review', 'Send for approval']], review: [['approved', 'Client approved'], ['feedback', 'Client asked for changes'], ['draft', 'Back to draft']],
+    feedback: [['review', 'Send for approval again'], ['draft', 'Back to draft']], approved: [['scheduled', 'Schedule'], ['published', 'Mark published'], ['draft', 'Back to draft']],
+    scheduled: [['published', 'Mark published'], ['approved', 'Back to approved']], published: [] };
+  var OWN = { draft: [['scheduled', 'Schedule'], ['published', 'Mark published']], scheduled: [['published', 'Mark published'], ['draft', 'Back to draft']], published: [] };
+  OWN.review = OWN.feedback = OWN.approved = [['scheduled', 'Schedule'], ['published', 'Mark published'], ['draft', 'Back to draft']];
+  function tabs(p) {
+    if (!p || !p.id) return ['post', 'preview', 'details'];
+    var t = ['post', 'preview', 'details'];
+    if (p.status === 'published') t.unshift('results');
+    if (!(p.status === 'published' && p.logged)) t.push('comments');
+    t.push('history');
+    return t;
+  }
+  function firstTab(p) { return p && p.id && p.status === 'published' ? 'results' : 'post'; }
+  function tabOk(p, t) { return tabs(p).indexOf(t) >= 0 ? t : firstTab(p); }
+  function timed(p) { return !!(p.scheduled_date && p.post_time); }
+  function canPub(p, o) { if (!p.id || p.status === 'published' || (o && o.canPublish === false)) return false; return !p.client_id || p.status === 'approved' || p.status === 'scheduled'; }
+  function primary(p, o) {
+    if (!p || !p.id) return { act: 'add', label: 'Add post' };
+    var s = p.status;
+    if (s === 'published') return null;
+    if (p.client_id) {
+      if (s === 'draft') return { act: 'move', to: 'review', label: 'Send for approval' };
+      if (s === 'feedback') return { act: 'move', to: 'review', label: 'Send for approval again' };
+      if (s === 'review') return { act: 'approve', label: 'Client approved' };
+    }
+    if (s !== 'scheduled' && timed(p)) return { act: 'move', to: 'scheduled', label: 'Schedule' };
+    return canPub(p, o) ? { act: 'publish', label: 'Publish now' } : { act: 'manual', label: 'Mark published' };
+  }
+  function menu(p, o) {
+    if (!p || !p.id) return [];
+    var main = primary(p, o) || {}, out = [], moves = (p.client_id ? NEXT : OWN)[p.status] || [];
+    moves.forEach(function (m) {
+      if (m[0] === 'approved' && p.status === 'review') return;   /* the main button logs how the client said yes */
+      if (m[0] === 'published') { if (main.act !== 'manual') out.push({ act: 'manual', label: 'Mark published by hand' }); return; }
+      if (main.act === 'move' && main.to === m[0]) return;
+      out.push({ act: 'move', to: m[0], label: m[1] });
+    });
+    if (main.act !== 'publish' && canPub(p, o)) out.push({ act: 'publish', label: 'Publish now' });
+    if (p.client_id && p.status === 'review') out.push({ act: 'link', label: 'Get approval link' });
+    out.push({ act: 'copy', label: 'Copy post' });
+    if (p.status === 'draft') out.push({ act: 'delete', label: 'Delete' });
+    if (p.status === 'published') out.push({ act: 'remove', label: 'Remove from UNS' });
+    return out;
+  }
+  var NOTES = { saving: 'Saving…', saved: 'Saved', retry: 'Not saved, retrying', offline: 'Not saved, no connection. It saves when you are back online.' };
+  function saveNote(k) { return NOTES[k] || ''; }
+  window.UNSEditor = { tabs: tabs, firstTab: firstTab, tabOk: tabOk, primary: primary, menu: menu, saveNote: saveNote, tone: tone, sections: sections, summary: summary, listOrder: listOrder, rowLine: rowLine, groupLine: groupLine, dateChip: dateChip, postsSummary: postsSummary, focusLine: focusLine, liveShown: liveShown, bucket: bucket };
 })();

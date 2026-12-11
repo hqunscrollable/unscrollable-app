@@ -6,6 +6,7 @@ import { notify } from './discord.js';
 import { fldStage } from './stages.js';
 import { PILLAR_COLORS, MAX_PILLARS, MIN_PILLARS, MIN_FOR_BEST, cleanPillar, parseWho, ownerKeyOf, fldPillar, weekRange, monthRange, mixOf, performanceOf } from './pillars.js';
 import { feedbackOf, openNote, parseFeedback } from './feedback.js';
+import { headlineOk } from './people.js';   // 1.9.32
 import { sendMail, emailOk } from './mail.js';
 import { wordDiff } from './diff.js';
 import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, imageSize, canAdd, contentDisposition } from './files.js';
@@ -18,7 +19,7 @@ import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.
 import { ITEM_MAX_PER_CLIENT, ITEM_MAX_FILES, ITEM_MAX_BYTES, ITEM_COMMENT_MAX, ALWAYS_TOLD, cleanItemTitle, cleanParts, cleanText, partsFromJson, filesInParts, afterEdit, canAnswer, cleanPart, alertTo, itemsForDoor, itemForDoor } from './items.js';
 import { REPORT_MAX_BYTES, REPORT_MAX_PER_CLIENT, isPdf, cleanTitle, cleanPeriod, readMeta, reportsForDoor, reportDisposition } from './reports.js';
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
-import { newType, liveEditProblem } from './delivery.js';
+import { newType, liveEditProblem, keepDraft } from './delivery.js';
 import { isFullerText, cleanSave, guessWhose, isSaveKey, idTimes, isTwin } from './savepost.js';
 import { readLiPage, profileSlug, PAGE_MAX } from './linumbers.js';   // 1.9.27
 import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, SUGGEST_PER_DAY } from './clientspace.js';
@@ -747,6 +748,12 @@ async function clientUpdate(env, user, cid, req) {
     }
     if (v !== (cur.linkedin_slug || null)) add('linkedin_slug', v);
   }
+  // 1.9.32: the client's LinkedIn headline for the post preview
+  if ('li_headline' in b) {
+    const h = headlineOk(b.li_headline);
+    if (!h.ok) return bad(h.error);
+    if (h.value !== (cur.li_headline || null)) add('li_headline', h.value);
+  }
   if (!set.length) return bad('Nothing to change.');
   add('updated_at', nowIso());
   await env.DB.prepare(`UPDATE clients SET ${set.join(', ')} WHERE id = ?`).bind(...vals, cid).run();
@@ -1446,13 +1453,18 @@ async function deliveryAll(env) {
     env.DB.prepare('SELECT * FROM templates ORDER BY kind, title LIMIT 500').all(),
     env.DB.prepare('SELECT * FROM inbox_items ORDER BY created_at DESC, id LIMIT 300').all(),
     env.DB.prepare('SELECT * FROM audits ORDER BY created_at DESC LIMIT 300').all(),
-    env.DB.prepare('SELECT id, name, stage FROM clients ORDER BY name').all()
+    env.DB.prepare('SELECT id, name, stage, avatar_v, li_headline FROM clients ORDER BY name').all()
   ]);
+  // 1.9.32: photo and headline of each post owner, for the LinkedIn preview
+  const fu = (await env.DB.prepare("SELECT id, name, avatar_v, li_headline FROM users WHERE role = 'founder' AND active = 1").all()).results;
+  const people = { founders: {}, clients: {} };
+  for (const u of fu) { const k = ownerOf(u); if (OWNERS.includes(k)) people.founders[k] = { photo: u.avatar_v ? '/app/api/avatar/user/' + u.id + '?v=' + u.avatar_v : null, v: u.avatar_v || null, headline: u.li_headline || null }; }
+  for (const c of cl.results) people.clients[c.id] = { photo: c.avatar_v ? '/app/api/avatar/client/' + c.id + '?v=' + c.avatar_v : null, v: c.avatar_v || null, headline: c.li_headline || null };
   const pf = (await env.DB.prepare('SELECT f.post_id, f.id, f.kind, f.mime, f.size, f.name, f.w, f.h, f.position FROM post_files f JOIN posts p ON p.id = f.post_id AND p.version = f.version ORDER BY f.position, f.created_at').all()).results;
   const byPost = {}; for (const f of pf) { const { post_id, ...rest } = f; (byPost[post_id] = byPost[post_id] || []).push(rest); }
   // 1.9.31: the client's newest change note on each post marked Changes asked (read from the Inbox, every row, not only the last 300)
   const fb = feedbackOf((await env.DB.prepare("SELECT i.id, i.kind, i.text, i.post_id, i.created_at FROM inbox_items i JOIN posts p ON p.id = i.post_id WHERE i.kind = 'feedback' AND p.status = 'feedback' ORDER BY i.created_at DESC LIMIT 2000").all()).results);
-  return json({ today: todayStr(), posts: po.results.map((p) => ({ ...postOut(p), files: byPost[p.id] || [], feedback: openNote(p, fb[p.id]) })), templates: tp.results, inbox: ib.results.map((x) => ({ ...x, fb: parseFeedback(x) })), audits: au.results.map(a => ({ ...a, fixes: safeList(a.fixes) })), clients: cl.results, pillars: (await pillarRows(env)).results });
+  return json({ people, today: todayStr(), posts: po.results.map((p) => ({ ...postOut(p), files: byPost[p.id] || [], feedback: openNote(p, fb[p.id]) })), templates: tp.results, inbox: ib.results.map((x) => ({ ...x, fb: parseFeedback(x) })), audits: au.results.map(a => ({ ...a, fixes: safeList(a.fixes) })), clients: cl.results, pillars: (await pillarRows(env)).results });
 }
 function safeList(s) { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; } }
 
@@ -1675,6 +1687,8 @@ async function postUpdate(env, user, ctx, pid, req) {
   }
   const bodyChanged = body.has && body.v !== cur.body;
   if (moved && bodyChanged) return bad('Change the text and the status in separate steps.');
+  // 1.9.32: auto-save keeps writing into the open draft (same writer, not sent, not approved) instead of a new draft per pause
+  const inPlace = bodyChanged && b.autosave === true && keepDraft(cur, await env.DB.prepare('SELECT by, source, at FROM post_versions WHERE post_id = ? AND n = ?').bind(pid, cur.version).first(), ownerOf(user), Date.now());
   if (bodyChanged) status = editEffect(cur.status, true, { own }).status;
   if (!own && moved && (status === 'scheduled' || status === 'published') && (!cur.client_id || cur.approved_version !== cur.version)) return bad('The client has not approved this draft yet.', 409);
   const date = sd.has ? sd.v : cur.scheduled_date, link = url.has ? (url.v || null) : cur.url;
@@ -1704,11 +1718,12 @@ async function postUpdate(env, user, ctx, pid, req) {
   if (!set.length) return bad('Nothing to change.');
   add('updated_at', t);
   const stmts = [];
-  if (bodyChanged) set.push('version = version + 1');
+  if (bodyChanged && !inPlace) set.push('version = version + 1');
   if (fcChanged) stmts.push(...firstCommentStmts(env, pid, fc.v || null, t));
   stmts.push(env.DB.prepare('UPDATE posts SET ' + set.join(', ') + ' WHERE id = ?').bind(...vals, pid));
-  if (bodyChanged) stmts.push(env.DB.prepare('INSERT INTO post_versions(post_id,n,body,at,by,source) SELECT id, version, ?, ?, ?, ? FROM posts WHERE id = ?').bind(body.v, t, ownerOf(user), 'us', pid));
-  if (bodyChanged) stmts.push(env.DB.prepare("INSERT INTO post_files(id,post_id,version,kind,mime,size,name,r2_key,w,h,position,created_by,created_at) SELECT 'pf_' || lower(hex(randomblob(6))), post_id, version + 1, kind, mime, size, name, r2_key, w, h, position, created_by, created_at FROM post_files WHERE post_id = ? AND version = ?").bind(pid, cur.version));
+  if (inPlace) stmts.push(env.DB.prepare('UPDATE post_versions SET body = ?, at = ? WHERE post_id = ? AND n = ?').bind(body.v, t, pid, cur.version));
+  else if (bodyChanged) stmts.push(env.DB.prepare('INSERT INTO post_versions(post_id,n,body,at,by,source) SELECT id, version, ?, ?, ?, ? FROM posts WHERE id = ?').bind(body.v, t, ownerOf(user), 'us', pid));
+  if (bodyChanged && !inPlace) stmts.push(env.DB.prepare("INSERT INTO post_files(id,post_id,version,kind,mime,size,name,r2_key,w,h,position,created_by,created_at) SELECT 'pf_' || lower(hex(randomblob(6))), post_id, version + 1, kind, mime, size, name, r2_key, w, h, position, created_by, created_at FROM post_files WHERE post_id = ? AND version = ?").bind(pid, cur.version));
   const name = title.has ? title.v : cur.title, ref = refLabel(cur.ref_no);
   if (moved && status === 'feedback')
     stmts.push(env.DB.prepare('INSERT INTO inbox_items(id,kind,text,post_id,read,created_by,created_at) VALUES (?,?,?,?,0,?,?)').bind(id('ib_'), 'feedback', str(ref + ' "' + name + '": changes asked, draft ' + cur.version + ' (logged by ' + ownerOf(user) + ')', 1000), pid, ownerOf(user), t));
@@ -1716,7 +1731,7 @@ async function postUpdate(env, user, ctx, pid, req) {
   await env.DB.batch(stmts);
   if (moved && status === 'review' && ctx) ctx.waitUntil(notify(env, 'alerts', ref + ' "' + name + '" draft ' + cur.version + ' sent for approval.'));
   await log(env, user.login_id, 'post_updated', 'post', pid, moved ? 'status ' + status : Object.keys(b).join(','));
-  return json({ ok: true });
+  return json({ ok: true, version: bodyChanged && !inPlace ? cur.version + 1 : cur.version, in_place: inPlace });
 }
 // A founder logs that the client said yes to the current draft. The note says how (call, message). The approval link (1.8.4) will write the same record.
 async function postApprove(env, user, pid, req) {
@@ -1915,6 +1930,24 @@ const GONE = {
   stale: 'We changed this draft after sending it. Ask us for the new link.'
 };
 const gone = (state) => noIndex(json({ state, error: GONE[state] }, 410));
+/* 1.9.32: the owner's photo (as a data link, so the client pages need no sign-in to show it) and headline */
+async function faceOf(env, post) {
+  const own = post.client_id ? await env.DB.prepare('SELECT id, li_headline FROM clients WHERE id = ?').bind(post.client_id).first()
+    : ((await env.DB.prepare("SELECT id, name, li_headline FROM users WHERE role = 'founder' AND active = 1").all()).results.find((u) => post.for_founder && ownerOf(u) === post.for_founder) || null);
+  if (!own) return { who_photo: null, who_headline: null };
+  const a = await env.DB.prepare('SELECT mime, data FROM avatars WHERE kind = ? AND id = ?').bind(post.client_id ? 'client' : 'user', own.id).first();
+  const okMime = a && /^image\/(jpeg|png|webp)$/.test(a.mime);
+  return { who_photo: okMime ? 'data:' + a.mime + ';base64,' + a.data : null, who_headline: own.li_headline || null };
+}
+async function setMyHeadline(env, user, req) {
+  if (user.claude) return bad('Not allowed.', 403);
+  const b = await readJson(req);
+  const h = headlineOk(b.headline);
+  if (!h.ok) return bad(h.error);
+  await env.DB.prepare('UPDATE users SET li_headline = ? WHERE id = ?').bind(h.value, user.id).run();
+  await log(env, user.login_id, 'headline_set', 'user', user.id);
+  return json({ ok: true, headline: h.value });
+}
 async function personName(env, post) {
   if (post.client_id) { const c = await env.DB.prepare('SELECT name FROM clients WHERE id = ?').bind(post.client_id).first(); return c ? c.name : 'Client'; }
   return post.for_founder || '';
@@ -1929,7 +1962,7 @@ async function reviewView(env, req, token) {
   const cm = await env.DB.prepare('SELECT id, parent_id, version, quote, text, by_name, side, resolved, created_at FROM post_comments WHERE post_id = ? ORDER BY created_at, rowid LIMIT 200').bind(post.id).all();
   const viaLink = typeof post.approved_by === 'string' && post.approved_by.endsWith('(approval link)');
   return noIndex(json({
-    state, space, ref: refLabel(post.ref_no), draft: link.version, who: await personName(env, post), type: post.post_type || 'text',
+    state, space, ref: refLabel(post.ref_no), draft: link.version, who: await personName(env, post), ...(await faceOf(env, post)), type: post.post_type || 'text',
     planned: post.scheduled_date ? { date: post.scheduled_date, time: post.post_time || null, tz: post.tz || null } : null,
     body: post.body, first_comment: post.first_comment || null, expires_at: link.expires_at,
     files: (await filesOf(env, post.id, link.version)).map((f) => ({ id: f.id, kind: f.kind, mime: f.mime, name: f.name, w: f.w, h: f.h })),
@@ -2040,7 +2073,7 @@ async function doorPostView(env, req, pid) {
   const cm = await env.DB.prepare('SELECT id, parent_id, version, quote, text, by_name, side, resolved, created_at FROM post_comments WHERE post_id = ? ORDER BY created_at, rowid LIMIT 200').bind(post.id).all();
   return noIndex(json({
     id: post.id, ref: refLabel(post.ref_no), label: hidden ? (post.suggested && post.version === 1 ? 'Your idea, we are on it: ' + postLabel(post.body) : 'Being written') : postLabel(post.body), status: post.status, draft: post.version, can_answer: post.status === 'review',   // 1.9.14: the label of a draft we are writing is hidden too
-    who: x.client.name, type: post.post_type || 'text', body: hidden ? null : post.body, first_comment: hidden ? null : post.first_comment || null,
+    who: x.client.name, ...(await faceOf(env, post)), type: post.post_type || 'text', body: hidden ? null : post.body, first_comment: hidden ? null : post.first_comment || null,
     planned: post.scheduled_date ? { date: post.scheduled_date, time: post.post_time || null, tz: post.tz || null } : null,
     url: post.status === 'published' ? post.url || null : null, published_at: post.published_at || null, numbers: post.status === 'published' ? numbersOf(st) : null,
     files: hidden ? [] : (await filesOf(env, post.id, post.version)).map((f) => ({ id: f.id, kind: f.kind, mime: f.mime, name: f.name, w: f.w, h: f.h })),
@@ -3214,7 +3247,7 @@ async function claudeUser(env, tok) {
 }
 
 // ---------- profile photos ----------
-const AV_TABLE = { lead: 'leads', watch: 'watchlist', user: 'users' };   // 'user' = the signed-in person's own photo
+const AV_TABLE = { lead: 'leads', watch: 'watchlist', user: 'users', client: 'clients' };   // 'user' = the signed-in person's own photo, 'client' (1.9.32) = set by founders
 const AV_MAX = 160000;   // base64 characters kept per photo (about 120 KB)
 async function avatarSave(env, kind, rid, mime, b64) {
   const v = String(Date.now());
@@ -3728,6 +3761,13 @@ async function liCallback(env, req, url) {
   }
   if (old) await liRevoke(env, old.token_enc);
   await log(env, actor, 'linkedin_connected', row.owner_kind, row.owner_id);
+  // 1.9.32: copy the LinkedIn photo for the preview, only when there is none yet (a photo set by hand stays)
+  if (info.picture && (row.owner_kind === 'user' || row.owner_kind === 'client')) {
+    try {
+      const has = await env.DB.prepare(`SELECT avatar_v FROM ${AV_TABLE[row.owner_kind]} WHERE id = ?`).bind(row.owner_id).first();
+      if (has && !has.avatar_v) { const got = await fetchImg(info.picture); if (got) { await avatarSave(env, row.owner_kind, row.owner_id, got.mime, got.b64); await log(env, actor, 'avatar_from_linkedin', row.owner_kind, row.owner_id); } }
+    } catch { /* the photo is a nice-to-have; connecting still worked */ }
+  }
   return back('connected');
 }
 
@@ -4050,7 +4090,7 @@ async function route(req, env, ctx) {
     }
     if (!user) return bad('Sign in first.', 401);
     let m;
-    if (api === '/me' && method === 'GET') { const ck = user.claude ? null : await renewSession(env, req).catch(() => null); return json({ id: user.id, name: ownerOf(user), full_name: user.name, login_id: user.login_id, role: user.role, is_dev: !!user.is_dev, totp_enabled: !!user.totp_enabled, recovery_left: user.claude ? 0 : await recoveryLeft(env, user.id), ...(user.claude ? { email: null, seen_release: null } : (await env.DB.prepare('SELECT email, email2, seen_release, avatar_v FROM users WHERE id = ?').bind(user.id).first()) || {}) }, 200, ck ? { 'set-cookie': ck } : {}); }
+    if (api === '/me' && method === 'GET') { const ck = user.claude ? null : await renewSession(env, req).catch(() => null); return json({ id: user.id, name: ownerOf(user), full_name: user.name, login_id: user.login_id, role: user.role, is_dev: !!user.is_dev, totp_enabled: !!user.totp_enabled, recovery_left: user.claude ? 0 : await recoveryLeft(env, user.id), ...(user.claude ? { email: null, seen_release: null } : (await env.DB.prepare('SELECT email, email2, seen_release, avatar_v, li_headline FROM users WHERE id = ?').bind(user.id).first()) || {}) }, 200, ck ? { 'set-cookie': ck } : {}); }
     if (api === '/logout' && method === 'POST') return logout(env, req);
     if (api === '/password' && method === 'POST') return changePassword(env, user, req);
     if (api === '/2fa/setup' && method === 'POST') return twofaSetup(env, user, req);
@@ -4060,6 +4100,7 @@ async function route(req, env, ctx) {
     if (api === '/me/email' && method === 'POST') return setMyEmail(env, user, req);
     if (api === '/me/email2' && method === 'POST') return setMySecondEmail(env, user, req);
     if (api === '/me/seen' && method === 'POST') return setSeenRelease(env, user, req);
+    if (api === '/me/headline' && method === 'PUT') return setMyHeadline(env, user, req);   // 1.9.32
     // 1.9.10: button keys for Save to UNS. Founders only, never Claude.
     if (api === '/save-keys' || api.startsWith('/save-keys/')) {
       if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
@@ -4078,7 +4119,7 @@ async function route(req, env, ctx) {
     if (user.role !== 'founder') return bad('This account has no access to the founders app yet.', 403);
     if (api === '/data' && method === 'GET') return allData(env, user);
     if (api === '/avatar/capture' && method === 'POST') return avatarCapture(env, user, req);
-    if ((m = api.match(/^\/avatar\/(lead|watch|user)\/([\w]+)$/))) {
+    if ((m = api.match(/^\/avatar\/(lead|watch|user|client)\/([\w]+)$/))) {
       if (method === 'GET') return avatarGet(env, m[1], m[2]);
       if (method === 'PUT') return avatarPut(env, user, m[1], m[2], req);
       if (method === 'DELETE') return avatarDelete(env, user, m[1], m[2]);

@@ -71,7 +71,10 @@ export function readUserinfo(j) {
   const s = (v) => (typeof v === 'string' ? v : '');
   let name = s(j.name) || [s(j.given_name), s(j.family_name)].filter(Boolean).join(' ');
   name = name.replace(/\s+/g, ' ').trim().slice(0, 120) || 'LinkedIn member';
-  return { sub, name };
+  // 1.9.32: the profile photo link, kept only when it is a LinkedIn https photo (it is downloaded and stored, never linked)
+  const pic = s(j.picture);
+  let ok = false; try { const u = new URL(pic); ok = u.protocol === 'https:' && /(^|\.)licdn\.com$/i.test(u.hostname) && pic.length <= 2000; } catch { ok = false; }
+  return ok ? { sub, name, picture: pic } : { sub, name };
 }
 
 /** When the connection runs out. LinkedIn member tokens last about 60 days. */

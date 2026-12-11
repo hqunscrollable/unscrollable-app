@@ -246,7 +246,7 @@
     box.appendChild(holder);
     if (P.body == null) { holder.appendChild(el('div', { 'class': 'card' }, [el('p', { 'class': 'mute', text: 'We are still working on this one. You will see it here when it is ready for you.' })])); return box; }
     var marks = P.comments.filter(function (c) { return !c.parent_id && c.quote && !c.resolved; }).map(function (c) { return c.quote; });
-    var draw = function () { holder.textContent = ''; if (window.UNSFeed) holder.appendChild(window.UNSFeed.card({ name: P.who, sub: 'Now', body: P.body, marks: marks, textId: 'postText', files: P.files.filter(function (f) { return fileData[f.id]; }), urlOf: function (f) { return fileData[f.id]; }, comments: window.UNSFeed.commentList(P.first_comment, P.comment_plan), size: size })); };
+    var draw = function () { holder.textContent = ''; if (window.UNSFeed) holder.appendChild(window.UNSFeed.card({ name: P.who, photo: P.who_photo, headline: P.who_headline, sub: 'Now', body: P.body, marks: marks, textId: 'postText', files: P.files.filter(function (f) { return fileData[f.id]; }), urlOf: function (f) { return fileData[f.id]; }, comments: window.UNSFeed.commentList(P.first_comment, P.comment_plan), size: size })); };
     var missing = P.files.filter(function (f) { return !fileData[f.id]; });
     draw();
     if (missing.length) {

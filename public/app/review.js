@@ -54,7 +54,7 @@
     }))]);
     box.appendChild(bar);
     var marks = D.comments.filter(function (c) { return !c.parent_id && c.quote && !c.resolved; }).map(function (c) { return c.quote; });
-    if (window.UNSFeed) box.appendChild(window.UNSFeed.card({ name: D.who, sub: 'Now', body: D.body, marks: marks, textId: 'postText', files: D.files || [], urlOf: function (f) { return '/app/api/review/' + token + '/files/' + f.id; }, comments: window.UNSFeed.commentList(D.first_comment, D.comment_plan), size: size }));
+    if (window.UNSFeed) box.appendChild(window.UNSFeed.card({ name: D.who, photo: D.who_photo, headline: D.who_headline, sub: 'Now', body: D.body, marks: marks, textId: 'postText', files: D.files || [], urlOf: function (f) { return '/app/api/review/' + token + '/files/' + f.id; }, comments: window.UNSFeed.commentList(D.first_comment, D.comment_plan), size: size }));
     var dl = downloads(D.files || [], function (f) { return '/app/api/review/' + token + '/files/' + f.id + '?download=1'; });
     if (dl) box.appendChild(dl);
     if (D.state === 'open') box.appendChild(el('p', { 'class': 'hint', text: 'Tip: tap "see more" to read it all. To comment on exact words, select them first.' }));

@@ -71,3 +71,22 @@ test('approvedCurrent: approval counts only for the draft that was approved', ()
   assert.equal(approvedCurrent({}), false);
   assert.equal(approvedCurrent(null), false);
 });
+
+// 1.9.32: auto-save keeps typing on the same draft while it is still being written, so drafts are not counted per keystroke
+import { keepDraft, AUTOSAVE_MINUTES } from '../../src/delivery.js';
+test('auto-save writes into the open draft: ours, not sent, not approved, the same writer, recent', () => {
+  const now = Date.parse('2026-12-11T10:00:00Z'), at = '2026-12-11T09:50:00Z';
+  const post = { status: 'draft', version: 3, sent_version: 2, approved_version: null };
+  const last = { by: 'Tabish', source: 'us', at };
+  assert.equal(AUTOSAVE_MINUTES, 30);
+  assert.equal(keepDraft(post, last, 'Tabish', now), true);
+  assert.equal(keepDraft({ ...post, status: 'feedback' }, last, 'Tabish', now), true);
+  assert.equal(keepDraft(post, last, 'Ali', now), false, 'someone else wrote the last draft');
+  assert.equal(keepDraft(post, { ...last, source: 'client' }, 'Tabish', now), false, 'the client\'s own draft is never written over');
+  assert.equal(keepDraft({ ...post, sent_version: 3 }, last, 'Tabish', now), false, 'this draft went to the client');
+  assert.equal(keepDraft({ ...post, approved_version: 3 }, last, 'Tabish', now), false, 'this draft was approved');
+  for (const s of ['review', 'approved', 'scheduled', 'published']) assert.equal(keepDraft({ ...post, status: s }, last, 'Tabish', now), false, s);
+  assert.equal(keepDraft(post, { ...last, at: '2026-12-11T09:20:00Z' }, 'Tabish', now), false, 'older than 30 minutes: a new draft');
+  assert.equal(keepDraft(post, null, 'Tabish', now), false);
+  assert.equal(keepDraft(post, { ...last, at: 'nonsense' }, 'Tabish', now), false);
+});
