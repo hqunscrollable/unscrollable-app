@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08",
+  "updated": "2026-12-11",
   "tasks": [
     {
       "priority": "P1",
@@ -76,6 +76,30 @@
     {
       "priority": "P1",
       "section": "Hired Abroad",
+      "task": "Playbook gate: turn on the email code (Tabish adds RESEND_API_KEY in Cloudflare for hired-abroad-playbook; then SENDER_EMAIL on mail.katarzynaslezak.com and GATE_MODE code). Add a fallback so a full daily email limit still gives the PDF, marked not verified",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "9 Dec: guides dashboard with analytics, PDF upload and link preview picture LIVE (app \"Free guides\" tab, p37; guides.katarzynaslezak.com). Tabish: open the tab once and check it",
+      "status": "Done"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "9 Dec: playbook signup LIVE at https://guides.katarzynaslezak.com/7-days (playbook-gate/, 28 tests, not committed). Friday 11 Dec post: content/katarzyna-posts/15-playbook-friday-11-dec.md. Waits on Tabish: add ADMIN_KEY in Cloudflare to see signups, arrange Friday posting. Waits on Katarzyna: OK the post, consent and privacy wording, '7 years' and '500+' in the PDF",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
+      "task": "9 Dec: Ali makes 5 pieces of content for Katarzyna this week (due 11 Dec). She only approves; posted on her behalf after her OK. Handover Loom from Tabish. Note for Ali: planned LinkedIn comments are posted by hand, not automatically, and Katarzyna thinks they auto-post",
+      "status": "Open"
+    },
+    {
+      "priority": "P1",
+      "section": "Hired Abroad",
       "task": "7 Dec: post 13 \"December, still worth applying\" (content/katarzyna-posts/13-december-still-worth-applying.md) sent to HQ for her approval. Waits on Katarzyna: OK the copy; the third screenshot is 2 meetings, not an offer; the 3 people are fine with blurred messages shown. Pinned comment not chosen yet",
       "status": "Open"
     },
@@ -136,7 +160,7 @@
     {
       "priority": "P1",
       "section": "Hired Abroad",
-      "task": "Favicon: tried one colour violet (rejected, not visible on dark tab bar). Live is the original four colour mark. Butter yellow #F7D45C preview made (design\favicon-mono\\preview-yellow.png), not deployed, Tabish said leave it",
+      "task": "Favicon: tried one colour violet (rejected, not visible on dark tab bar). Live is the original four colour mark. Butter yellow #F7D45C preview made (design\\favicon-mono\\preview-yellow.png), not deployed, Tabish said leave it",
       "status": "Open"
     },
     {
