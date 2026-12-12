@@ -98,8 +98,8 @@ test('the files a version uses', () => {
   assert.deepEqual(filesInParts([{ file_id: 'cf_a' }, { file_id: null }, { file_id: 'cf_b' }, { file_id: 'cf_a' }]), ['cf_a', 'cf_b']);
   assert.deepEqual(filesInParts([]), []);
 });
-
 import { readFileSync } from 'node:fs';
+
 const rd = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 test('the client door draws items with DOM calls only and loads them with the door header', () => {
   const src = rd('public/app/door.js'), part = src.slice(src.indexOf('function itemsHomeCard'), src.indexOf('function fail(e)'));
@@ -114,4 +114,38 @@ test('the team card escapes every item title, label, text and comment', () => {
 });
 test('no em dash in the approval items code', () => {
   for (const p of ['src/items.js', 'public/app/door.js', 'public/app/js/clients.js', 'migrations/0036_client_items.sql']) assert.ok(!rd(p).includes('—'), p);
+});
+
+// 1.9.33: telling the client by WhatsApp or email that an item is ready
+import { itemMessage, itemMailSubject } from '../../src/items.js';
+test('the message to the client names the item and carries the link', () => {
+  const m = itemMessage({ client: 'Katarzyna Slezak', title: 'Your offer and the competition', url: 'https://unscrollable.studio/app/' });
+  assert.ok(m.startsWith('Hi Katarzyna, '), m);
+  assert.ok(m.includes('"Your offer and the competition"'), m);
+  assert.ok(m.endsWith('https://unscrollable.studio/app/'), m);
+  assert.ok(!/[—–]/.test(m), 'no dashes of the long kind');
+  assert.ok(!/kasia/i.test(m));
+});
+test('the message copes with no name, a long title, new lines and HTML', () => {
+  assert.ok(itemMessage({ client: '', title: 'x', url: 'u' }).startsWith('Hi there, '));
+  assert.ok(itemMessage({ client: null, title: 'x', url: 'u' }).startsWith('Hi there, '));
+  const long = itemMessage({ client: 'A B', title: 'T'.repeat(500), url: 'u' });
+  assert.ok(long.length < 400, long.length);
+  const nl = itemMessage({ client: 'A', title: 'line one\nline two\u0007', url: 'u' });
+  assert.ok(!/[\u0000-\u0008\u000b-\u001f]/.test(nl.split('\n')[0]), 'the first line stays one line');
+  assert.equal(itemMessage({ client: 'A', title: '<b>x</b>', url: 'u' }).includes('"<b>x</b>"'), true, 'HTML stays plain text');
+});
+test('the email subject is one line and short', () => {
+  assert.equal(itemMailSubject('Your offer and the competition'), 'Ready for your yes: Your offer and the competition');
+  assert.ok(!/[\r\n]/.test(itemMailSubject('a\r\nBcc: evil@example.com')));
+  assert.ok(itemMailSubject('x'.repeat(500)).length <= 100);
+});
+
+test('the team card shows the tell-the-client block safely: the message is escaped and only a WhatsApp link is used', () => {
+  const src = readFileSync(new URL('../../public/app/js/clients.js', import.meta.url), 'utf8');
+  assert.ok(src.includes("esc(sh.text)"), 'the message goes through esc()');
+  assert.ok(src.includes("sh.whatsapp.indexOf('https://wa.me/?text=') === 0"), 'the WhatsApp link is checked before it is used');
+  assert.ok(src.includes('data-act="itmail"') && src.includes('data-act="itmsgcopy"'));
+  assert.ok(src.includes('data-act="itnewfile"'), 'the first form has a file button');
+  assert.ok(!/[—–]/.test(src.split('1.9.33')[1] || ''), 'no long dashes');
 });

@@ -1,7 +1,7 @@
 /* Unscrollable app shell. Keeps the screens and the last loaded data on the device,
    so a bad connection shows "offline, showing saved data" instead of a blank page or a sign-in screen.
    Network first: online you always get the newest files. Cleared when you sign out. */
-var V = 'uns-shell-1.9.32';
+var V = 'uns-shell-1.9.33';
 var SHELL = ['/app/', '/app/app.css', '/app/eye.js', '/app/early.js', '/app/favicon.svg', '/app/icon-192.png',
   '/app/js/boot.js', '/app/js/core.js', '/app/js/feel.js', '/app/js/screens_a.js', '/app/js/screens_b.js', '/app/js/screens_c.js', '/app/js/screens_d.js',
   '/app/js/releases.js', '/app/js/live.js', '/app/js/build.js', '/app/js/intake.js', '/app/js/clients.js', '/app/js/contracts.js', '/app/js/calview.js', '/app/js/calendar.js', '/app/js/feed.js', '/app/js/fmt.js', '/app/js/clip.js', '/app/js/editorview.js', '/app/js/delivery.js', '/app/js/insview.js', '/app/js/inspire.js', '/app/js/pillars.js', '/app/js/anview.js', '/app/js/analytics.js', '/app/js/mobile.js', '/app/js/phone.js', '/app/js/creator.js'];

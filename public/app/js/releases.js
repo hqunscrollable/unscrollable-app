@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.33', date: '12 Dec 2026', title: 'Tell the client an approval is ready, and add a file when you add it',
+    what: 'An approval item (an About text, an email signature, a PDF) now has a Tell the client it is ready box once it is sent: the message, a Copy button, Send by WhatsApp and Send by email. When you add an item you can add its image or PDF in the same step.',
+    does: 'In Clients, open a client, Approvals. Add something for approval, pick the file if there is one, Add as a draft, then Send to the client. A box appears with the message. Copy it, send it by WhatsApp, or press Send by email (it goes to the sign-in email you gave them). The link opens their own sign-in page.',
+    friction: 'No more working out what to say, or copying a link by hand, to tell a client something is waiting for their yes.',
+    where: 'Clients, the client card, Approvals.' },
   { v: '1.9.32', date: '11 Dec 2026', title: 'A post screen that saves by itself, and a preview that looks like LinkedIn',
     what: 'The post screen is now in tabs with one main button, and it saves by itself. The preview shows the real photo and LinkedIn headline of whoever the post is for, and See it in the feed shows the post between other posts. The app also opens on slow mobile data, buzzes when you tap, and tells you clearly when something is saved or posted.',
     does: 'Open a post: Post, Preview, Details, Comments and History are tabs. The bottom bar has the next step (Send for approval, Client approved, Publish now or Schedule) and a ... menu for the rest. There is no Save button: it saves a second after you stop typing, and the top says Saving, Saved or Not saved, retrying. Copy post copies the text with its bold, lists and emoji. The smiley adds emoji. Add your headline in My account, and a client\'s photo and headline on their client card. On slow data the app shows the last saved copy within 3 seconds and updates by itself. Vibration can be switched off in the menu (Android only).',

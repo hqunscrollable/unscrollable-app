@@ -1,9 +1,10 @@
 {
   "updated": "2026-12-11",
   "live": "1.9.32",
-  "built": "1.9.32",
+  "built": "1.9.33",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] 1.9.33 built (12 Dec 2026), not deployed. No migration. Back up the database to E: first, then deploy.",
     "[main] 1.9.32 is LIVE (11 Dec 2026, version 5043e50c, migration 0039_headlines applied, backup uns-app-20261211-1553-pre-1.9.32.sql on E:). Deployed by HQ with Tabish's yes. To do: add your headline in My account, and each client's photo and headline on their client card.",
     "[main] 1.9.31 is LIVE (11 Dec 2026, version e9619f8d, no migration, backup uns-app-20261211-0512-pre-1.9.31.sql on E:). Client change notes on the post, AIOS status colours, phone Inbox, numbers strip gone.",
     "[main] 1.9.30 Content pillars is LIVE (8 Dec 2026, version 762a630c, migration 0038_pillars applied, backup uns-app-20261208-2218-pre-1.9.30.sql on E:). To do: open Pillars, add your 3 to 5 pillars, then tag your live posts so What performs has something to compare.",
@@ -38,7 +39,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.32 is live: a post screen in tabs that saves by itself, a LinkedIn-style preview with real photos and headlines, See it in the feed, a fix for slow mobile data, and vibration with clear Saved and Posted pop-ups. Next: add headlines and client photos.",
+  "right_now": "1.9.32 is live. 1.9.33 is built: a Tell the client it is ready box on each approval item (Copy message, Send by WhatsApp, Send by email) and a file button on the Add something for approval form.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -543,6 +544,11 @@
       "name": "Post screen in tabs with auto-save, LinkedIn-style preview with photos and headlines, See it in the feed, slow-data fix, vibration and pop-ups",
       "state": "Deployed",
       "ver": "1.9.32"
+    },
+    {
+      "name": "Tell the client an approval item is ready (message, WhatsApp, email) and add a file when adding it",
+      "state": "Built",
+      "ver": "1.9.33"
     }
   ],
   "risks": [
@@ -770,7 +776,8 @@
     "[main] 1.9.31 built (11 Dec 2026), not deployed. Client change notes read from the Inbox and shown on the post (top of the editor, under the title in Posts, older ones in Feedback and notes). One AIOS colour per status: orange draft, pink changes asked, lilac waiting on the client, green approved and live, coral past its date. Inbox rebuilt as cards with filters and Open post; Posts header fixed on phones. The numbers strip removed from the top of every screen (numbers stay on Analytics). No migration.",
     "[main] 1.9.31 deployed (11 Dec 2026, version e9619f8d). No migration. Backup uns-app-20261211-0512-pre-1.9.31.sql on E: first. Full run: 465 unit pass; integration all pass except 3 client-space auto-post checks that fail only in the first 10 minutes after midnight UTC (test clock edge), passed on rerun at 00:09 UTC.",
     "[main] 1.9.32 built (11 Dec 2026), not deployed. Migration 0039_headlines. Slow mobile data: app files open from the phone at once, data waits at most 3 seconds then shows the saved copy with a note and refreshes by itself, all scripts download together, a Still loading / Try again message after 8 seconds. Vibration on taps and on success (Android; iPhones do not let web apps vibrate), with an on/off switch; big Saved / Posted pop-ups (Posted has Open on LinkedIn), problems stay until closed. Post screen: tabs (Post, Preview, Details, Comments, History, and Results on live posts), compact header, one main button with a ... menu, the live link box only when you choose Mark published by hand, Copy post, an emoji panel, no Save button: it saves a second after you stop typing, on a tab switch and on close, into the same draft while you are still writing it. Preview: real photo and LinkedIn headline for founders and clients (set in My account and on the client card, copied from LinkedIn on connect when there is none), 1h and a globe, reaction badges, our own icons, and See it in the feed (phone or computer). The client space and the approval link show the client's own photo and headline.",
-    "[main] 1.9.32 deployed (11 Dec 2026, version 5043e50c). Migration 0039_headlines applied first, backup uns-app-20261211-1553-pre-1.9.32.sql on E:. Deployed by the HQ session after Tabish said yes in HQ chat. Live sw.js reports uns-shell-1.9.32."
+    "[main] 1.9.32 deployed (11 Dec 2026, version 5043e50c). Migration 0039_headlines applied first, backup uns-app-20261211-1553-pre-1.9.32.sql on E:. Deployed by the HQ session after Tabish said yes in HQ chat. Live sw.js reports uns-shell-1.9.32.",
+    "[main] 1.9.33 built (12 Dec 2026), not deployed. No migration. Approval items: once sent, a box gives the message for the client, Copy message, Send by WhatsApp and Send by email (to their sign-in email; the link is always our own sign-in page). The Add something for approval form takes an image or PDF in the same step. Tested: unit and integration (items-share-api: draft refused, founders only, Claude token and contractor and door refused, other client's item 404, replays harmless)."
   ],
   "known_issues": []
 }

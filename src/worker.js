@@ -16,13 +16,13 @@ import { pdfInfo, appendCertificate } from './pdfsign.js';
 import { computeAnalytics, mondayOf, FOUNDERS } from './analytics.js';
 import { cleanStats, statTotals, teamToday, STAT_KEYS } from './stats.js';
 import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.js';
-import { ITEM_MAX_PER_CLIENT, ITEM_MAX_FILES, ITEM_MAX_BYTES, ITEM_COMMENT_MAX, ALWAYS_TOLD, cleanItemTitle, cleanParts, cleanText, partsFromJson, filesInParts, afterEdit, canAnswer, cleanPart, alertTo, itemsForDoor, itemForDoor } from './items.js';
+import { ITEM_MAX_PER_CLIENT, ITEM_MAX_FILES, ITEM_MAX_BYTES, ITEM_COMMENT_MAX, ALWAYS_TOLD, cleanItemTitle, cleanParts, cleanText, partsFromJson, filesInParts, afterEdit, canAnswer, cleanPart, alertTo, itemsForDoor, itemForDoor, itemMessage, itemMailSubject } from './items.js';
 import { REPORT_MAX_BYTES, REPORT_MAX_PER_CLIENT, isPdf, cleanTitle, cleanPeriod, readMeta, reportsForDoor, reportDisposition } from './reports.js';
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem, keepDraft } from './delivery.js';
 import { isFullerText, cleanSave, guessWhose, isSaveKey, idTimes, isTwin } from './savepost.js';
 import { readLiPage, profileSlug, PAGE_MAX } from './linumbers.js';   // 1.9.27
-import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, SUGGEST_PER_DAY } from './clientspace.js';
+import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, whatsappLink, SUGGEST_PER_DAY } from './clientspace.js';
 import { cleanInspEdit } from './inspiration.js';
 import { cleanTakeaway, typeResults } from './stats.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
@@ -2321,6 +2321,30 @@ async function itemSend(env, user, cid, iid, req) {
   await log(env, user.login_id, 'client_item_sent', 'item', iid, row.title);
   return json(teamItem(await itemRow(env, cid, iid)));
 }
+/** 1.9.33: the words and links to tell the client an item is ready. Only for an item that has been sent. The link is always our own sign-in page. */
+async function itemShareInfo(env, req, cid, iid) {
+  const row = await itemRow(env, cid, iid);
+  if (!row) return { err: bad('Not found.', 404) };
+  if (row.status === 'draft') return { err: bad('Send it to the client first, then tell them it is ready.', 409) };
+  const c = await env.DB.prepare('SELECT name FROM clients WHERE id = ?').bind(cid).first();
+  const u = await env.DB.prepare("SELECT email FROM users WHERE role = 'client' AND client_id = ? AND active = 1").bind(cid).first();
+  const url = new URL(req.url).origin + '/app/';
+  return { row, url, email: u && u.email ? u.email : null, text: itemMessage({ client: c && c.name, title: row.title, url }) };
+}
+async function itemShare(env, user, cid, iid, req) {
+  if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
+  const x = await itemShareInfo(env, req, cid, iid); if (x.err) return x.err;
+  return json({ text: x.text, url: x.url, whatsapp: whatsappLink(x.text), can_email: !!x.email });
+}
+async function itemEmail(env, user, cid, iid, req) {
+  if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
+  const x = await itemShareInfo(env, req, cid, iid); if (x.err) return x.err;
+  if (!x.email) return bad('No email on file for this client. Add it when you give them a sign-in, or send the message by WhatsApp.', 409);
+  try { await sendMail(env, { to: x.email, subject: itemMailSubject(x.row.title), text: x.text }); }   // the address, words and link are ours, whatever was sent
+  catch { return bad('The email could not be sent right now. Send it by WhatsApp instead.', 503); }
+  await log(env, user.login_id, 'client_item_emailed', 'item', iid, x.row.title);
+  return json({ ok: true });
+}
 async function itemDelete(env, user, cid, iid) {
   const row = await itemRow(env, cid, iid);
   if (!row) return bad('Not found.', 404);
@@ -4203,11 +4227,13 @@ async function route(req, env, ctx) {
       if (method === 'PUT') return itemEdit(env, user, m[1], m[2], req);
       if (method === 'DELETE') return itemDelete(env, user, m[1], m[2]);
     }
-    if ((m = api.match(/^\/clients\/([\w]+)\/items\/([^/]+)\/(send|comments|files)$/)) && method === 'POST') {
+    if ((m = api.match(/^\/clients\/([\w]+)\/items\/([^/]+)\/(send|comments|files|email)$/)) && method === 'POST') {
+      if (m[3] === 'email') return itemEmail(env, user, m[1], m[2], req);
       if (m[3] === 'send') return itemSend(env, user, m[1], m[2], req);
       if (m[3] === 'comments') return itemTeamComment(env, user, m[1], m[2], req);
       return itemFileUpload(env, user, m[1], m[2], req);
     }
+    if ((m = api.match(/^\/clients\/([\w]+)\/items\/([^/]+)\/share$/)) && method === 'GET') return itemShare(env, user, m[1], m[2], req);
     if ((m = api.match(/^\/clients\/([\w]+)\/items\/([^/]+)\/files\/([^/]+)$/)) && method === 'GET') return itemFileGet(env, req, m[1], m[2], m[3]);
     if ((m = api.match(/^\/clients\/([\w]+)\/door$/))) {
       if (method === 'POST') return doorCreate(env, user, m[1], url.origin);

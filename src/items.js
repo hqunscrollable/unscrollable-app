@@ -113,3 +113,13 @@ export function itemForDoor(row, files) {
     })
   };
 }
+
+/** 1.9.33: the words that tell a client an item is ready, for WhatsApp, a copy, or the email. Plain text, never a long dash. */
+export function itemMessage({ client, title, url }) {
+  const first = String(client || '').trim().split(/\s+/)[0].replace(CTRL_LINE, '') || 'there';
+  const t = oneLine(String(title || 'your item')).slice(0, 120) || 'your item';
+  return 'Hi ' + first + ', "' + t + '" is ready for your yes.\n'
+    + 'Open your space, read it, comment on any part, or approve it here: ' + String(url || '');
+}
+/** The email subject: one line, short. */
+export const itemMailSubject = (title) => ('Ready for your yes: ' + oneLine(String(title || 'your item'))).slice(0, 100);

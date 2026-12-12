@@ -355,7 +355,7 @@
   /* 1.9.28: Approvals. Things that are not posts (an About text, an email signature, emails) for the client's yes on their door.
      They approve the whole item or ask for changes, and can comment on one part. Approved items are locked: saving a change sends a new version.
      Every title, label, text and comment goes through esc(). Files are checked by the server (PNG, JPG, GIF, WebP or PDF, up to 10 MB). */
-  var ITM = {}, itBusy = {}, ITOPEN = {}, ITFULL = {}, ED = {}, itNew = {}, itSaving = false;
+  var ITM = {}, itBusy = {}, ITOPEN = {}, ITFULL = {}, ED = {}, itNew = {}, itSaving = false, SHARE = {}, NEWFILE = {};
   var IT_STATE = { draft: ['Draft, only us', 'mut'], pending: ['Waiting on the client', 'warn'], changes: ['Changes asked', 'bad'], approved: ['Approved, locked', 'good'] };
   function itLoad(cid) {
     if (itBusy[cid]) return; itBusy[cid] = true;
@@ -364,6 +364,7 @@
   function itOpenLoad(cid, iid) {
     return api('GET', '/clients/' + cid + '/items/' + iid).then(function (x) {
       ITFULL[iid] = x;
+      if (x.status !== 'draft') api('GET', '/clients/' + cid + '/items/' + iid + '/share').then(function (j) { SHARE[iid] = j; U.render(); }).catch(function () { delete SHARE[iid]; }); else delete SHARE[iid];
       ED[iid] = { title: x.title, parts: x.parts.map(function (p) { var f = (x.files || []).filter(function (y) { return y.id === p.file_id; })[0]; return { label: p.label, text: p.text, file_id: p.file_id, file_name: f ? f.name : '' }; }) };
       U.render();
     });
@@ -397,6 +398,12 @@
       + (it.status === 'draft' ? '<button type="button" class="btn sm pri" data-act="itsend" data-id="' + esc(cid) + '" data-i="' + esc(iid) + '">Send to the client</button>' : '')
       + '<button type="button" class="btn sm" data-act="itdel" data-id="' + esc(cid) + '" data-i="' + esc(iid) + '">Delete</button></div>';
     if (locked) h += '<div class="sm mut">' + (it.status === 'approved' ? 'Approved and locked. Saving a change makes a new version that goes back to the client for their yes.' : 'The client can see this now. Saving a change makes a new version.') + '</div>';
+    var sh = SHARE[iid];   /* 1.9.33: tell the client it is ready, by WhatsApp, a copy or an email */
+    if (it.status !== 'draft' && sh && typeof sh.whatsapp === 'string' && sh.whatsapp.indexOf('https://wa.me/?text=') === 0) h += '<div class="cl-form" style="display:block"><b class="sm">Tell the client it is ready</b>'
+      + '<textarea id="it_msg_' + esc(iid) + '" readonly rows="3" style="width:100%;margin:6px 0">' + esc(sh.text) + '</textarea>'
+      + '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri sm" data-act="itmsgcopy" data-i="' + esc(iid) + '">Copy message</button>'
+      + '<a class="btn sm" href="' + esc(sh.whatsapp) + '" target="_blank" rel="noopener noreferrer">Send by WhatsApp</a>'
+      + (sh.can_email ? '<button type="button" class="btn sm" data-act="itmail" data-id="' + esc(cid) + '" data-i="' + esc(iid) + '">Send by email</button>' : '<span class="sm mut">No email on file for them, so no email button.</span>') + '</div></div>';
     var vs = it.versions || [];
     if (vs.length) h += '<div class="sm mut">Versions sent: ' + vs.map(function (v) { return esc('v' + v.version + ' (' + repDay(v.at) + (it.approved_version === v.version ? ', approved' : '') + ')'); }).join(', ') + '</div>';
     var cms = it.comments || [];
@@ -424,19 +431,45 @@
     }).join('') + '</div>';
     if (itNew[c.id]) h += '<div class="cl-form"><label class="f">Title<input id="itn_t_' + esc(c.id) + '" maxlength="120" placeholder="LinkedIn About text"></label>'
       + '<label class="f">First part label<input id="itn_l_' + esc(c.id) + '" maxlength="60" placeholder="About"></label>'
-      + '<label class="f" style="grid-column:1/-1">Text<textarea id="itn_x_' + esc(c.id) + '" rows="4" maxlength="10000" placeholder="The words. Add more parts or a file after."></textarea></label>'
+      + '<label class="f" style="grid-column:1/-1">Text<textarea id="itn_x_' + esc(c.id) + '" rows="4" maxlength="10000" placeholder="The words. Add a file here, and more parts after."></textarea></label>'
+      + '<div class="row" style="grid-column:1/-1;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="itnewfile" data-id="' + esc(c.id) + '">Add image or PDF</button><span class="sm mut" id="itn_fn_' + esc(c.id) + '">' + (NEWFILE[c.id] ? esc(NEWFILE[c.id].name) : 'No file') + '</span>' + (NEWFILE[c.id] ? '<button type="button" class="btn sm" data-act="itnewfiledrop" data-id="' + esc(c.id) + '">Remove file</button>' : '') + '</div>'
+      + '<input type="file" id="itn_file" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf" hidden>'
       + '<div class="row"><button type="button" class="btn pri sm" data-act="itcreate" data-id="' + esc(c.id) + '">Add as a draft</button><button type="button" class="btn sm" data-act="itnew" data-id="' + esc(c.id) + '">Cancel</button></div></div>';
     else h += '<div class="row"><button type="button" class="btn sm" data-act="itnew" data-id="' + esc(c.id) + '">Add something for approval</button></div>';
     return h + '</div>';
   }
   function itRefresh(cid, iid) { delete ITM[cid]; itLoad(cid); return iid ? itOpenLoad(cid, iid) : Promise.resolve(); }
   A.itnew = function (el) { var cid = el.getAttribute('data-id'); itNew[cid] = !itNew[cid]; U.render(); };
+  var itnPick = null;
+  A.itnewfile = function (el) { itnPick = el.getAttribute('data-id'); var i = document.getElementById('itn_file'); if (i) i.click(); };
+  A.itnewfiledrop = function (el) { delete NEWFILE[el.getAttribute('data-id')]; U.render(); };
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || t.id !== 'itn_file' || !t.files || !t.files[0] || !itnPick) return;
+    var file = t.files[0], cid = itnPick; t.value = '';
+    if (file.size > 10 * 1024 * 1024) { U.toast('Files can be up to 10 MB.'); return; }
+    NEWFILE[cid] = file;
+    var sp = document.getElementById('itn_fn_' + cid); if (sp) sp.textContent = file.name;   /* no redraw, so what is typed stays */
+  });
+  function itUpload(cid, iid, file) {
+    return fetch('/app/api/clients/' + cid + '/items/' + iid + '/files', { method: 'POST', credentials: 'same-origin', headers: { 'x-uns': '1', 'content-type': 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name || 'file') }, body: file })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Upload failed'); return j; }); });
+  }
+  A.itmsgcopy = function (el) { var i = document.getElementById('it_msg_' + el.getAttribute('data-i')); if (!i) return; i.select(); (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function () { U.toast('Copied.'); }, function () { document.execCommand('copy'); U.toast('Copied.'); }); };
+  A.itmail = function (el) {
+    var cid = el.getAttribute('data-id'), iid = el.getAttribute('data-i');
+    api('POST', '/clients/' + cid + '/items/' + iid + '/email', {}).then(function () { U.toast('Email sent.'); }).catch(fail);
+  };
   A.itcreate = function (el) {
     var cid = el.getAttribute('data-id'), t = val('itn_t_' + cid), x = val('itn_x_' + cid);
     if (!t) { U.toast('Give it a title.'); return; }
     if (!x) { U.toast('Write the text first. You can add a file after.'); return; }
-    api('POST', '/clients/' + cid + '/items', { title: t, parts: [{ label: val('itn_l_' + cid), text: x }] })
-      .then(function (it) { itNew[cid] = false; ITOPEN[cid] = it.id; return itRefresh(cid, it.id); }).then(function () { U.toast('Added as a draft. Send it when it is ready.'); }).catch(fail);
+    var label = val('itn_l_' + cid), file = NEWFILE[cid];
+    api('POST', '/clients/' + cid + '/items', { title: t, parts: [{ label: label, text: x }] })
+      .then(function (it) {
+        if (!file) return it;
+        return itUpload(cid, it.id, file).then(function (f) { return api('PUT', '/clients/' + cid + '/items/' + it.id, { version: it.version, title: it.title, parts: [{ label: it.parts[0].label, text: x, file_id: f.id }] }); });
+      })
+      .then(function (it) { itNew[cid] = false; delete NEWFILE[cid]; ITOPEN[cid] = it.id; return itRefresh(cid, it.id); }).then(function () { U.toast('Added as a draft. Send it when it is ready.'); }).catch(fail);
   };
   A.itopen = function (el) {
     var cid = el.getAttribute('data-id'), iid = el.getAttribute('data-i');
@@ -478,7 +511,7 @@
     itSync(iid);
     var e = ED[iid], same = e.title === it.title && JSON.stringify(partsOut(e)) === JSON.stringify(it.parts);
     if (!same) { U.toast('Save the draft first, then send it.'); return; }
-    api('POST', '/clients/' + cid + '/items/' + iid + '/send', { version: it.version }).then(function () { U.toast('Sent. The client sees it on their door now.'); return itRefresh(cid, iid); }).catch(fail);
+    api('POST', '/clients/' + cid + '/items/' + iid + '/send', { version: it.version }).then(function () { U.toast('Sent. It is on their page now. Tell them it is ready below.'); return itRefresh(cid, iid); }).catch(fail);
   };
   A.itcomment = function (el) {
     var cid = el.getAttribute('data-id'), iid = el.getAttribute('data-i'), t = val('it_c_' + iid);
