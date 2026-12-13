@@ -222,8 +222,13 @@ function render(){
     $('nav').innerHTML=navHtml();
     if(W.U.whoHtml){$('whoTxt').innerHTML=W.U.whoHtml();}else{$('whoTxt').textContent='Signed in as '+S.who;}
     $('topttl').textContent=lab(SECTIONS.map(function(s){return [s[0],s[1]];}),S.route);
+    var L=W.UNS_LAZY;
+    if(L&&L.pending&&L.routes.indexOf(S.route)>=0){   // 1.9.34: this screen's files are still arriving (they load right after the app opens)
+      $('main').innerHTML=(W.U.banner?W.U.banner():'')+(L.failed?'<div class="banner warn">This screen could not load on this connection.</div><p><button type="button" class="btn" data-act="lazyretry">Try again</button></p>':'<div class="skwrap" role="status" aria-busy="true" aria-label="Loading"><div class="sk" style="height:34px;width:38%"></div><div class="sk" style="height:16px;width:58%;margin:12px 0 24px"></div><div class="skgrid"><div class="sk" style="height:110px"></div><div class="sk" style="height:110px"></div><div class="sk" style="height:110px"></div></div><div class="sk" style="height:220px;margin-top:16px"></div></div>');
+    }else{
     var fn=W.U.screens[S.route]||W.U.screens.home;
     $('main').innerHTML=(W.U.banner?W.U.banner():'')+fn();
+    }
   }else{
     $('main').innerHTML=(W.U.banner?W.U.banner():'')+W.U.clientDoor();
     $('topttl').textContent='Client door';

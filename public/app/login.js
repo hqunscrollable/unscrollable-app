@@ -1,4 +1,6 @@
 (function () {
+  // Nobody is signed in on this page, so nothing private may stay on the phone: the saved data goes (a shared phone, a failed sign-out).
+  try { if (window.caches) caches.delete('uns-data'); } catch (e) { /* no cache support */ }
   var f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go');
   f.addEventListener('submit', function (e) {
     e.preventDefault(); err.textContent = ''; go.disabled = true;

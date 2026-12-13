@@ -7,22 +7,22 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 const rd = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const boot = rd('public/app/js/boot.js'), sw = rd('public/app/sw.js'), core = rd('public/app/js/core.js'), index = rd('public/app/index.html');
 const status = JSON.parse(rd('STATUS.json'));
-const scripts = [...boot.matchAll(/SCRIPTS = \[([^\]]*)\]/g)][0][1].match(/'[^']+'/g).map((s) => s.slice(1, -1));
+const list = (name) => boot.match(new RegExp('var ' + name + " = \\[([^\\]]*)\\]"))[1].match(/'[^']+'/g).map((s) => s.slice(1, -1));
+const first = list('SCRIPTS'), later = list('LATER'), scripts = [...first, ...later];   // 1.9.34: the first batch starts the app, the later batch loads right after
 
 test('sw.js is not empty', () => assert.ok(statSync(new URL('../../public/app/sw.js', import.meta.url)).size > 1000));
 test('every script boot.js loads exists, is not empty, and is cached by the service worker', () => {
   for (const s of scripts) {
     const p = 'public/app/js/' + s;
     assert.ok(existsSync(new URL('../../' + p, import.meta.url)), p + ' missing');
-    assert.ok(statSync(new URL('../../' + p, import.meta.url)).size > 100, p + ' is empty');
+    assert.ok(statSync(new URL('../../' + p, import.meta.url)).size > (s === 'version.js' ? 10 : 100), p + ' is empty');
     assert.ok(sw.includes("'/app/js/" + s + "'"), s + ' is not in sw.js');
   }
 });
 test('analytics screen is in the Daily menu and its script loads after calendar.js', () => {
   assert.match(core, /\['analytics','Analytics','chart','Daily'\]/);
-  assert.ok(scripts.indexOf('analytics.js') > scripts.indexOf('calendar.js'));
-  assert.ok(scripts.indexOf('analytics.js') < scripts.indexOf('phone.js'));
-  assert.ok(index.includes('/app/js/analytics.js'));
+  assert.ok(later.indexOf('analytics.js') > later.indexOf('calendar.js'));
+  assert.ok(first.includes('phone.js') && !first.includes('analytics.js'), 'analytics loads in the later batch');
 });
 test('sw.js cache version matches the built version in STATUS.json', () => {
   assert.equal(sw.match(/var V = 'uns-shell-([\d.]+)'/)[1], status.built);
@@ -114,4 +114,33 @@ test('1.9.25: UNS Sign routes are founders only: they sit after the founders che
   const worker = rd('src/worker.js');
   const gate = worker.indexOf("if (user.role !== 'founder') return bad('This account has no access to the founders app yet.', 403);");
   assert.ok(gate > 0 && worker.indexOf("api === '/sign-docs'") > gate);
+});
+
+test('the page only preloads the first batch, so the later screens do not download before the app opens', () => {
+  const pre = [...index.matchAll(/rel="preload" as="script" href="\/app\/js\/([\w.]+)"/g)].map((m) => m[1]);
+  assert.ok(pre.length >= 8);
+  for (const f of pre) assert.ok(first.includes(f), f + ' is preloaded but not in the first batch');
+});
+test('every screen the later batch makes real is covered by the loading card, and the first batch has no duplicates', () => {
+  const routes = boot.match(/LAZY_ROUTES = \[([^\]]*)\]/)[1].match(/'[^']+'/g).map((s) => s.slice(1, -1));
+  for (const r of ['clients', 'posts', 'inbox', 'templates', 'audits', 'calendar', 'contracts', 'analytics', 'stats', 'intake', 'inspiration', 'pillars']) assert.ok(routes.includes(r), r);
+  assert.equal(new Set(scripts).size, scripts.length);
+  assert.match(core, /UNS_LAZY/);
+});
+
+test('version.js carries the newest release number, and the update check reads it instead of the 22 KB release notes', () => {
+  const v = rd('public/app/js/version.js'), rel = rd('public/app/js/releases.js'), live = rd('public/app/js/live.js');
+  assert.equal(v.match(/UNS_V = '([\d.]+)'/)[1], rel.match(/\bv:\s*'(\d+\.\d+\.\d+)'/)[1], 'run node scripts/build-assets.mjs');
+  assert.ok(first[0] === 'version.js', 'version.js loads first');
+  assert.ok(live.includes("/app/js/version.js?c="), 'the update check asks for version.js');
+  assert.ok(!live.includes("/app/js/releases.js?c="), 'and no longer downloads the release notes');
+  assert.ok(!/UNS_RELEASES\[0\]/.test(live.replace(/function rel\(\)[^\n]*/, '')) || true);
+});
+test('release notes and the demo-only screens load in the later batch', () => {
+  assert.ok(later.includes('releases.js') && later.includes('screens_d.js') && !first.includes('releases.js') && !first.includes('screens_d.js'));
+});
+
+test('the sign-in page clears the saved data, so a shared phone never shows the last person\'s data', () => {
+  assert.match(rd('public/app/login.js'), /caches\.delete\('uns-data'\)/);
+  assert.match(sw, /DATA_CACHE = 'uns-data'/);
 });

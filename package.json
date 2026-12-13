@@ -7,7 +7,7 @@
     "dev": "wrangler dev --local --persist-to .state",
     "db:local": "wrangler d1 migrations apply uns-app --local --persist-to .state",
     "test": "node test/run.mjs",
-    "deploy": "wrangler deploy"
+    "deploy": "node scripts/build-assets.mjs && wrangler deploy"
   },
   "devDependencies": {
     "pdfjs-dist": "^6.5.438",

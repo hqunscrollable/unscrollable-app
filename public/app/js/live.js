@@ -13,7 +13,7 @@
   function applyFlags() { Object.keys(L.flags || {}).forEach(function (k) { if (S.flags[k]) S.flags[k].back = L.flags[k]; }); }
   applyFlags();
   document.getElementById('markslot').innerHTML = U.MARK;
-  document.getElementById('verTxt').textContent = 'v' + (window.UNS_RELEASES && window.UNS_RELEASES[0].v || '') + '';
+  document.getElementById('verTxt').textContent = 'v' + (window.UNS_V || '') + '';
 
   /* ---------- helpers ---------- */
   var STAGES = [['sent', 'Connection sent'], ['accepted', 'Connection accepted'], ['comment', 'First comment'], ['dm', 'DM started'], ['guide', 'Guide sent'], ['audit', 'Audit offered or sent'], ['pitched', 'Call pitched (old)'], ['booked', 'Call booked'], ['away', 'Away']];
@@ -403,18 +403,18 @@
       + (dn.length ? '<div class="list" style="margin-top:4px">' + dn.map(function (l) { return tRow(l, true); }).join('') + '</div>' : '') + '</section>';
   }
   /* ---------- what's new ---------- */
-  var REL = window.UNS_RELEASES || [];
-  function relUnseen() { return REL.length && ME.seen_release !== REL[0].v; }
-  function relSeen() { if (!REL.length || ME.seen_release === REL[0].v) return; ME.seen_release = REL[0].v; api('POST', '/me/seen', { v: REL[0].v }).catch(function () {}); }
+  function rel() { return window.UNS_RELEASES || []; }   // 1.9.34: releases.js loads after the app opens, so read it when needed
+  function relUnseen() { var REL = rel(); return REL.length && ME.seen_release !== REL[0].v; }
+  function relSeen() { var REL = rel(); if (!REL.length || ME.seen_release === REL[0].v) return; ME.seen_release = REL[0].v; api('POST', '/me/seen', { v: REL[0].v }).catch(function () {}); }
   function relBanner() {
     if (!relUnseen()) return '';
-    var r = REL[0];
+    var r = rel()[0];
     return '<div class="banner" style="margin-bottom:14px"><b>New in ' + esc(r.v) + ': ' + esc(r.title) + '.</b> ' + esc(r.friction) + ' <button type="button" class="btn sm" data-act="nav" data-id="whatsnew">See what changed</button> <button type="button" class="btn sm" data-act="relseen">Got it</button></div>';
   }
   U.screens.whatsnew = function () {
     relSeen();
     var h = '<div class="head"><div><div class="eyebrow">Updates</div><h1>What\'s new</h1><div class="sub">Every change to this app, in plain words, newest first.</div></div></div><div class="stack">';
-    REL.forEach(function (r, i) {
+    rel().forEach(function (r, i) {
       h += '<div class="card"><div class="row" style="justify-content:space-between;gap:8px;align-items:baseline"><h3 class="priv" style="margin:0">' + esc(r.title) + '</h3><span class="sm">v' + esc(r.v) + ' &middot; ' + esc(r.date) + '</span></div><div class="stack" style="gap:8px;margin-top:10px">'
         + '<div><b>What it is.</b> ' + esc(r.what) + '</div><div><b>What it does.</b> ' + esc(r.does) + '</div><div><b>How it cuts friction.</b> ' + esc(r.friction) + '</div><div class="sm">Where: ' + esc(r.where) + '</div></div></div>';
     });
@@ -909,7 +909,7 @@
   });
   /* 1.6.5 Update button: the app notices a newer version and refreshes itself on one tap. */
   (function () {
-    var local = String((window.UNS_RELEASES && window.UNS_RELEASES[0] && window.UNS_RELEASES[0].v) || ''), shown = '', last = 0;
+    var local = String(window.UNS_V || ''), shown = '', last = 0;
     function num(v) { return String(v).split('.').map(function (n) { return parseInt(n, 10) || 0; }); }
     function newer(a, b) { var x = num(a), y = num(b); for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; }
     function bar(v) {
@@ -920,8 +920,8 @@
     U.checkUpdate = function (force) {
       if (!local || !navigator.onLine || (!force && Date.now() - last < 20000)) return Promise.resolve();
       last = Date.now();
-      return fetch('/app/js/releases.js?c=' + last, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
-        var m = /\bv:\s*'(\d+\.\d+\.\d+)'/.exec(t || ''); if (!m) return;
+      return fetch('/app/js/version.js?c=' + last, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+        var m = /UNS_V\s*=\s*'(\d+\.\d+\.\d+)'/.exec(t || ''); if (!m) return;
         if (newer(m[1], local) && m[1] !== shown) { shown = m[1]; bar(m[1]); }
       }).catch(function () {});
     };

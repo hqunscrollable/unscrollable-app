@@ -34,10 +34,12 @@ function world(net) {
   return { store, go };
 }
 const never = () => new Promise(() => {});
+const FILES_HASH = (p) => rd('public/app/sw.js').match(new RegExp("'" + p + "': '([0-9a-f]+)'"))[1];
 
-test('an app file already on the phone is used at once, even when the network hangs', async () => {
+test('an app file saved under its current hash is used at once with no network, even when the network hangs', async () => {
   const w = world(never);
   w.store.set('/app/js/core.js', new Res('saved core'));
+  w.store.set('/__uns_hashes', new Res(JSON.stringify({ '/app/js/core.js': FILES_HASH('/app/js/core.js') })));
   const t0 = Date.now(); const r = await w.go('/app/js/core.js');
   assert.equal(await r.text(), 'saved core'); assert.ok(Date.now() - t0 < 30, 'no waiting for the network');
 });
@@ -45,12 +47,6 @@ test('an app file not yet on the phone comes from the network and is kept', asyn
   const w = world(() => Promise.resolve(new Res('fresh')));
   const r = await w.go('/app/js/feed.js');
   assert.equal(await r.text(), 'fresh'); await sleep(5); assert.equal(await w.store.get('/app/js/feed.js').text(), 'fresh');
-});
-test('an app file on the phone is refreshed in the background for next time', async () => {
-  const w = world(() => Promise.resolve(new Res('new')));
-  w.store.set('/app/app.css', new Res('old'));
-  assert.equal(await (await w.go('/app/app.css')).text(), 'old');
-  await sleep(5); assert.equal(await w.store.get('/app/app.css').text(), 'new');
 });
 test('data on a slow line: after a short wait the saved copy, marked as saved', async () => {
   const w = world(never);
@@ -102,7 +98,7 @@ test('other API calls, sign-in pages and client pages are not touched', async ()
 function bootWorld({ me = { role: 'founder', name: 'Tabish' }, data = { ok: 1 }, saved = false, hang = false } = {}) {
   const added = []; const main = { innerHTML: '' }; const calls = [];
   const resp = (body, h = {}) => ({ status: 200, ok: true, headers: { get: (k) => h[k] || null }, json: () => Promise.resolve(body) });
-  const win = { addEventListener() {}, UNS_BOOT_WAIT: 60, U: { start: () => calls.push('start'), reloadLive: () => { calls.push('reload'); return Promise.resolve(); } } };
+  const win = { addEventListener() {}, UNS_BOOT_WAIT: 60, U: { acts: {}, isLive: (k) => k === 'home', render: () => calls.push('render'), start: () => calls.push('start'), reloadLive: () => { calls.push('reload'); return Promise.resolve(); } } };
   const doc = {
     createElement: (t) => ({ tagName: t, set src(v) { this._src = v; }, get src() { return this._src; } }),
     body: { appendChild: (s) => { added.push(s); } },
@@ -120,19 +116,45 @@ function bootWorld({ me = { role: 'founder', name: 'Tabish' }, data = { ok: 1 },
   runInNewContext(rd('public/app/js/boot.js'), ctx);
   return { added, main, calls, win };
 }
-test('boot asks for all the app scripts at once, keeping their order', async () => {
+test('boot asks for the first batch of app scripts at once, keeping their order', async () => {
   const b = bootWorld(); await sleep(10);
-  assert.ok(b.added.length >= 20, 'all scripts requested together, not one after another (got ' + b.added.length + ')');
+  assert.equal(b.added.length, 10, 'only the first batch before the app opens (got ' + b.added.length + ')');
   assert.ok(b.added.every((s) => s.async === false), 'async off, so they still run in order');
-  assert.match(b.added[0].src, /creator\.js$/);
+  assert.match(b.added[0].src, /version\.js$/);
   assert.match(b.added[b.added.length - 1].src, /phone\.js$/);
 });
-test('boot starts the app once the last script has loaded', async () => {
+test('boot starts the app once every script of the first batch has loaded', async () => {
   const b = bootWorld(); await sleep(10);
   b.added.slice(0, -1).forEach((s) => s.onload && s.onload());
   assert.ok(!b.calls.includes('start'), 'not before every script ran');
   b.added[b.added.length - 1].onload(); await sleep(5);
   assert.ok(b.calls.includes('start'));
+});
+test('after the app opens the later screens load in their old order, and the loading card goes away when they arrive', async () => {
+  const b = bootWorld(); await sleep(10);
+  b.added.forEach((s) => s.onload()); await sleep(10);
+  const later = b.added.slice(10);
+  assert.equal(later.length, 18); assert.match(later[0].src, /screens_d\.js$/); assert.match(later[1].src, /releases\.js$/); assert.match(later[later.length - 1].src, /analytics\.js$/);
+  assert.ok(later.every((s) => s.async === false));
+  assert.equal(b.win.UNS_LAZY.pending, true);
+  later.forEach((s) => s.onload()); await sleep(5);
+  assert.equal(b.win.UNS_LAZY.pending, false);
+  assert.ok(b.calls.includes('render'), 'the screen is drawn again');
+});
+test('while the later screens are on their way the menu does not call them Demo', async () => {
+  const b = bootWorld(); await sleep(10);
+  b.added.forEach((s) => s.onload()); await sleep(10);
+  assert.equal(b.win.U.isLive('clients'), true); assert.equal(b.win.U.isLive('posts'), true);
+  assert.equal(b.win.U.isLive('billing'), false, 'screens that are still demo stay demo');
+  b.added.slice(10).forEach((s) => s.onload()); await sleep(5);
+  assert.equal(b.win.U.isLive('billing'), false);
+});
+test('if a later script cannot load, the screen says so and offers Try again', async () => {
+  const b = bootWorld(); await sleep(10);
+  b.added.forEach((s) => s.onload()); await sleep(10);
+  b.added.slice(10).forEach((s, i) => (i === 3 ? s.onerror() : s.onload())); await sleep(5);
+  assert.equal(b.win.UNS_LAZY.failed, true); assert.equal(b.win.UNS_LAZY.pending, true);
+  assert.equal(typeof b.win.U.acts.lazyretry, 'function');
 });
 test('boot with saved data says so and fetches fresh data in the background', async () => {
   const b = bootWorld({ saved: true }); await sleep(10);
