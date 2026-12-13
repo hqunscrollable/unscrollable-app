@@ -1,6 +1,7 @@
 (function () {
   // Nobody is signed in on this page, so nothing private may stay on the phone: the saved data goes (a shared phone, a failed sign-out).
   try { if (window.caches) caches.delete('uns-data'); } catch (e) { /* no cache support */ }
+  try { localStorage.removeItem('uns-outbox'); localStorage.removeItem('uns-outbox-failed'); } catch (e) { /* no storage */ }   /* edits left by the last person never go to the next */
   var f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go');
   f.addEventListener('submit', function (e) {
     e.preventDefault(); err.textContent = ''; go.disabled = true;

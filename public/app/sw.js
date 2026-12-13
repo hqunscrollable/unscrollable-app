@@ -2,7 +2,7 @@
    saved data and the app page for a bad connection. Hashes come from scripts/build-assets.mjs (npm run deploy runs it). */
 var V = 'uns-shell-1.9.33';   // release label only
 /* BUILD:START (written by scripts/build-assets.mjs, do not edit by hand) */
-var BUILD = '05f82fec';
+var BUILD = '6d667b14';
 var FILES = {
   '/app/app.css': 'c43834eb',
   '/app/early.js': 'c22864ec',
@@ -12,17 +12,17 @@ var FILES = {
   '/app/icon-192.png': '2fb989f4',
   '/app/js/analytics.js': '7b853d10',
   '/app/js/anview.js': '08a13c53',
-  '/app/js/boot.js': '0fccbda2',
+  '/app/js/boot.js': '669ff731',
   '/app/js/build.js': 'bc05347f',
   '/app/js/calendar.js': '766358ea',
   '/app/js/calview.js': '582ecc17',
   '/app/js/clients.js': '5c5a2e4f',
   '/app/js/clip.js': 'd69ec284',
   '/app/js/contracts.js': '1e1def6b',
-  '/app/js/core.js': '6b716ca8',
+  '/app/js/core.js': '146a7572',
   '/app/js/creator.js': 'aea06910',
-  '/app/js/delivery.js': 'f1778131',
-  '/app/js/editorview.js': '2eba7149',
+  '/app/js/delivery.js': 'b556cc20',
+  '/app/js/editorview.js': '1a5fa1ab',
   '/app/js/feed.js': '5d7ce6d2',
   '/app/js/feel.js': 'df0e56d9',
   '/app/js/fmt.js': 'f5bec201',
@@ -31,6 +31,7 @@ var FILES = {
   '/app/js/intake.js': 'c73c4fa3',
   '/app/js/live.js': 'bb7a1c27',
   '/app/js/mobile.js': '1ebb1496',
+  '/app/js/outbox.js': 'bb612258',
   '/app/js/phone.js': 'fa33749f',
   '/app/js/pillars.js': 'a9bba296',
   '/app/js/releases.js': '09976b93',

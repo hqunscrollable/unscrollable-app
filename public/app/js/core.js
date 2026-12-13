@@ -168,7 +168,7 @@ W.U.reset=function(){try{localStorage.removeItem(KEY);}catch(e){}var n=seed();fo
 
 /* ---------- helpers used by screens ---------- */
 W.U.toast=toast;
-function toast(html){var t=document.createElement('div');t.className='toast';t.innerHTML=html;$('toasts').appendChild(t);setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t);},3800);}
+function toast(html){if(/Not saved\.<\/b> No connection/.test(html)&&window.UNS_OUTBOX&&window.UNS_OUTBOX.justQueued())return;var t=document.createElement('div');t.className='toast';t.innerHTML=html;$('toasts').appendChild(t);setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t);},3800);}
 W.U.alertDiscord=function(channel,text){S.alerts.unshift({at:new Date().toISOString(),ch:channel,t:text});S.alerts=S.alerts.slice(0,30);save();toast('<b>Discord '+esc(channel)+'</b><br>'+esc(text));};
 W.U.copy=function(text,btn){var done=function(ok){if(btn){var o=btn.textContent;btn.textContent=ok?'Copied':'Select and copy';setTimeout(function(){btn.textContent=o;},1600);}};
   try{navigator.clipboard.writeText(text).then(function(){done(true);},function(){done(false);});}catch(e){done(false);}};

@@ -131,7 +131,7 @@
     if (p.status === 'published') out.push({ act: 'remove', label: 'Remove from UNS' });
     return out;
   }
-  var NOTES = { saving: 'Saving…', saved: 'Saved', retry: 'Not saved, retrying', offline: 'Not saved, no connection. It saves when you are back online.' };
+  var NOTES = { saving: 'Saving…', saved: 'Saved', retry: 'Not saved, retrying', offline: 'Not saved, no connection. It saves when you are back online.', waiting: 'Saved on this phone. Sends when the signal is back.' };
   function saveNote(k) { return NOTES[k] || ''; }
   window.UNSEditor = { tabs: tabs, firstTab: firstTab, tabOk: tabOk, primary: primary, menu: menu, saveNote: saveNote, tone: tone, sections: sections, summary: summary, listOrder: listOrder, rowLine: rowLine, groupLine: groupLine, dateChip: dateChip, postsSummary: postsSummary, focusLine: focusLine, liveShown: liveShown, bucket: bucket };
 })();

@@ -49,10 +49,14 @@ Every row fails on size today (the repeat-open speed check passes only because t
 - The service worker saves every data call, not just two. Signing out clears it.
 - Test: with the connection cut after one visit, every screen still opens with its saved data.
 
-**Stage 3. Edits that survive a bad connection.**
-- Saves go into a queue on the phone, send when the signal returns, and show "waiting to send" in the meantime.
-- Each save carries a unique id so a retry can never save twice. This needs a small server change, so it gets its own migration check.
-- Test: change a client offline, reconnect, see it saved exactly once.
+**Stage 3. Edits that survive a bad connection. BUILT 13 Dec, local only, not deployed.**
+- Every save from the app now carries a random key (`x-uns-key`). The server (`withIdem` in `src/worker.js`, table `idem`, migration `0040_idem.sql`) does a keyed save once: a repeat gets the first answer back (`x-uns-replay: 1`) and changes nothing. Keys belong to one signed-in person, are refused if reused for a different request, and are removed after 3 days. Sign-in, sign-out, password, 2FA, admin, uploads and Claude tokens never use keys.
+- `public/app/js/outbox.js` (first file of the later batch, so the first open stays at 90 KB) wraps `fetch` for `/app/api`. A small, repeatable update that cannot reach the server (no signal, 25 s with no answer, or a 502/503/504) is kept on the phone, answered to the screen as "saved" (202), shown as a black "N waiting to send" button, and sent in order when the phone is online, the app returns to the front, a later save works, or on a timer (5 s growing to 60 s). Two edits to the same thing are merged.
+- What may wait: edits to a client, task, lead, pillar, calendar item, inspiration, template, watch item, radar, inbox item, intake form, a post (text, dates, never its status), post numbers/takeaway/comment plan, the LinkedIn headline, a client "touch" and a comment-plan tick. What never waits (it fails as before, "No connection"): creating anything, deleting, sending, publishing, approving, uploads, sign-in. Reason: those need an answer from the server (a new id, an email going out) or cannot be taken back.
+- A refused edit (the server says no when it finally gets it) moves aside with its words and the button turns into "not sent, tap to copy it". Nothing is dropped silently. A full list (50) or full phone storage fails the save honestly.
+- Security: a waiting edit is sent only by the person who made it (same user id). Signing out sends what is waiting if it can, then clears the list; the sign-in page clears it too, so a shared phone never sends the last person's edits. A changed list cannot send a publish, approval or anything outside the allowed list (checked again at send time).
+- Tests: `test/unit/outbox.test.mjs` (19), `test/integration/idempotency-api.mjs`, `test/integration/outbox-offline.mjs` (real Chrome: edit with no connection, reconnect, saved once; a save the server did but the phone never heard about is done once; waiting edits survive closing the page; sign-out clears them).
+- Not covered: a real phone and the live site; creating things with no signal (needs Stage 2's saved data layer so the new item can show before the server gives it an id); an edit that waits for hours can overwrite a newer change made on another device (the server has always kept the last save, as before). The migration `0040_idem.sql` must be applied before the Worker is deployed.
 
 **Stage 4. Send less data.**
 - Measure `/app/api/data` and each screen call first.

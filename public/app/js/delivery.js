@@ -863,7 +863,7 @@
     if (AS.busy) { AS.again = true; return AS.busy; }
     var b = changes(f); if (!b || !Object.keys(b).length) return Promise.resolve();
     if ('title' in b && !b.title) { note('err', 'Add a title to save'); return Promise.resolve(); }
-    if (navigator.onLine === false) { note('offline'); return Promise.resolve(); }
+    if (navigator.onLine === false && !window.UNS_OUTBOX) { note('offline'); return Promise.resolve(); }
     var id = f.id, sent = Object.assign({}, b), was = f.status;
     b.autosave = true; note('saving');
     AS.busy = api('PATCH', '/posts/' + id, b).then(function (r) {
@@ -872,7 +872,7 @@
       Object.assign(f._saved, sent); D.listStale = true;
       if (r && r.version) { f.version = r.version; var v = document.getElementById('p_ver'); if (v) v.textContent = String(r.version); }
       if ('body' in sent && f.client_id && (was === 'review' || was === 'approved' || was === 'scheduled')) D.reopenAfter = true;   /* it went back to Draft */
-      note('saved');
+      note(r && r.queued ? 'waiting' : 'saved');
       if (AS.again) { AS.again = false; return autoSave(); }
       if (D.reopenAfter && !typing()) { D.reopenAfter = false; return refresh().then(function () { reopen(id); }); }
     }, function (e) {

@@ -4368,9 +4368,50 @@ async function health(env) {
   return ok;
 }
 
+// Slow network stage 3: a save with an x-uns-key is done once, however often the phone sends it.
+// Only signed-in people (not Claude tokens, not the client door). The first request claims the key (status 0),
+// then stores its answer; a repeat gets that answer back with x-uns-replay: 1 and changes nothing.
+const IDEM_KEY = /^[A-Za-z0-9_-]{16,64}$/;
+const IDEM_SKIP = /^\/app\/api\/(login|logout|reset|forgot|password|2fa|linkedin|google|save|door|admin)(\/|$)/;   // sign-in and account routes set cookies or secrets: never replayed
+const IDEM_STALE_MS = 60000, IDEM_BODY_MAX = 20000;
+async function withIdem(req, env, run, again) {
+  const m = req.method, k = req.headers.get('x-uns-key');
+  if (m === 'GET' || m === 'HEAD' || k === null) return run();
+  const path = new URL(req.url).pathname;
+  if (!path.startsWith('/app/api/') || req.headers.get('authorization') || IDEM_SKIP.test(path)) return run();
+  if (!/json/i.test(req.headers.get('content-type') || '') || Number(req.headers.get('content-length') || 0) > 100000) return run();   // uploads and odd bodies are never read for a key
+  if (!IDEM_KEY.test(k)) return bad('Bad key.', 400);
+  const user = await sessionUser(env, req);
+  if (!user) return run();
+  const sig = await sha256hex(m + ' ' + path + ' ' + await req.clone().text());
+  const claim = await env.DB.prepare('INSERT OR IGNORE INTO idem(user_id, key, sig, status, created) VALUES (?, ?, ?, 0, ?)').bind(user.id, k, sig, nowIso()).run();
+  if (!claim.meta || !claim.meta.changes) {
+    const row = await env.DB.prepare('SELECT sig, status, body, created FROM idem WHERE user_id = ? AND key = ?').bind(user.id, k).first();
+    if (!row) return again ? bad('Try again.', 425) : withIdem(req, env, run, true);
+    if (row.status === 0) {
+      if (!again && Date.parse(row.created) < Date.now() - IDEM_STALE_MS) {   // the Worker stopped before it answered: take the key over
+        await env.DB.prepare('DELETE FROM idem WHERE user_id = ? AND key = ? AND status = 0').bind(user.id, k).run();
+        return withIdem(req, env, run, true);
+      }
+      return json({ error: 'Still saving. Try again in a moment.' }, 425, { 'retry-after': '3' });
+    }
+    if (row.sig !== sig) return bad('That key was used for a different request.', 409);
+    return json(JSON.parse(row.body || '{}'), row.status, { 'x-uns-replay': '1' });
+  }
+  let res;
+  try { res = await run(); }
+  catch (e) { await env.DB.prepare('DELETE FROM idem WHERE user_id = ? AND key = ?').bind(user.id, k).run().catch(() => {}); throw e; }
+  if (res.status >= 500) { await env.DB.prepare('DELETE FROM idem WHERE user_id = ? AND key = ?').bind(user.id, k).run().catch(() => {}); return res; }
+  let text = await res.clone().text();
+  if (text.length > IDEM_BODY_MAX) text = '{"ok":true}';
+  try { JSON.parse(text); } catch { text = '{"ok":true}'; }
+  await env.DB.prepare('UPDATE idem SET status = ?, body = ? WHERE user_id = ? AND key = ?').bind(res.status, text, user.id, k).run();
+  return res;
+}
+
 export default {
   async fetch(req, env, ctx) {
-    try { return await route(req, env, ctx); }
+    try { return await withIdem(req, env, () => route(req, env, ctx)); }
     catch (e) {
       if (e instanceof HttpError) return bad(e.message, e.status);
       console.error('App error', redactPath(new URL(req.url).pathname), e && e.stack || e);   // shows in the Worker logs and in the local dev log
@@ -4388,6 +4429,8 @@ export default {
     // 1.9.23: trap IP data is kept 14 days at most. Its own try, so a failed health check never keeps old IP data.
     try { await env.DB.prepare('DELETE FROM trap_hits WHERE ts < ?').bind(new Date(Date.now() - KEEP_DAYS * 864e5).toISOString()).run(); }
     catch (e) { await notify(env, 'errors', `Trap log clean-up error: ${String(e && e.message || e).slice(0, 200)}`); }
+    try { await env.DB.prepare('DELETE FROM idem WHERE created < ?').bind(new Date(Date.now() - 3 * 864e5).toISOString()).run(); }
+    catch (e) { await notify(env, 'errors', `Save-key clean-up error: ${String(e && e.message || e).slice(0, 200)}`); }
     try {
       const ok = await health(env);
       if (!ok) { await notify(env, 'errors', 'Health check failed: no active users found.'); return; }
