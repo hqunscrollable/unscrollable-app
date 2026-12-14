@@ -4,6 +4,7 @@
   "built": "1.9.34",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] Save to UNS extension 1.2.1 built (15 Dec 2026), not deployed: the Inspiration and Save to UNS buttons found LinkedIn's new icon-only action row by label, so they sit on their own line under it instead of floating over the post menu, text and comments. The zip in the app is rebuilt; reload the extension in Chrome after deploying. No migration.",
     "[main] 1.9.34 redeployed 14 Dec 2026 after the rollback. Cause of the unstyled phone page: the service worker never retried a dropped request, and Update now wiped saved files first. Fixed: retries (3), Update now erases nothing. Migration 0040_idem applied. Checked on mobile data by Tabish.",
     "[main] 1.9.32 is LIVE (11 Dec 2026, version 5043e50c, migration 0039_headlines applied, backup uns-app-20261211-1553-pre-1.9.32.sql on E:). Deployed by HQ with Tabish's yes. To do: add your headline in My account, and each client's photo and headline on their client card.",
     "[main] 1.9.31 is LIVE (11 Dec 2026, version e9619f8d, no migration, backup uns-app-20261211-0512-pre-1.9.31.sql on E:). Client change notes on the post, AIOS status colours, phone Inbox, numbers strip gone.",

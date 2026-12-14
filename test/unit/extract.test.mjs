@@ -99,7 +99,7 @@ test('the whose-post picker offers Inspiration first', () => {
   const firstChoice = pick.indexOf("new Option('Inspiration'"), founders = pick.indexOf('people.founders');
   assert.ok(firstChoice > 0 && firstChoice < founders, 'Inspiration comes before the founders and clients');
   assert.ok(/send\(box, 'inspire', post\)/.test(pick), 'choosing it saves to Inspiration');
-  assert.equal(JSON.parse(rd('extension/manifest.json')).version, '1.2.0');
+  assert.equal(JSON.parse(rd('extension/manifest.json')).version, '1.2.1');
 });
 
 // 1.9.27: the button knows the Post analytics page and a person's Activity page, and reads the author's profile link.
@@ -143,4 +143,31 @@ test('the button ships with its icons in every size', () => {
     assert.equal(png.readUInt32BE(20), s, p + ' is ' + s + ' high');
     assert.ok(z.includes(Buffer.from('save-to-uns/' + p)) && z.includes(png), p + ' is in the zip, unchanged (run node scripts/pack-extension.mjs)');
   }
+});
+
+// 14 Dec 2026: on LinkedIn's new feed the action row is icon-only (aria-labels, no "Like" text), so the buttons fell back to the post's corner
+// and sat on top of the menu button, the post text and the comments. The row is now found by label as well as by text.
+test('the action row is found by text (old feed) and by aria-label (new feed)', () => {
+  assert.equal(X.isLikeButton('Like', ''), true);
+  assert.equal(X.isLikeButton('', 'Like'), true);
+  assert.equal(X.isLikeButton('2', 'Reaction button state: no reaction'), true);
+  assert.equal(X.isLikeButton('', 'Reaction button state: Like'), true);
+  assert.equal(X.isRepostButton('Repost', ''), true);
+  assert.equal(X.isRepostButton('​', 'Repost'), true);
+});
+test('comment buttons, menus and other labels are never taken for the action row', () => {
+  for (const [t, a] of [['1', 'Comment'], ['', 'Open reactions menu'], ['', 'Reply'], ['', 'Send'], ['Like this comment', 'Like Syed’s comment'], ['', 'Switch to different account'], ['', 'View more options for Syed Mustafa Hassan’s comment'], ['Follow', 'Follow Usama Ashraf'], ['', 'Repost with your thoughts']]) {
+    assert.equal(X.isLikeButton(t, a), false, 'like: ' + t + ' / ' + a);
+  }
+  assert.equal(X.isRepostButton('', 'Reply'), false);
+  assert.equal(X.isRepostButton('', 'Repost with your thoughts'), false);
+  assert.equal(X.isRepostButton('', 'Report this post'), false);
+  assert.equal(X.isLikeButton(undefined, undefined), false);
+});
+test('without an action row the buttons go to the end of the post on their own line, never over it', () => {
+  const css = rd('extension/content.css'), js = rd('extension/content.js');
+  assert.ok(/\.uns-save\.inline/.test(css));
+  const place = js.slice(js.indexOf('function place('), js.indexOf('/* ---- 1.9.27'));
+  assert.ok(!/position\s*=\s*'relative'/.test(place), 'the fallback must not make the post relative and float the buttons in its corner');
+  assert.ok(/classList\.add\('inline'\); el\.appendChild\(box\)/.test(place), 'the fallback is the end of the post, inline');
 });

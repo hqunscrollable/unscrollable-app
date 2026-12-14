@@ -63,11 +63,10 @@
     button(box, el, 'main', 'Save to UNS', 'Save this post as one of ours or a client\'s, with its text and images', 'save');
     place(el, box);
   }
-  /* On its own line just under Like, Comment, Repost, so it never covers LinkedIn's counts. If that row cannot be found, the corner. */
-  var LIKE = /^like$/i, REPOST = /^repost$/i;
+  /* On its own line just under Like, Comment, Repost, so it never covers LinkedIn's counts. If that row cannot be found, the end of the post. */
   function place(el, box) {
-    var bs = Array.prototype.slice.call(el.querySelectorAll('button, a, [role=button]')), txt = function (x) { return (x.innerText || '').trim(); };
-    var like = bs.filter(function (x) { return LIKE.test(txt(x)); })[0], rep = bs.filter(function (x) { return REPOST.test(txt(x)); })[0];
+    var bs = Array.prototype.slice.call(el.querySelectorAll('button, a, [role=button]')), txt = function (x) { return (x.innerText || '').trim(); }, lab = function (x) { return x.getAttribute('aria-label') || ''; };
+    var like = bs.filter(function (x) { return X.isLikeButton(txt(x), lab(x)); })[0], rep = bs.filter(function (x) { return X.isRepostButton(txt(x), lab(x)); })[0];
     if (like && rep) {
       var row = like.parentElement; while (row && row !== el && !row.contains(rep)) row = row.parentElement;
       if (row && row !== el) {
@@ -76,8 +75,7 @@
         if (host.parentElement) { box.classList.add('inline'); host.parentElement.insertBefore(box, host.nextSibling); return; }
       }
     }
-    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
-    el.appendChild(box);
+    box.classList.add('inline'); el.appendChild(box);   /* no action row found: the end of the post, on its own line, never over it */
   }
   /* ---- 1.9.27: a bar at the top on two pages: Post analytics (save its numbers) and a profile's Activity (save every post) ---- */
   var bar = null;

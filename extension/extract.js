@@ -91,8 +91,11 @@
     if (v && isPostImage(v.getAttribute('poster'))) images.push(v.getAttribute('poster'));   // a video post keeps its cover
     return { url: postUrl(ref), text: cleanText(t ? (t.innerText || t.textContent) : ''), author: author, author_url: authorUrl, images: images.slice(0, 20) };
   }
+  /* The Like and Repost buttons of a post's action row, by text (old feed) or by aria-label (new feed: icon only, "Reaction button state: ..."). */
+  function isLikeButton(text, label) { var t = String(text || '').trim(), a = String(label || '').trim(); return /^like$/i.test(t) || /^like$/i.test(a) || /^reaction button state\b/i.test(a); }
+  function isRepostButton(text, label) { return /^repost$/i.test(String(text || '').trim()) || /^repost$/i.test(String(label || '').trim()); }
   /* the whole post, with its long text opened first */
   function readFull(el) { return openMore(el).then(function () { return readPost(el); }); }
   W.UNSExtract = { postIdFrom: postIdFrom, postUrl: postUrl, isPostImage: isPostImage, cleanText: cleanText, findPosts: findPosts, readPost: readPost, readFull: readFull,
-    pageKind: pageKind, analyticsPostUrl: analyticsPostUrl, profileOf: profileOf };
+    isLikeButton: isLikeButton, isRepostButton: isRepostButton, pageKind: pageKind, analyticsPostUrl: analyticsPostUrl, profileOf: profileOf };
 })();
