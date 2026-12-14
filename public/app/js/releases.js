@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.35', date: '14 Dec 2026', title: 'The standard audit: intake form, then a UNS PDF with a link',
+    what: 'Audits now make a branded UNS PDF with the full notes, and a short message with the link to send in the DM. You record the Loom, paste the link and the message, and the person has everything to go.',
+    does: 'Open Audits, press New audit PDF, pick the lead, fill the standard sections (headline, photo, banner, About, Featured, Services, Experience, posts), the one big point, what is working, what to take out and the three steps, add the Loom link, then Build the PDF. Before that, make an Audit intake link and send it in the DM: the lead answers a few questions on their phone and Start the audit fills in the form for you. Copy the message and send it. The same link updates when you edit. Delete ends the link. It shows how many times it was opened.',
+    friction: 'One standard audit for every lead, no more long DMs, and proof of the workflow people can open on their phone.',
+    where: 'Delivery, Audits: Audit PDFs and Audit intake form. Also fixed: the Save to UNS and Inspiration buttons no longer cover the post text in the LinkedIn feed (reinstall the extension from Settings to get it).' },
   { v: '1.9.34', date: '14 Dec 2026', title: 'Works on slow mobile data',
     what: 'The app opens on far less data, keeps what it showed last on the phone, and keeps edits you make with no signal until the signal is back. It also sends less each time: a list that has not changed costs almost nothing.',
     does: 'Open the app on mobile data. After one visit Clients, Calendar, Posts, Pillars, Inspiration, Intake and Analytics open with their saved copy, and a grey button says how old it is. Edit a client, a task or a post with no signal: a black button says how many are waiting, and they send by themselves when the signal returns. Tasks you finished over 30 days ago are no longer loaded (the Tasks screen says how many).',

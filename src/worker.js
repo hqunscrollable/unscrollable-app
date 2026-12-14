@@ -25,6 +25,8 @@ import { readLiPage, profileSlug, PAGE_MAX } from './linumbers.js';   // 1.9.27
 import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, whatsappLink, SUGGEST_PER_DAY } from './clientspace.js';
 import { cleanInspEdit } from './inspiration.js';
 import { cleanTakeaway, typeResults } from './stats.js';
+import { INTAKE_QUESTIONS, cleanIntakeAnswers, intakeMessage, isIntakeToken } from './auditintake.js';
+import { cleanAuditDoc, auditMessage, buildAuditPdf, isAuditToken } from './auditdoc.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
 import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
@@ -45,7 +47,7 @@ const LOCK_AFTER = 10, LOCK_MINUTES = 15;
 const TRY_PER_ID = 5, TRY_MINUTES = 15;            // sign-in tries per address and ID
 const FORGOT_PER_IP_HOUR = 5, RESET_FAILS = 20;    // forgot password per address per hour, wrong reset links per address per 15 minutes
 const PW_TRIES = 5;                                // wrong current passwords per person per 15 minutes (setup, change password, codes, email)
-const PUBLIC_PAGES = new Set(['/app/door.js', '/app/door.css', '/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/sign.js', '/app/sign.css', '/app/js/feed.js', '/app/js/calview.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
+const PUBLIC_PAGES = new Set(['/app/door.js', '/app/door.css', '/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/intake-link.js', '/app/intake-link.css', '/app/sign.js', '/app/sign.css', '/app/js/feed.js', '/app/js/calview.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
   '/app/sw.js', '/app/favicon.svg', '/app/icon-180.png', '/app/icon-192.png', '/app/icon-512.png', '/app/icon-maskable-512.png', '/app/manifest.webmanifest']);
 const OWNERS = ['Tabish', 'Ali', 'Mehak'];
 
@@ -1859,11 +1861,16 @@ async function auditCreate(env, user, req) {
 async function auditLog(env, user, aid) {
   const au = await env.DB.prepare('SELECT id, lead_id, logged FROM audits WHERE id = ?').bind(aid).first();
   if (!au) return bad('Not found.', 404);
+  return logAuditOnLead(env, user, 'audits', au, aid);
+}
+// Moves the lead to Audit once per audit (the first request wins the claim). Used by the one-pager and by the audit PDF (1.9.35).
+async function logAuditOnLead(env, user, table, au, aid) {
   if (au.logged) return bad('Already logged on the lead.', 409);
+  if (!au.lead_id) return bad('Pick a lead for this audit first.', 409);
   const lead = await env.DB.prepare('SELECT id, stage, funnel_start FROM leads WHERE id = ?').bind(au.lead_id).first();
   if (!lead) return bad('That lead is gone.', 409);
   if (lead.stage === 'away' || lead.stage === 'booked') return bad('This lead is ' + (lead.stage === 'away' ? 'Away' : 'already booked') + ', so its stage was not changed.', 409);
-  const claim = await env.DB.prepare('UPDATE audits SET logged = 1 WHERE id = ? AND logged = 0').bind(aid).run();   // only one request wins the claim
+  const claim = await env.DB.prepare('UPDATE ' + (table === 'audit_docs' ? 'audit_docs' : 'audits') + ' SET logged = 1 WHERE id = ? AND logged = 0').bind(aid).run();   // only one request wins the claim
   if (!claim.meta || claim.meta.changes < 1) return bad('Already logged on the lead.', 409);
   const t = nowIso(), day = todayStr();
   const stmts = [];
@@ -1881,6 +1888,128 @@ async function auditDelete(env, user, aid) {
   if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
   await log(env, user.login_id, 'audit_deleted', 'audit', aid);
   return json({ ok: true });
+}
+
+// ----- audit intake (1.9.36): a private link for a lead to answer a few questions; the answers wait in Audits
+const INTAKE_FIELDS = 'id, token, lead_id, name, answers, opens, created_by, created_at, submitted_at';
+const intakeUrl = (req, token) => new URL(req.url).origin + '/app/i/' + token;   // always our own address
+function intakeOut(req, row) { let answers = null; if (row.answers) { try { answers = JSON.parse(row.answers); } catch { /* shows as none */ } } const url = intakeUrl(req, row.token); return { id: row.id, lead_id: row.lead_id, name: row.name, answers, url, message: intakeMessage({ name: row.name, url }), opens: row.opens, created_at: row.created_at, submitted_at: row.submitted_at }; }
+async function intakesList(env, req) {
+  const r = await env.DB.prepare('SELECT ' + INTAKE_FIELDS + ' FROM audit_intakes ORDER BY created_at DESC LIMIT 200').all();
+  return json({ intakes: r.results.map((x) => intakeOut(req, x)) });
+}
+async function intakeCreate(env, user, req) {
+  const b = await readJson(req);
+  const name = b.name === undefined || b.name === null ? '' : typeof b.name === 'string' ? b.name.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : null;
+  if (name === null) return bad('That name is not valid.');
+  let leadId = null;
+  if (b.lead_id !== undefined && b.lead_id !== null && b.lead_id !== '') {
+    if (typeof b.lead_id !== 'string') return bad('That lead was not found.');
+    const lead = await env.DB.prepare('SELECT id FROM leads WHERE id = ?').bind(b.lead_id.slice(0, 40)).first();
+    if (!lead) return bad('That lead was not found.');
+    leadId = lead.id;
+  }
+  const iid = id('ii_'), token = 'ii_' + randomHex(24);
+  await env.DB.prepare('INSERT INTO audit_intakes(id,token,lead_id,name,created_by,created_at) VALUES (?,?,?,?,?,?)').bind(iid, token, leadId, name, ownerOf(user), nowIso()).run();
+  await log(env, user.login_id, 'audit_intake_created', 'audit_intake', iid, name);
+  return json(intakeOut(req, await env.DB.prepare('SELECT ' + INTAKE_FIELDS + ' FROM audit_intakes WHERE id = ?').bind(iid).first()));
+}
+async function intakeGet(env, req, iid) {
+  const row = await env.DB.prepare('SELECT ' + INTAKE_FIELDS + ' FROM audit_intakes WHERE id = ?').bind(iid).first();
+  return row ? json(intakeOut(req, row)) : bad('Not found.', 404);
+}
+async function intakeDelete(env, user, iid) {
+  const r = await env.DB.prepare('DELETE FROM audit_intakes WHERE id = ?').bind(iid).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
+  await log(env, user.login_id, 'audit_intake_deleted', 'audit_intake', iid);
+  return json({ ok: true });
+}
+// The lead's side. The long link is the only credential. Wrong or removed links are not found; the answers are never sent back.
+async function intakePublic(env, req, token) {
+  if (!isIntakeToken(token)) return noIndex(bad('Not found.', 404));
+  const row = await env.DB.prepare('SELECT id, name, submitted_at FROM audit_intakes WHERE token = ?').bind(token).first();
+  if (!row) return noIndex(bad('Not found.', 404));
+  if (req.method === 'GET') {
+    await env.DB.prepare('UPDATE audit_intakes SET opens = opens + 1 WHERE id = ?').bind(row.id).run();
+    return noIndex(json({ name: row.name, done: !!row.submitted_at, questions: INTAKE_QUESTIONS.map((q) => ({ key: q.key, label: q.label, type: q.type, required: !!q.required, hint: q.hint || '', choices: q.choices ? q.choices.map((c) => ({ value: c[0], label: c[1] })) : undefined })) }));
+  }
+  if (req.method !== 'POST') return noIndex(bad('Not found.', 404));
+  const b = await readJson(req);
+  const c = cleanIntakeAnswers(b.answers); if (c.err) return noIndex(bad(c.err));
+  const claim = await env.DB.prepare('UPDATE audit_intakes SET answers = ?, submitted_at = ?, name = ? WHERE id = ? AND submitted_at IS NULL').bind(JSON.stringify(c.v), nowIso(), c.v.name.slice(0, 80), row.id).run();   // only one request wins
+  if (!claim.meta || claim.meta.changes < 1) return noIndex(bad('This form was already filled in. Thank you.', 409));
+  await log(env, null, 'audit_intake_answered', 'audit_intake', row.id);
+  return noIndex(json({ ok: true }));
+}
+
+// ----- audit documents (1.9.35): the standard profile audit as a UNS PDF, shared by an unlisted link
+const AUDIT_DOC_FIELDS = 'id, token, lead_id, name, doc, opens, last_opened_at, logged, created_by, created_at, updated_at';
+const auditDocUrl = (req, token) => new URL(req.url).origin + '/app/a/' + token;   // always our own address
+const auditDocOut = (req, row) => { let doc = null; try { doc = JSON.parse(row.doc); } catch { /* a broken row shows as empty */ } const url = auditDocUrl(req, row.token); return { id: row.id, lead_id: row.lead_id, name: row.name, doc, url, message: doc ? auditMessage({ doc, url }) : '', opens: row.opens, last_opened_at: row.last_opened_at, logged: row.logged, created_at: row.created_at, updated_at: row.updated_at }; };
+const auditFileName = (name) => (String(name || 'audit').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'audit') + '-linkedin-audit.pdf';
+function pdfResponse(bytes, name, disposition) {
+  return withSec(new Response(bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': disposition + '; filename="' + auditFileName(name) + '"', 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow', 'content-length': String(bytes.length) } }));
+}
+function renderAuditPdf(row) { let doc = null; try { doc = JSON.parse(row.doc); } catch { return null; } const c = cleanAuditDoc(doc); return c.v ? buildAuditPdf(c.v, { date: String(row.created_at || '').slice(0, 10), by: row.created_by || '' }) : null; }
+async function auditDocsList(env, req) {
+  const r = await env.DB.prepare('SELECT id, lead_id, name, opens, last_opened_at, logged, created_at, updated_at FROM audit_docs ORDER BY created_at DESC LIMIT 200').all();
+  return json({ docs: r.results });
+}
+async function auditDocCreate(env, user, req) {
+  const b = await readJson(req);
+  const c = cleanAuditDoc(b.doc); if (c.err) return bad(c.err);
+  let leadId = null;
+  if (b.lead_id !== undefined && b.lead_id !== null && b.lead_id !== '') {
+    if (typeof b.lead_id !== 'string') return bad('That lead was not found.');
+    const lead = await env.DB.prepare('SELECT id FROM leads WHERE id = ?').bind(b.lead_id.slice(0, 40)).first();
+    if (!lead) return bad('That lead was not found.');
+    leadId = lead.id;
+  }
+  const aid = id('ad_'), token = 'ad_' + randomHex(24), t = nowIso();
+  await env.DB.prepare('INSERT INTO audit_docs(id,token,lead_id,name,doc,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').bind(aid, token, leadId, c.v.person.name, JSON.stringify(c.v), ownerOf(user), t, t).run();
+  await log(env, user.login_id, 'audit_doc_created', 'audit_doc', aid, c.v.person.name);
+  const row = await env.DB.prepare('SELECT ' + AUDIT_DOC_FIELDS + ' FROM audit_docs WHERE id = ?').bind(aid).first();
+  return json(auditDocOut(req, row));
+}
+async function auditDocGet(env, req, aid) {
+  const row = await env.DB.prepare('SELECT ' + AUDIT_DOC_FIELDS + ' FROM audit_docs WHERE id = ?').bind(aid).first();
+  return row ? json(auditDocOut(req, row)) : bad('Not found.', 404);
+}
+async function auditDocUpdate(env, user, req, aid) {
+  const b = await readJson(req);
+  const c = cleanAuditDoc(b.doc); if (c.err) return bad(c.err);
+  const r = await env.DB.prepare('UPDATE audit_docs SET doc = ?, name = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(c.v), c.v.person.name, nowIso(), aid).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
+  await log(env, user.login_id, 'audit_doc_edited', 'audit_doc', aid, c.v.person.name);
+  return auditDocGet(env, req, aid);
+}
+async function auditDocDelete(env, user, aid) {
+  const row = await env.DB.prepare('SELECT name FROM audit_docs WHERE id = ?').bind(aid).first();
+  const r = await env.DB.prepare('DELETE FROM audit_docs WHERE id = ?').bind(aid).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
+  await log(env, user.login_id, 'audit_doc_deleted', 'audit_doc', aid, row && row.name);
+  return json({ ok: true });
+}
+async function auditDocPdf(env, aid) {
+  const row = await env.DB.prepare('SELECT ' + AUDIT_DOC_FIELDS + ' FROM audit_docs WHERE id = ?').bind(aid).first();
+  if (!row) return bad('Not found.', 404);
+  const bytes = renderAuditPdf(row); if (!bytes) return bad('This audit could not be built.', 409);
+  return pdfResponse(bytes, row.name, 'attachment');
+}
+async function auditDocLog(env, user, aid) {
+  const row = await env.DB.prepare('SELECT id, lead_id, logged FROM audit_docs WHERE id = ?').bind(aid).first();
+  if (!row) return bad('Not found.', 404);
+  return logAuditOnLead(env, user, 'audit_docs', row, aid);
+}
+// The public link: anyone with the long link sees the PDF. A wrong or removed link is just not found.
+async function auditDocPublic(env, token) {
+  const nf = () => noIndex(withSec(new Response('Not found', { status: 404 })));
+  if (!isAuditToken(token)) return nf();
+  const row = await env.DB.prepare('SELECT ' + AUDIT_DOC_FIELDS + ' FROM audit_docs WHERE token = ?').bind(token).first();
+  if (!row) return nf();
+  const bytes = renderAuditPdf(row); if (!bytes) return nf();
+  await env.DB.prepare('UPDATE audit_docs SET opens = opens + 1, last_opened_at = ? WHERE id = ?').bind(nowIso(), row.id).run();
+  return pdfResponse(bytes, row.name, 'inline');
 }
 
 // ---------- approval links and the client page (1.8.4) ----------
@@ -4068,6 +4197,8 @@ async function route(req, env, ctx) {
       if ((m0 = api.match(/^\/door\/posts\/([^/]+)\/files$/)) && method === 'POST') return doorSuggestFile(env, req, m0[1]);
       return noIndex(bad('Not found.', 404));
     }
+    // The audit intake form (1.9.36). No sign-in: the long link is the credential.
+    if ((m0 = api.match(/^\/intake-link\/([^/]+)$/))) return intakePublic(env, req, m0[1]);
     // The client approval page. No sign-in: the long random link token is the credential.
     if ((m0 = api.match(/^\/review\/([^/]+)\/files\/([^/]+)$/))) {
       if (method === 'GET') return reviewFile(env, req, m0[1], m0[2]);
@@ -4265,6 +4396,29 @@ async function route(req, env, ctx) {
     if (api === '/audits' && method === 'POST') return auditCreate(env, user, req);
     if ((m = api.match(/^\/audits\/([\w]+)\/log$/)) && method === 'POST') return auditLog(env, user, m[1]);
     if ((m = api.match(/^\/audits\/([\w]+)$/)) && method === 'DELETE') return auditDelete(env, user, m[1]);
+    if (api === '/audit-intakes' || api.startsWith('/audit-intakes/')) {   // 1.9.36: founders only, Claude never
+      if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
+      if (api === '/audit-intakes' && method === 'GET') return intakesList(env, req);
+      if (api === '/audit-intakes' && method === 'POST') return intakeCreate(env, user, req);
+      if ((m = api.match(/^\/audit-intakes\/([\w]+)$/))) {
+        if (method === 'GET') return intakeGet(env, req, m[1]);
+        if (method === 'DELETE') return intakeDelete(env, user, m[1]);
+      }
+      return bad('Not found.', 404);
+    }
+    if (api === '/audit-docs' || api.startsWith('/audit-docs/')) {   // 1.9.35: founders only, Claude never
+      if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
+      if (api === '/audit-docs' && method === 'GET') return auditDocsList(env, req);
+      if (api === '/audit-docs' && method === 'POST') return auditDocCreate(env, user, req);
+      if ((m = api.match(/^\/audit-docs\/([\w]+)$/))) {
+        if (method === 'GET') return auditDocGet(env, req, m[1]);
+        if (method === 'PUT') return auditDocUpdate(env, user, req, m[1]);
+        if (method === 'DELETE') return auditDocDelete(env, user, m[1]);
+      }
+      if ((m = api.match(/^\/audit-docs\/([\w]+)\/pdf$/)) && method === 'GET') return auditDocPdf(env, m[1]);
+      if ((m = api.match(/^\/audit-docs\/([\w]+)\/log$/)) && method === 'POST') return auditDocLog(env, user, m[1]);
+      return bad('Not found.', 404);
+    }
     if (api === '/analytics' && method === 'GET') return analyticsAll(env, url);
     if (api === '/calendar' && method === 'GET') return calendarAll(env, url);
     if (api === '/calendar' && method === 'POST') return calendarCreate(env, user, req);
@@ -4331,6 +4485,18 @@ async function route(req, env, ctx) {
     if (method !== 'GET' || !isLinkToken(tk)) return noIndex(withSec(new Response('Not found', { status: 404 })));
     const res = await env.ASSETS.fetch(new Request(new URL('/app/review.html', url.origin), req));
     return noIndex(withSec(new Response(res.body, res)));
+  }
+  // Audit intake page (1.9.36). The page is the same for every link; it only opens for a link that exists.
+  if (p === '/app/i' || p.startsWith('/app/i/')) {
+    const tk = p.slice('/app/i/'.length);
+    if (method !== 'GET' || !isIntakeToken(tk) || !(await env.DB.prepare('SELECT 1 AS x FROM audit_intakes WHERE token = ?').bind(tk).first())) return noIndex(withSec(new Response('Not found', { status: 404 })));
+    const res = await env.ASSETS.fetch(new Request(new URL('/app/intake-link.html', url.origin), req));
+    return noIndex(withSec(new Response(res.body, res)));
+  }
+  // Audit PDF link (1.9.35). The long link is the only credential. Bad shapes and removed audits are not found.
+  if (p === '/app/a' || p.startsWith('/app/a/')) {
+    if (method !== 'GET') return noIndex(withSec(new Response('Not found', { status: 404 })));
+    return auditDocPublic(env, p.slice('/app/a/'.length));
   }
   // UNS Sign page (1.9.25). Same page for every token, the data comes from the API. Bad shapes are not found.
   if (p === '/app/s' || p.startsWith('/app/s/')) {
