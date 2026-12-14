@@ -30,7 +30,7 @@ for (const bad of ['bogus', 'gif', 'static', 'text', 5, {}, ['video'], '__proto_
 // ---- 2. the pictures decide the rest
 p = await mk(); await upBtn(p, PNG); ok('one picture from the button makes it a static post', typeOf(p) === 'static', typeOf(p));
 await upBtn(p, PNG); ok('a second picture makes it a carousel', typeOf(p) === 'carousel', typeOf(p));
-p = await mk(); await upBtn(p, GIF); ok('a GIF makes it a gif post', typeOf(p) === 'gif', typeOf(p));
+p = await mk(); await upBtn(p, GIF); ok('a GIF is left for a person to choose (motion or gif): the app does not guess', typeOf(p) === 'text', typeOf(p));
 p = await mk(); await upBtn(p, PDF); ok('a PDF makes it a carousel', typeOf(p) === 'carousel', typeOf(p));
 p = await mk({ format: 'video' }); await upBtn(p, PNG); ok('a video keeps its type when its cover picture is saved', typeOf(p) === 'video', typeOf(p));
 

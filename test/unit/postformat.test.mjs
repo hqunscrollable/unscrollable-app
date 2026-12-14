@@ -6,7 +6,8 @@ import { formatFromFiles, formatFromHint, upgradeType } from '../../src/postform
 const img = (mime = 'image/png') => ({ kind: 'image', mime });
 test('no files is a text post', () => { assert.equal(formatFromFiles([]), 'text'); assert.equal(formatFromFiles(null), 'text'); });
 test('one picture is a static post', () => assert.equal(formatFromFiles([img(), ]), 'static'));
-test('one GIF is a gif post', () => assert.equal(formatFromFiles([img('image/gif')]), 'gif'));
+// a GIF file can be a Motion infographic or a plain GIF: the files cannot tell, so the app does not guess (Tabish, 15 Dec)
+test('one GIF is left alone, a person chooses Motion or GIF', () => assert.equal(formatFromFiles([img('image/gif')]), 'text'));
 test('two or more pictures, or a PDF, is a carousel', () => {
   assert.equal(formatFromFiles([img(), img('image/jpeg')]), 'carousel');
   assert.equal(formatFromFiles([img('image/gif'), img()]), 'carousel');
@@ -21,7 +22,7 @@ test('the button\'s hint counts only for video, carousel and link', () => {
 
 test('only a text or single-picture post is ever changed by itself, and only upwards', () => {
   assert.equal(upgradeType('text', 'static'), 'static');
-  assert.equal(upgradeType('text', 'gif'), 'gif');
+  assert.equal(upgradeType('text', 'text'), 'text');
   assert.equal(upgradeType('static', 'carousel'), 'carousel');
   assert.equal(upgradeType(null, 'static'), 'static');
   assert.equal(upgradeType('static', 'text'), 'static');          // never down

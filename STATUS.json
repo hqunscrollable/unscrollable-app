@@ -568,7 +568,7 @@
       "name": "Save all numbers to UNS: one button on LinkedIn Post performance presses Load more by itself and fills the numbers of every live post it finds by link",
       "state": "Built",
       "ver": "1.9.37",
-      "note": "Extension 1.2.3 plus POST /save/numbers-bulk (25 rows a request, never makes posts, skips posts not live, each saving is a reading). No migration. Not yet tried on a real LinkedIn account: how many rows the real page holds after Load more, and whether each row carries the post link, are unverified. Needs a deploy and a reinstall of the button. Also: the post format is now worked out by the app (src/postformat.js): picture = Static, GIF = Gif, 2+ pictures or a PDF = Carousel, and the button sends what it saw (video, document, article). Never overwrites a format chosen by hand. Posts already saved as Text are not changed until a file is added or they are saved again from LinkedIn."
+      "note": "Extension 1.2.3 plus POST /save/numbers-bulk (25 rows a request, never makes posts, skips posts not live, each saving is a reading). No migration. Not yet tried on a real LinkedIn account: how many rows the real page holds after Load more, and whether each row carries the post link, are unverified. Needs a deploy and a reinstall of the button. Also: the post format is now worked out by the app (src/postformat.js): picture = Static, 2+ pictures or a PDF = Carousel, a GIF is left for a person (Motion infographic or GIF cannot be told from the file), and the button sends what it saw (video, document, article). Never overwrites a format chosen by hand. Posts already saved as Text are not changed until a file is added or they are saved again from LinkedIn."
     }
   ],
   "risks": [

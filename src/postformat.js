@@ -3,14 +3,14 @@
 export const HINTS = ['video', 'carousel', 'link'];
 const RANK = { text: 0, static: 1, gif: 2, carousel: 3 };
 
-/** From the post's files: none = text, one picture = static, one GIF = gif, two or more pictures or a PDF = carousel. */
+/** From the post's files: none = text, one picture = static, two or more pictures or a PDF = carousel. One GIF says nothing (text): Motion infographic or GIF is a person's choice. */
 export function formatFromFiles(files) {
   const f = (Array.isArray(files) ? files : []).filter((x) => x && typeof x === 'object');
   if (!f.length) return 'text';
   if (f.some((x) => x.kind === 'pdf' || x.mime === 'application/pdf')) return 'carousel';
   const imgs = f.filter((x) => x.kind === 'image' || (typeof x.mime === 'string' && x.mime.startsWith('image/')));
   if (imgs.length >= 2) return 'carousel';
-  if (imgs.length === 1) return imgs[0].mime === 'image/gif' ? 'gif' : 'static';
+  if (imgs.length === 1) return imgs[0].mime === 'image/gif' ? 'text' : 'static';   // a GIF can be a Motion infographic or a plain GIF: the app does not guess
   return 'text';
 }
 /** What the button saw on the page. Only video, carousel (a document) and link count; anything else is ignored. */
