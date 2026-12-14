@@ -22,7 +22,7 @@ function world(net) {
   const key = (r) => new URL(typeof r === 'string' ? r : r.url, ORIGIN).pathname;
   const cache = { put: (r, res) => { store.set(key(r), res); return Promise.resolve(); }, add: () => Promise.resolve(), match: (r) => Promise.resolve(store.get(key(r))) };
   const handlers = {};
-  const self = { addEventListener: (n, f) => { handlers[n] = f; }, skipWaiting() {}, clients: { claim() {} }, UNS_SW_WAIT: 40 };
+  const self = { addEventListener: (n, f) => { handlers[n] = f; }, skipWaiting() {}, clients: { claim() {} }, UNS_SW_WAIT: 40, UNS_SW_RETRY: [5, 10, 15] };
   const ctx = { self, caches: { open: () => Promise.resolve(cache), match: (r) => cache.match(r), keys: () => Promise.resolve([]), delete: () => Promise.resolve(true) },
     fetch: (r) => net(key(r), r), Response: Res, Request: Req, URL, location: { origin: ORIGIN }, setTimeout, clearTimeout, Promise };
   runInNewContext(rd('public/app/sw.js'), ctx);
@@ -171,4 +171,10 @@ test('a client account still goes to the client space', async () => {
   const b = bootWorld({ me: { role: 'client' } }); await sleep(10);
   assert.ok(b.calls.includes('go /app/c/'));
   assert.equal(b.added.length, 0);
+});
+
+test('Update now lets the service worker fetch the changed files and take over, and erases nothing before it reloads', () => {
+  const live = rd('public/app/js/live.js'), i = live.indexOf('U.acts.applyupdate'), body = live.slice(i, live.indexOf('U.acts.laterupdate'));
+  assert.ok(i > 0 && body.includes('reg.update()') && body.includes('location.reload()'));
+  assert.ok(!/caches\.(delete|keys)/.test(body), 'wiping the saved files first left a phone with a bare page when one request dropped (14 Dec 2026)');
 });

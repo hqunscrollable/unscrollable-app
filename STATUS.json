@@ -1,10 +1,10 @@
 {
   "updated": "2026-12-14",
-  "live": "1.9.32",
+  "live": "1.9.34",
   "built": "1.9.34",
   "next": "Phase 4",
   "pending_on_pc": [
-    "[main] 1.9.34 rolled back 14 Dec 2026 (live is 1.9.32, version 5043e50c). Migration 0040_idem stays applied. Find why the phone showed no styling before redeploying.",
+    "[main] 1.9.34 redeployed 14 Dec 2026 after the rollback. Cause of the unstyled phone page: the service worker never retried a dropped request, and Update now wiped saved files first. Fixed: retries (3), Update now erases nothing. Migration 0040_idem applied. To do: check on mobile data.",
     "[main] 1.9.34 deploy 14 Dec 2026: migration 0040_idem applied first, backup uns-app-20261214-1605-pre-1.9.34.sql on E:. Includes 1.9.33. To do: check on mobile data.",
     "[main] 1.9.33 built (12 Dec 2026), not deployed. No migration. Back up the database to E: first, then deploy.",
     "[main] 1.9.32 is LIVE (11 Dec 2026, version 5043e50c, migration 0039_headlines applied, backup uns-app-20261211-1553-pre-1.9.32.sql on E:). Deployed by HQ with Tabish's yes. To do: add your headline in My account, and each client's photo and headline on their client card.",
@@ -41,7 +41,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.32 is live again. 1.9.34 was deployed 14 Dec and rolled back the same day: Tabish's phone showed the app with no styling. Cause not found yet (works in a local Chrome upgrade test).",
+  "right_now": "1.9.34 is live again (14 Dec 2026, evening) with the fix for the unstyled page seen on Tabish's phone. Waiting for his check on mobile data.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -565,6 +565,7 @@
     "Trap alerts use the same Resend mailbox as password resets. Capped at 40 a day so they cannot use up the free daily quota."
   ],
   "changelog": [
+    "[main] 1.9.34 redeployed (14 Dec 2026): service worker retries dropped requests on app files and the app page (3 times, 0.5/1.5/3.5 s, 404 never); Update now lets the new worker fetch changed files and erases nothing first. Tests: 615 unit, update-under-dropped-requests test (15 of 15 whole at 40% drops from this release on), full suite.",
     "[main] 1.9.34 (14 Dec 2026): slow-network work, 4 stages on branch slow-network-stage1: smaller first open and files kept by hash, edits wait on the phone and send when the signal returns (migration 0040_idem), saved lists with a saved-copy button and one shared data layer, content tags and 304 on the daily lists, old done tasks left out of /data. 609 unit tests and every integration test pass. Not yet checked on a real phone.",
     "[main] 1.9.25 deployed (4 Dec 2026, version b7171401). Migration 0032_sign applied, backup uns-app-20261204-1715-pre-1.9.25.sql on E: first. Rebased onto live 1.9.27 first; full test run passed (410 unit, all integration).",
     "[main] 1.9.28.1 built (7 Dec 2026): Save to UNS now replaces the short start from the analytics page with the full post text, even when blank lines or flags differ (PO-0025 was cut). No migration. Also checked the live data: automatic comment posting is refused by LinkedIn (403 on 5 Dec); reminders still work.",

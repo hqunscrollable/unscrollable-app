@@ -133,7 +133,6 @@
     var tip = touchy() ? 'Tap to ' + (o.avatar_v ? 'change' : 'add') + ' the photo.' : 'Change photo. Choose a file, or press Ctrl+V to paste a screenshot.';
     return btn ? '<button type="button" class="avb' + (o.avatar_v ? '' : ' empty') + '" data-act="photo" data-kind="' + kind + '" data-id="' + esc(o.id) + '" title="' + tip + '" aria-label="' + (o.avatar_v ? 'Change' : 'Add') + ' photo for ' + esc(o.name || '') + '">' + inner + '</button>' : inner;
   }
-  /* 1.6.6 owner photos: the three founders have a bundled photo, shown wherever an owner is named */
   var OPH = { Tabish: 1, Ali: 1, Mehak: 1 };
   function oav(n, big) { return OPH[n] ? '<img class="oav' + (big ? ' big' : '') + '" src="/app/people/' + String(n).toLowerCase() + '.png" alt="" width="' + (big ? 28 : 20) + '" height="' + (big ? 28 : 20) + '">' : ''; }
   function oname(n) { return oav(n) + esc(n); }
@@ -210,7 +209,6 @@
         + '<label class="f">Why they fit (active, personal brand matters, weak profile, location)<input id="a_why"></label>'
         + '<div class="row"><button type="button" class="btn pri" data-act="laddsave">Add lead</button><button type="button" class="btn" data-act="laddtoggle">Cancel</button></div></div></div>';
   }
-  /* Phone Leads (1.4.0): approved mobile layout. Search, Due / All / Away, owner chips, groups by urgency. */
   var deskLeads;
   U.phoneLeads = function () {
     var lf = S.ui.llist || 'icp';
@@ -329,7 +327,6 @@
     }
     return h + '</article>';
   }
-  /* Phone Tasks (1.4.0): same task cards and editor, grouped by urgency, chips instead of dropdowns. */
   U.phoneTasks = function () {
     var who = S.ui.tkWho || 'all', showDone = S.ui.tkDone === 'show';
     var ts = L.tasks.filter(tvisible);
@@ -444,7 +441,6 @@
       + '<section class="card stack" style="gap:8px" aria-label="Blocked"><div class="row" style="justify-content:space-between"><h2>Blocked</h2>' + pill(String(blocked.length), blocked.length ? 'warn' : 'mut') + '</div>' + (blocked.length ? '<div class="list">' + blocked.slice(0, 4).map(function (t) { return '<div class="item"><div class="mn"><div class="t">' + esc(t.title) + '</div><div class="d">' + oname(t.owner) + '</div></div></div>'; }).join('') + '</div>' : '<div class="empty">Nothing is blocked.</div>') + '</section>';
     return '<div class="stack">' + h + '<div class="tday"><div class="stack">' + left + '</div><div class="stack">' + right + '</div></div>' + drawer() + '</div>';
   };
-  /* Phone Dashboard (1.4.0): the approved mobile layout, built from the same live data. */
   U.phoneHome = function () {
     var who = ME.name, q = queue(who), eg = engageList(who);
     var tk = L.tasks.filter(function (t) { return t.status !== 'done' && (t.owner === who || t.owner === 'Everyone'); });
@@ -476,7 +472,6 @@
   U.screens.followups = U.screens.home;
 
   function liDay(iso) { var d = iso ? new Date(String(iso)) : null; if (!d || isNaN(d.getTime())) return ''; var p = function (n) { return (n < 10 ? '0' : '') + n; }; return fmt(d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())) + ' ' + d.getFullYear(); }   // 1.9.4: the viewer's own day
-  // Status lines for a connection, shared with Clients. s comes from the API and never holds the token.
   U.liStatus = function (s) {
     if (!s || !s.connected) return '';
     var h = '<div class="sm">Connected as <b>' + esc(s.name) + '</b> since ' + esc(liDay(s.since)) + '.</div>';
@@ -535,7 +530,6 @@
   U.screens.account = function () {
     var h = head('My account', 'Signed in as ' + esc(ME.name) + ' (' + esc(ME.login_id) + ').');
     h += '<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Your photo</h3><div class="row" style="gap:14px;align-items:center;flex-wrap:wrap"><span class="avbig">' + av('user', { id: ME.id, name: ME.name, avatar_v: ME.avatar_v }) + '</span><div class="stack" style="gap:8px;flex:1 1 220px"><div class="sm">Shows in the menu, and on your posts in the LinkedIn preview. If you add no photo, you get coloured initials.</div><div class="row" style="gap:8px"><button type="button" class="btn" data-act="photo" data-kind="user" data-id="' + esc(ME.id) + '">' + (ME.avatar_v ? 'Change photo' : 'Add photo') + '</button>' + (ME.avatar_v ? '<button type="button" class="btn" data-act="photodel">Remove</button>' : '') + '</div></div></div>'
-      /* 1.9.32: the headline under your name in the post preview, as on LinkedIn */
       + '<div class="stack" style="gap:8px;margin-top:12px"><label class="f">Your LinkedIn headline (shows under your name in the post preview)<input id="me_headline" maxlength="220" autocomplete="off" value="' + esc(ME.li_headline || '') + '" placeholder="Founder at Unscrollable | LinkedIn growth for experts"></label><div class="row"><button type="button" class="btn sm" data-act="headsave">Save headline</button></div></div></div>';
     h += '<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Save LinkedIn photos with one click</h3><div class="stack" style="gap:8px"><div class="sm"><b>Once:</b> drag this button to your bookmarks bar (press Ctrl+Shift+B to show it). <b>Then:</b> on anyone\'s LinkedIn profile, click it. Their photo is saved to that person in Leads or the Watchlist.</div><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><a class="btn pri" href="' + esc(bmCode()) + '" title="Drag me to your bookmarks bar. Do not click me here." onclick="return false">Save to UNS</a><button type="button" class="btn sm" data-act="bmcopy">Copy button code</button></div><div class="sm mut">Cannot drag it? Add any bookmark, then paste the copied code as its address.</div></div></div>';
     if (U.installCard) h += U.installCard();
@@ -606,7 +600,6 @@
       + (opt.full ? '<button type="button" class="btn sm' + (w.active ? '' : ' pri') + '" data-act="wactive" data-id="' + esc(w.id) + '" data-on="' + (w.active ? 0 : 1) + '">' + (w.active ? 'Hide' : 'Show') + '</button>' : '')
       + '</div></div>';
   }
-  /* Phone Watchlist (1.4.0) */
   function pwrow(w, full) {
     var done = wcommentedToday(w.id);
     var nm = '<a href="' + esc(w.profile_url) + '" target="_blank" rel="noopener noreferrer">' + esc(w.name) + '</a>';
@@ -709,7 +702,6 @@
   }
   function sendPhoto(blob) {
     var t = S.ui.ptarget; if (!t) return;
-    // createImageBitmap reads the file without a blob: URL, which the page security policy does not allow.
     createImageBitmap(blob).then(function (img) {
       var s = 96, c = document.createElement('canvas'); c.width = c.height = s;
       var m = Math.min(img.width, img.height), sx = (img.width - m) / 2, sy = (img.height - m) / 2;
@@ -857,8 +849,6 @@
   A.ctrevoke = function () { api('POST', '/admin/claude-token/revoke', {}).then(function () { S.ui.ct = null; DEV = null; U.toast('All Claude codes are off.'); U.render(); }).catch(function (e) { U.toast(esc(e.message)); }); };
   A.rlink = function () { var v = val('rl_id'); if (!v) return; api('POST', '/admin/reset-link', { login_id: v }).then(function (r) { S.ui.rl = r.path; DEV = null; U.render(); }).catch(function (e) { U.toast(esc(e.message)); }); };
   A.revoke = function () { var v = val('rl_id'); if (!v) return; api('POST', '/admin/revoke', { login_id: v }).then(function () { DEV = null; U.toast('Signed out everywhere.'); U.render(); }).catch(function (e) { U.toast(esc(e.message)); }); };
-
-  /* selects and checkboxes */
   document.addEventListener('change', function (e) {
     var el = e.target.closest ? e.target.closest('[data-chg]') : null; if (!el) return;
     var k = el.getAttribute('data-chg'), id = el.getAttribute('data-id'), v = el.type === 'checkbox' ? el.checked : el.value;
@@ -890,7 +880,6 @@
     else if (k === 'tkcheck') { var t = task(id), i = +el.getAttribute('data-i'); if (t) { var c = t.checks.map(function (x) { return { t: x.t, d: x.d }; }); c[i].d = v; run(api('PATCH', '/tasks/' + id, { checks: c })); } }
     else if (k === 'rdone') run(api('PATCH', '/radar/' + id, { done: v }));
   });
-  /* 1.6.5 Update button: the app notices a newer version and refreshes itself on one tap. */
   (function () {
     var local = String(window.UNS_V || ''), shown = '', last = 0;
     function num(v) { return String(v).split('.').map(function (n) { return parseInt(n, 10) || 0; }); }
@@ -910,11 +899,17 @@
     };
     U.acts.applyupdate = function (el) {
       if (el) { el.disabled = true; el.textContent = 'Updating'; }
-      var urls = ['/app/'].concat(Array.prototype.map.call(document.querySelectorAll('script[src],link[rel=stylesheet]'), function (n) { return n.getAttribute('src') || n.getAttribute('href'); }).filter(function (u) { return u && u.indexOf('/app') === 0; }));
-      var go = function () { location.reload(); };
-      Promise.all(urls.map(function (u) { return fetch(u, { cache: 'reload', credentials: 'same-origin' }).catch(function () {}); }))
-        .then(function () { return window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : null; })
-        .then(go, go);
+      var go = function () { location.reload(); }, sw = navigator.serviceWorker;
+      if (!sw) return go();
+      /* let the new service worker download the changed files (it keeps the rest) and take over, then reload. Nothing is erased first. */
+      sw.getRegistration('/app/').then(function (reg) {
+        if (!reg) return;
+        return reg.update().then(function () {
+          var w = reg.installing || reg.waiting;
+          if (!w || w.state === 'activated') return;
+          return new Promise(function (done) { w.addEventListener('statechange', function () { if (w.state === 'activated') done(); }); setTimeout(done, 25000); });
+        });
+      }).then(go, go);
     };
     U.acts.laterupdate = function () { var b = document.getElementById('updbar'); if (b) b.hidden = true; };
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') U.checkUpdate(); });

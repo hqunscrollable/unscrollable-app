@@ -23,7 +23,7 @@ function world(net, { saved = {} } = {}) {
   const store = (n) => { if (!stores.has(n)) stores.set(n, new Map()); return stores.get(n); };
   const mk = (n) => ({ put: (r, res) => { store(n).set(keyOf(r), res); return Promise.resolve(); }, match: (r) => Promise.resolve(store(n).get(keyOf(r))), delete: (r) => Promise.resolve(store(n).delete(keyOf(r))), keys: () => Promise.resolve([...store(n).keys()].map((k) => new Req(k))) });
   const handlers = {}, fetches = [];
-  const self = { addEventListener: (n, f) => { handlers[n] = f; }, skipWaiting() {}, clients: { claim() {} }, UNS_SW_WAIT: 40, UNS_VERIFY: false };
+  const self = { addEventListener: (n, f) => { handlers[n] = f; }, skipWaiting() {}, clients: { claim() {} }, UNS_SW_WAIT: 40, UNS_SW_RETRY: [5, 10, 15], UNS_VERIFY: false };
   const ctx = { self, crypto: globalThis.crypto, Uint8Array, ArrayBuffer, Response: Res, Request: Req, URL, location: { origin: ORIGIN }, setTimeout, clearTimeout, Promise, JSON, Date,
     caches: { open: (n) => Promise.resolve(mk(n)), keys: () => Promise.resolve([...stores.keys()]), delete: (n) => Promise.resolve(stores.delete(n)) },
     fetch: (r) => { fetches.push(keyOf(r)); return net(keyOf(r), r); } };

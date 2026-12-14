@@ -1,8 +1,8 @@
 /* Unscrollable app shell: app files kept by content hash (a file whose hash is unchanged is never downloaded again),
    saved data and the app page for a bad connection. Hashes come from scripts/build-assets.mjs (npm run deploy runs it). */
-var V = 'uns-shell-1.9.34';   // release label only
+var V = 'uns-shell-1.9.34';  // label
 /* BUILD:START (written by scripts/build-assets.mjs, do not edit by hand) */
-var BUILD = '1864c8df';
+var BUILD = '50b3b03b';
 var FILES = {
   '/app/app.css': 'c43834eb',
   '/app/early.js': 'c22864ec',
@@ -30,7 +30,7 @@ var FILES = {
   '/app/js/inspire.js': '3d170039',
   '/app/js/insview.js': '56b247f3',
   '/app/js/intake.js': '481bcf54',
-  '/app/js/live.js': 'c97d1b59',
+  '/app/js/live.js': '89b2b6a8',
   '/app/js/mobile.js': '1ebb1496',
   '/app/js/outbox.js': 'bb612258',
   '/app/js/phone.js': 'fa33749f',
@@ -73,7 +73,7 @@ function loadHashes() {
     .then(function (t) { try { H = JSON.parse(t) || {}; } catch (e) { H = {}; } return H; })
     .catch(function () { H = {}; return H; });
 }
-function saveHash(path, h) {   // one write at a time, so two downloads never overwrite each other's record
+function saveHash(path, h) { // one write at a time
   hq = hq.then(loadHashes).then(function (m) {
     if (h === null) delete m[path]; else m[path] = h;
     return caches.open(FILES_CACHE).then(function (c) { return c.put(HASH_KEY, new Response(JSON.stringify(m), { headers: { 'content-type': 'application/json' } })); });
@@ -84,7 +84,7 @@ var VERIFY = self.UNS_VERIFY !== false;
 function hex8(buf) { var a = new Uint8Array(buf), o = ''; for (var i = 0; i < 4; i++) o += (a[i] < 16 ? '0' : '') + a[i].toString(16); return o; }
 function genuine(path, res) {
   var ct = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
-  if (/text\/html/i.test(ct)) return Promise.resolve(false);   // a sign-in or error page must never be kept under a script's name
+  if (/text\/html/i.test(ct)) return Promise.resolve(false); // never keep a sign-in page as a script
   if (!VERIFY || typeof crypto === 'undefined' || !crypto.subtle) return Promise.resolve(true);
   return res.clone().arrayBuffer().then(function (b) { return crypto.subtle.digest('SHA-256', b); }).then(function (d) { return hex8(d) === FILES[path]; }, function () { return false; });
 }
@@ -96,8 +96,14 @@ function store(path, res) {
     return caches.open(FILES_CACHE).then(function (c) { return c.put(path, copy); }).then(function () { return saveHash(path, want); }).then(function () { return true; });
   }).catch(function () { return false; });
 }
+/* dropped request or 502/503/504: tried again 3 times, a 404 never */
+var RETRY = self.UNS_SW_RETRY || [500, 1500, 3500];
+function tryFetch(req, i) {
+  var more = i < RETRY.length, again = function () { return new Promise(function (r) { setTimeout(r, RETRY[i]); }).then(function () { return tryFetch(req, i + 1); }); };
+  return fetch(req).then(function (res) { return more && (res.status === 502 || res.status === 503 || res.status === 504) ? again() : res; }, function (e) { if (more) return again(); throw e; });
+}
 function pull(path) {
-  return fetch(path).then(function (res) { return store(path, res).then(function () { return res; }); });
+  return tryFetch(path, 0).then(function (res) { return store(path, res).then(function () { return res; }); });
 }
 function offline() { return new Response('You are offline.', { status: 503, headers: { 'content-type': 'text/plain' } }); }
 
@@ -156,8 +162,9 @@ function netRead(req, saveAs, hit) {
 }
 function saved(saveAs) { return caches.open(DATA_CACHE).then(function (c) { return c.match(saveAs); }); }
 
-function race(req, saveAs, ms) {
+function race(req, saveAs, ms, nav) {
   return saved(saveAs).then(function (hit) {
+    if (!hit && nav) return tryFetch(req, 0).then(function (res) { return keep(saveAs, res); }).catch(function () { return offline(); });
     var net = netRead(req, saveAs, hit);
     if (!hit) return net.catch(function () { return offline(); });
     var old = hit.clone();
@@ -194,7 +201,6 @@ self.addEventListener('fetch', function (e) {
   if (url.pathname === '/app/sw.js' || url.pathname.indexOf('/app/login') === 0 || url.pathname.indexOf('/app/forgot') === 0 || url.pathname.indexOf('/app/reset') === 0 || url.pathname.indexOf('/app/r/') === 0 || url.pathname.indexOf('/app/c/') === 0 || url.pathname === '/app/c' || url.pathname.indexOf('/app/door') === 0 || url.pathname.indexOf('/app/review') === 0 || url.pathname.indexOf('/app/s/') === 0 || url.pathname.indexOf('/app/sign') === 0) return;
   var fresh = req.headers && req.headers.get && req.headers.get('x-uns-fresh') === '1';
   if (DATA.indexOf(url.pathname) >= 0 || API_READ.test(url.pathname)) { e.respondWith(fresh ? saved(req).then(function (hit) { return netRead(req, req, hit); }) : race(req, req, WAIT)); return; }
-  if (req.mode === 'navigate') { e.respondWith(race(req, '/app/', WAIT)); return; }
+  if (req.mode === 'navigate') { e.respondWith(race(req, '/app/', WAIT, true)); return; }
   if (FILES[url.pathname] && !url.search) { e.respondWith(fileResponse(url.pathname)); return; }
-  /* anything else under /app (viewers, vendor files, the manifest) goes straight to the network */
 });

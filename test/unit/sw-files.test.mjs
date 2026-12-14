@@ -28,7 +28,7 @@ function world({ manifest, core, net, existing = {}, caches0 = {}, verify = fals
   const mk = (n) => ({ put: (r, res) => { store(n).set(key(r), res); return Promise.resolve(); }, add: () => Promise.resolve(), match: (r) => Promise.resolve(store(n).get(key(r))), delete: (r) => Promise.resolve(store(n).delete(key(r))), keys: () => Promise.resolve([...store(n).keys()].map((k) => ({ url: ORIGIN + k }))) });
   const fetches = [];
   const handlers = {};
-  const self = { addEventListener: (n, f) => { handlers[n] = f; }, skipWaiting() {}, clients: { claim() {} }, UNS_SW_WAIT: 40, UNS_VERIFY: verify, crypto: globalThis.crypto };
+  const self = { addEventListener: (n, f) => { handlers[n] = f; }, skipWaiting() {}, clients: { claim() {} }, UNS_SW_WAIT: 40, UNS_SW_RETRY: [5, 10, 15], UNS_VERIFY: verify, crypto: globalThis.crypto };
   const ctx = {
     self, crypto: globalThis.crypto, Uint8Array, ArrayBuffer, Response: Res, Request: Req, URL, location: { origin: ORIGIN }, setTimeout, clearTimeout, Promise, JSON,
     caches: { open: (n) => Promise.resolve(mk(n)), keys: () => Promise.resolve([...stores.keys()]), delete: (n) => Promise.resolve(stores.delete(n)), match: async (r) => { for (const s of stores.values()) if (s.has(key(r))) return s.get(key(r)); } },
@@ -165,4 +165,31 @@ test('only paths named in the build are ever kept: nothing else can be added to 
   const w = world({ manifest: { '/app/js/a.js': 'h1' }, net: ok('evil') });
   for (const p of ['/app/js/evil.js', '/app/../etc/passwd', '/app/js/a.js/../b.js', '/app/api/posts']) await w.go(p);
   await sleep(10); assert.deepEqual([...w.store('uns-files').keys()], []);
+});
+
+// A dropped request on a bad line must not leave the page with no stylesheet or script. Seen on a phone at 0.35 KB/s after Update now.
+const flaky = (fails, then) => { let n = 0; return () => (n++ < fails ? Promise.reject(new TypeError('network')) : Promise.resolve(then())); };
+test('a file that is not on the phone yet is tried again after a dropped request, then served and kept', async () => {
+  const w = world({ manifest: { '/app/app.css': 'hc' }, net: flaky(2, () => new Res('css body')) });
+  const r = await w.go('/app/app.css');
+  assert.equal(await r.text(), 'css body'); assert.equal(w.fetches.length, 3); await sleep(10);
+  assert.equal((await hashesOf(w))['/app/app.css'], 'hc');
+});
+test('a gateway error (502, 503, 504) on a file is tried again, a 404 is not', async () => {
+  let n = 0;
+  const w = world({ manifest: { '/app/js/a.js': 'h', '/app/js/b.js': 'h2' }, net: (p) => Promise.resolve(p.endsWith('a.js') ? (n++ < 2 ? new Res('bad', { status: 504 }) : new Res('a ok')) : new Res('gone', { status: 404 })) });
+  assert.equal(await (await w.go('/app/js/a.js')).text(), 'a ok');
+  const r = await w.go('/app/js/b.js'); assert.equal(r.status, 404); assert.equal(w.fetches.filter((f) => f.endsWith('b.js')).length, 1);
+});
+test('a file that keeps failing gives up after four tries with the offline answer, never hangs', async () => {
+  const w = world({ manifest: { '/app/js/a.js': 'h' }, net: () => Promise.reject(new TypeError('network')) });
+  const r = await w.go('/app/js/a.js'); assert.equal(r.status, 503); assert.equal(w.fetches.length, 4);
+});
+test('the app page itself is tried again when nothing is saved and a request drops', async () => {
+  const w = world({ manifest: { '/app/js/a.js': 'h' }, net: flaky(2, () => new Res('<html>app</html>')) });
+  const r = await w.go('/app/', { mode: 'navigate' }); assert.equal(await r.text(), '<html>app</html>'); assert.equal(w.fetches.length, 3);
+});
+test('a download that keeps failing during install does not stop the install, and the page asks for it later', async () => {
+  const w = world({ manifest: { '/app/app.css': 'hc' }, net: flaky(10, () => new Res('x')) });
+  await w.install(); assert.deepEqual(await hashesOf(w), null);
 });

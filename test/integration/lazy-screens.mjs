@@ -30,7 +30,7 @@ async function openApp({ hold, abort } = {}) {
   return { ctx, page, errs, release };
 }
 const main = (p) => p.evaluate(() => document.getElementById('main').innerHTML);
-const go = async (p, r) => { await p.evaluate((r) => window.U.go(r), r); await p.waitForTimeout(80); };
+const go = async (p, r) => { await p.evaluate((r) => window.U.go(r), r); await p.waitForTimeout(80); await p.waitForFunction(() => { const m = document.getElementById('main'); return m && m.innerHTML.length > 0 && !/skwrap/.test(m.innerHTML) || window.UNS_LAZY.pending === true; }, null, { timeout: 4000 }).catch(() => {}); };   // 80 ms alone was too short when the computer is busy
 
 try {
   // 1. later files held back: the app is already usable, the later screens show a loading card, nothing says Demo
