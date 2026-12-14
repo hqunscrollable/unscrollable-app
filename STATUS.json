@@ -1,12 +1,10 @@
 {
-  "updated": "2026-12-14",
+  "updated": "2026-12-15",
   "live": "1.9.34",
   "built": "1.9.34",
   "next": "Phase 4",
   "pending_on_pc": [
     "[main] 1.9.34 redeployed 14 Dec 2026 after the rollback. Cause of the unstyled phone page: the service worker never retried a dropped request, and Update now wiped saved files first. Fixed: retries (3), Update now erases nothing. Migration 0040_idem applied. Checked on mobile data by Tabish.",
-    "[main] 1.9.34 deploy 14 Dec 2026: migration 0040_idem applied first, backup uns-app-20261214-1605-pre-1.9.34.sql on E:. Includes 1.9.33. Checked on mobile data by Tabish.",
-    "[main] 1.9.33 built (12 Dec 2026), not deployed. No migration. Back up the database to E: first, then deploy.",
     "[main] 1.9.32 is LIVE (11 Dec 2026, version 5043e50c, migration 0039_headlines applied, backup uns-app-20261211-1553-pre-1.9.32.sql on E:). Deployed by HQ with Tabish's yes. To do: add your headline in My account, and each client's photo and headline on their client card.",
     "[main] 1.9.31 is LIVE (11 Dec 2026, version e9619f8d, no migration, backup uns-app-20261211-0512-pre-1.9.31.sql on E:). Client change notes on the post, AIOS status colours, phone Inbox, numbers strip gone.",
     "[main] 1.9.30 Content pillars is LIVE (8 Dec 2026, version 762a630c, migration 0038_pillars applied, backup uns-app-20261208-2218-pre-1.9.30.sql on E:). To do: open Pillars, add your 3 to 5 pillars, then tag your live posts so What performs has something to compare.",
