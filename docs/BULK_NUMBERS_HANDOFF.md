@@ -17,3 +17,5 @@ Tabish's decision: the button presses "Load more" itself until the table stops g
 5. Release note in `public/app/js/releases.js` (1.9.37), `node scripts/build-assets.mjs`, sw.js V label to 1.9.37, full `node test/run.mjs`, security pass.
 6. Deploy only after Tabish says yes (backup first, no migration needed).
 Unverified: how many rows the real page holds after Load more; not tried on Ali's account.
+
+Version number: Billing (branch billing-136) also wants 1.9.37 at merge. Whichever merges second takes the next number; check STATUS.json on main first.
