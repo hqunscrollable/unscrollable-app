@@ -167,6 +167,15 @@ const ym = day(0).slice(0, 7), first = ym + '-01';
 const m1 = (await call(tab, 'POST', '/clients', { name: 'Month Client ' + stamp, owner: 'Ali' })).j.id;
 await call(tab, 'POST', '/billing/expenses', { date: day(0) < first ? first : day(0), amount: '100.01', currency: 'EUR', category: 'other', vendor: 'Split test', paid_by: 'Company' });
 const eur = (await call(tab, 'POST', '/billing/invoices', { client_id: m1, issued: first, due: day(30), currency: 'EUR', items: [{ desc: 'EUR work', qty: 1, amount: '1000.00' }] })).j; await call(tab, 'POST', '/billing/invoices/' + eur.id + '/send', {});
+// more currencies: PKR and the other majors are kept apart, never mixed into another currency's sums
+const pkr = (await call(tab, 'POST', '/billing/invoices', { client_id: m1, issued: first, due: day(30), currency: 'PKR', items: [{ desc: 'PKR work', qty: 1, amount: '250000.50' }] })).j;
+ok('a PKR invoice is made with its own total', pkr && pkr.currency === 'PKR' && pkr.total_cents === 25000050, pkr);
+await call(tab, 'POST', '/billing/invoices/' + pkr.id + '/send', {});
+await call(tab, 'POST', '/billing/expenses', { date: day(0) < first ? first : day(0), amount: '1000', currency: 'AED', category: 'tools', vendor: 'AED vendor', paid_by: 'Tabish' });
+r = await call(tab, 'GET', '/billing?month=' + ym);
+ok('the month keeps PKR and AED as their own lines', r.j.summary && r.j.summary.PKR && r.j.summary.PKR.billed === 25000050 && r.j.summary.AED && r.j.summary.AED.spent === 100000, r.j.summary);
+ok('the lists offer the new currencies', ['PKR', 'AED', 'SAR', 'INR', 'CAD', 'AUD', 'CHF', 'SGD'].every((c) => r.j.lists.currencies.includes(c)), r.j.lists);
+r = await call(tab, 'POST', '/billing/invoices', { client_id: m1, currency: 'JPY', items: [{ desc: 'x', qty: 1, amount: '10' }] }); ok('a currency with no cents (JPY) is refused', r.s === 400, r.s);
 await call(tab, 'POST', '/billing/invoices/' + eur.id + '/payments', { amount: '400.01', method: 'bank', date: day(0) < first ? first : day(0) });
 r = await call(tab, 'GET', '/billing?month=' + ym);
 const E = r.j.summary && r.j.summary.EUR;

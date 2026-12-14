@@ -24,7 +24,10 @@ test('money shows with the currency code, grouped, always two decimals', () => {
 });
 
 test('the lists are fixed', () => {
-  assert.deepEqual(CURRENCIES, ['USD', 'EUR', 'GBP', 'PLN']);
+  assert.deepEqual(CURRENCIES, ['USD', 'EUR', 'GBP', 'PKR', 'AED', 'SAR', 'INR', 'CAD', 'AUD', 'CHF', 'SGD', 'PLN']);
+  for (const c of CURRENCIES) assert.equal(fmtMoney(123456, c), c + ' 1,234.56', c + ' keeps two decimals');
+  assert.ok(cleanPlan({ amount: '250000', currency: 'pkr', day: 5 }).v.currency === 'PKR', 'a lower case code is accepted');
+  assert.ok(cleanPlan({ amount: '10', currency: 'JPY', day: 5 }).err, 'a currency with no cents is refused');
   assert.ok(PAY_METHODS.includes('bank') && PAY_METHODS.includes('wise') && PAY_METHODS.includes('stripe'));
   assert.ok(EXPENSE_CATS.includes('tools') && EXPENSE_CATS.includes('contractor'));
   assert.ok(BILL_LIMITS.items >= 10);

@@ -559,7 +559,7 @@
       "ver": "1.9.35"
     },
     {
-      "name": "Billing: monthly plan per client, invoices as a UNS PDF with a private link, payments, expenses, the month in numbers with a third each, overdue list, and a Your invoices card for the client (the demo Billing screen is gone)",
+      "name": "Billing (12 currencies incl. PKR, AED, SAR, INR, CAD, AUD, CHF, SGD): monthly plan per client, invoices as a UNS PDF with a private link, payments, expenses, the month in numbers with a third each, overdue list, and a Your invoices card for the client (the demo Billing screen is gone)",
       "state": "Built",
       "ver": "1.9.36"
     }

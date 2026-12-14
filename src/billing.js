@@ -1,7 +1,7 @@
 // 1.9.36 Billing: the rules for money, client plans, invoices, payments, expenses and the monthly numbers.
 // Pure logic, so it can be unit tested. Nothing here touches the database. Money is always whole cents.
 
-export const CURRENCIES = ['USD', 'EUR', 'GBP', 'PLN'];
+export const CURRENCIES = ['USD', 'EUR', 'GBP', 'PKR', 'AED', 'SAR', 'INR', 'CAD', 'AUD', 'CHF', 'SGD', 'PLN'];   /* all with two decimals, so cents stay exact */
 export const PAY_METHODS = ['bank', 'wise', 'stripe', 'paypal', 'cash', 'other'];
 export const EXPENSE_CATS = ['tools', 'contractor', 'tax', 'bank', 'other'];
 export const EXPENSE_PAYERS = ['Tabish', 'Ali', 'Mehak', 'Company'];
