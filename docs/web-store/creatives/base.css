@@ -1,0 +1,15 @@
+@font-face{font-family:"Plus Jakarta Sans";font-weight:800;src:url(fonts/plus-jakarta-sans-800.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400;src:url(fonts/Inter_400Regular.ttf)}
+@font-face{font-family:Inter;font-weight:600;src:url(fonts/Inter_600SemiBold.ttf)}
+:root{--brand:#4A5BD6;--brand-fill:#3B4ABB;--ink:#0F1115;--wash:#F1F3FF;--line:#DDE1EC;--muted:#555B66;--text:#3A49B8;--onink:#AEBBFF;--tint:#C7CFFF;--lilac:#E4DBFF}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,sans-serif;-webkit-font-smoothing:antialiased}
+.s{width:1280px;height:800px;padding:72px 80px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.eyebrow{font:600 15px Inter;letter-spacing:.14em;text-transform:uppercase}
+h1{font:800 64px/1.04 "Plus Jakarta Sans";letter-spacing:-.03em;margin:18px 0 0;max-width:560px}
+.lead{font:400 22px/1.5 Inter;margin:22px 0 0;max-width:520px}
+.lock{position:absolute;left:80px;bottom:56px;height:40px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;color:var(--ink)}
+/* the extension's own buttons, from extension/content.css */
+.uns-save{display:flex;gap:6px;align-items:center;justify-content:flex-end;font:600 12px/1.3 Inter,sans-serif}
+.uns-btn{background:#4A5BD6;color:#fff;border:0;border-radius:10px;padding:7px 12px;font:inherit}
+.uns-btn.alt{background:#fff;color:#3A49B8;border:1px solid #4A5BD6}

@@ -4,7 +4,7 @@ Status: DRAFT, not submitted. Nothing here is live. Tabish creates the developer
 
 ## The file to upload
 
-`docs\web-store\save-to-uns-store.zip` (rebuild any time with `node scripts/pack-extension.mjs --store`).
+`docs\web-store\save-to-uns-store.zip` (version 1.2.2; rebuild any time with `node scripts/pack-extension.mjs --store`).
 It is the same extension as the download in the app, with two differences the store wants: `manifest.json` sits at the top of the zip, and the dev-only `http://localhost/*` permission is removed.
 
 Every new version: raise `version` in `extension\manifest.json`, run `node scripts/pack-extension.mjs` (app download) and `node scripts/pack-extension.mjs --store` (store), upload the store zip in the dashboard, Publish. Testers get it automatically within hours to a day.
@@ -65,8 +65,8 @@ Save a LinkedIn post (text, author, link, images, or its analytics numbers) that
 ## Things to do before submitting
 
 1. DONE: the privacy page section is live at https://unscrollable.studio/privacy (deployed with 1.9.36, checked 15 Dec 2026).
-2. Screenshots (1280x800, nothing of other people's). Screenshot 1 is made: `docs\web-store\screenshots\1-settings-1280x800.png` (the settings box). Screenshots 2 and 3 need Tabish: on his own LinkedIn, open one of HIS OWN posts, so the two buttons show under it, and take a 1280x800 screenshot (Windows: Win+Shift+S, or resize the window first). Then one of the same post saved in the UNS app (Inspiration or Posts). Blur names if any other person shows. I cannot capture LinkedIn myself.
-3. A small promo tile (440x280) is optional for a private listing.
+2. Screenshots: DONE, in `docs\web-store\screenshots\` (1280x800): `1-settings`, `2-buttons`, `3-privacy`. Built to the UNS brand rules (Plus Jakarta Sans ExtraBold and Inter, periwinkle, ink and wash grounds, flat cards, the UNS mark) from `docs\web-store\creatives\`; rebuild with `node docs/web-store/creatives/render.mjs`. They show the extension's own buttons and settings box, never LinkedIn or other people's posts. Optional: one real screenshot of the buttons under one of Tabish's own posts.
+3. Small promo tile: DONE, `promo-tile-440x280.png` in the same folder (optional for a private listing).
 4. Test the store build once: unzip `save-to-uns-store.zip`, in Chrome open chrome://extensions, turn on Developer mode, Load unpacked, pick the folder. Confirm the buttons show on LinkedIn and Save works.
 
 ## Risks to know

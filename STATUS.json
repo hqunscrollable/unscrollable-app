@@ -4,6 +4,7 @@
   "built": "1.9.36",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] Save to UNS extension 1.2.2 built (15 Dec 2026), not deployed: the buttons and settings box now follow the UNS brand rules (periwinkle, radius 10, no shadows, Plus Jakarta Sans headline). The download zip in the app is rebuilt, so it needs a deploy; reload the extension in Chrome after. Chrome Web Store package and creatives are in docs/web-store.",
     "[main] 1.9.36 is LIVE (15 Dec 2026, version 7a53893e, no migration, backup uns-app-20261215-pre-1.9.36.sql on E:). Local commits not pushed yet.",
     "[main] 1.9.35 is LIVE (15 Dec 2026, version 8a6bf256, migrations 0041_audit_docs and 0042_audit_intakes applied, backup uns-app-20261215-0040-pre-1.9.35.sql on E:). To do: make an Audit intake link in Delivery, Audits and send it; reload the extension (1.2.1).",
     "[main] 1.9.34 redeployed 14 Dec 2026 after the rollback. Cause of the unstyled phone page: the service worker never retried a dropped request, and Update now wiped saved files first. Fixed: retries (3), Update now erases nothing. Migration 0040_idem applied. Checked on mobile data by Tabish.",

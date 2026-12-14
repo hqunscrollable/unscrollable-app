@@ -8,12 +8,12 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // --store: the Chrome Web Store build. Files at the top of the zip (the store wants manifest.json at the root) and no localhost permission (dev only).
 const STORE = process.argv.includes('--store');
-const FILES = ['manifest.json', 'page.js', 'extract.js', 'content.js', 'content.css', 'background.js', 'options.html', 'options.js', 'icons/icon-16.png', 'icons/icon-32.png', 'icons/icon-48.png', 'icons/icon-128.png'];
+const FILES = ['manifest.json', 'page.js', 'extract.js', 'content.js', 'content.css', 'background.js', 'options.html', 'options.js', 'icons/icon-16.png', 'icons/icon-32.png', 'icons/icon-48.png', 'icons/icon-128.png', 'fonts/plus-jakarta-sans-800.woff2', 'fonts/LICENSE-plus-jakarta-sans.txt'];
 const locals = [], centrals = []; let off = 0;
 // a fixed date (1 Jan 2026) so the zip only changes when a file changes
 const DOS_TIME = 0, DOS_DATE = ((2026 - 1980) << 9) | (1 << 5) | 1;
 for (const f of FILES) {
-  let body = f.endsWith('.png') ? readFileSync(join(root, 'extension', f)) : Buffer.from(readFileSync(join(root, 'extension', f), 'utf8').replace(/\r\n/g, '\n'));   // line endings fixed, so Git settings never change the zip
+  let body = (f.endsWith('.png') || f.endsWith('.woff2')) ? readFileSync(join(root, 'extension', f)) : Buffer.from(readFileSync(join(root, 'extension', f), 'utf8').replace(/\r\n/g, '\n'));   // line endings fixed, so Git settings never change the zip
   if (STORE && f === 'manifest.json') { const m = JSON.parse(body.toString('utf8')); m.host_permissions = m.host_permissions.filter((h) => !/localhost/.test(h)); body = Buffer.from(JSON.stringify(m, null, 2) + '\n'); }
   const name = Buffer.from((STORE ? '' : 'save-to-uns/') + f), crc = crc32(body);
   const lh = Buffer.alloc(30);
