@@ -984,8 +984,6 @@
       }).join('') : '<div class="empty">No audit PDFs yet.</div>') + '</div>';
   }
   /* 1.9.36: the audit intake form. A private link for the lead; the answers wait here. The questions live in src/auditintake.js. */
-  var AI_LABELS = [['goal', 'Goal'], ['reach', 'Wants to reach'], ['offer', 'What they do'], ['headline_now', 'Headline today'], ['proud', 'Proud of'], ['tried', 'Tried so far'], ['contact', 'Best way to reach']];
-  var AI_GOALS = { clients: 'More inbound clients', role: 'My next role', both: 'Both' };
   function loadAI(force) {
     if (D.aibusy || (!force && D.aintakes && Date.now() - D.aiat < 5000)) return;
     D.aibusy = true;
@@ -1004,7 +1002,7 @@
       if (!cur.submitted_at) h += '<div class="msgbox">' + esc(cur.message) + '</div><div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn sm pri" data-act="dvaicopy">Copy message</button><button type="button" class="btn sm" data-act="dvaicopylink">Copy link</button></div><div class="sm mut">Not answered yet' + (cur.opens ? ' (opened ' + cur.opens + (cur.opens === 1 ? ' time' : ' times') + ')' : '') + '.</div>';
       else {
         var a = cur.answers || {};
-        h += AI_LABELS.map(function (l) { return a[l[0]] ? '<div><div class="sm mut">' + esc(l[1]) + '</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(l[0] === 'goal' ? (AI_GOALS[a.goal] || a.goal) : a[l[0]]) + '</div></div>' : ''; }).join('')
+        h += (cur.view || []).map(function (v) { return '<div><div class="sm mut">' + esc(v.label) + '</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(v.text) + '</div></div>'; }).join('')
           + (a.profile_url ? '<div><div class="sm mut">Profile</div><a href="' + esc(a.profile_url) + '" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">' + esc(a.profile_url) + '</a></div>' : '')
           + '<div class="row"><button type="button" class="btn sm pri" data-act="dvaistart">Start the audit from these answers</button></div>';
       }
@@ -1023,9 +1021,8 @@
   U.acts.dvaicopy = function (el) { var c = aiCur(); if (c) U.copy(c.message, el); };
   U.acts.dvaicopylink = function (el) { var c = aiCur(); if (c) U.copy(c.url, el); };
   U.acts.dvaistart = function () {
-    var c = aiCur(); if (!c || !c.answers) return; var a = c.answers;
-    var bits = []; if (a.goal) bits.push('Goal: ' + (AI_GOALS[a.goal] || a.goal) + '.'); if (a.reach) bits.push('Wants to reach: ' + a.reach); if (a.offer) bits.push('What they do: ' + a.offer);
-    D.adform = { id: null, lead_id: c.lead_id || '', doc: { person: { name: a.name || '', url: a.profile_url || '', headline: a.headline_now || '' }, big_point: { title: '', text: bits.join('\n') }, strengths: a.proud ? [String(a.proud).slice(0, 300)] : [] } };
+    var c = aiCur(); if (!c || !c.answers || !c.doc) return;
+    D.adform = { id: null, lead_id: c.lead_id || '', doc: c.doc };
     D.adconfirm = false; U.render(); window.scrollTo(0, 0);
   };
   U.acts.dvaidel = function () {

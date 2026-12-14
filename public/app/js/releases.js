@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.36', date: '15 Dec 2026', title: 'The audit intake form, one question at a time',
+    what: 'The intake link a lead opens is now one question per screen, mostly taps, in the UNS look. It records what they are here for as well as their goal, and the last screen points them to the Ladder profile auditor so they can check their own profile.',
+    does: 'Open Audits, Audit intake form, make a link and send the message. The lead taps through 12 short screens: name, profile link, what they are here for, goal, who they want to reach, what they offer, how they feel about their profile, what they tried, what is in the way, headline, a proud moment and how to reach them. Where more than one fits they pick up to 3, and Other opens a write-in. When you open the answers you get plain labels, and Start the audit fills in the form from them.',
+    friction: 'Inbound leads answer on their phone in two minutes without typing paragraphs, and you see what they came for before you write a word.',
+    where: 'Delivery, Audits, Audit intake form. Wording of the questions and the short notes is a draft for you to approve.' },
   { v: '1.9.35', date: '14 Dec 2026', title: 'The standard audit: intake form, then a UNS PDF with a link',
     what: 'Audits now make a branded UNS PDF with the full notes, and a short message with the link to send in the DM. You record the Loom, paste the link and the message, and the person has everything to go.',
     does: 'Open Audits, press New audit PDF, pick the lead, fill the standard sections (headline, photo, banner, About, Featured, Services, Experience, posts), the one big point, what is working, what to take out and the three steps, add the Loom link, then Build the PDF. Before that, make an Audit intake link and send it in the DM: the lead answers a few questions on their phone and Start the audit fills in the form for you. Copy the message and send it. The same link updates when you edit. Delete ends the link. It shows how many times it was opened.',

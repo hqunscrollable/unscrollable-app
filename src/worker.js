@@ -25,7 +25,7 @@ import { readLiPage, profileSlug, PAGE_MAX } from './linumbers.js';   // 1.9.27
 import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, whatsappLink, SUGGEST_PER_DAY } from './clientspace.js';
 import { cleanInspEdit } from './inspiration.js';
 import { cleanTakeaway, typeResults } from './stats.js';
-import { INTAKE_QUESTIONS, cleanIntakeAnswers, intakeMessage, isIntakeToken } from './auditintake.js';
+import { INTAKE_QUESTIONS, AUDITOR_URL, cleanIntakeAnswers, intakeMessage, intakeToDoc, intakeView, isIntakeToken } from './auditintake.js';
 import { cleanAuditDoc, auditMessage, buildAuditPdf, isAuditToken } from './auditdoc.js';
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
@@ -47,7 +47,7 @@ const LOCK_AFTER = 10, LOCK_MINUTES = 15;
 const TRY_PER_ID = 5, TRY_MINUTES = 15;            // sign-in tries per address and ID
 const FORGOT_PER_IP_HOUR = 5, RESET_FAILS = 20;    // forgot password per address per hour, wrong reset links per address per 15 minutes
 const PW_TRIES = 5;                                // wrong current passwords per person per 15 minutes (setup, change password, codes, email)
-const PUBLIC_PAGES = new Set(['/app/door.js', '/app/door.css', '/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/intake-link.js', '/app/intake-link.css', '/app/sign.js', '/app/sign.css', '/app/js/feed.js', '/app/js/calview.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
+const PUBLIC_PAGES = new Set(['/app/door.js', '/app/door.css', '/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/intake-link.js', '/app/intake-link.css', '/app/intake-mark-on-brand.svg', '/app/intake-mark-on-white.svg', '/app/sign.js', '/app/sign.css', '/app/js/feed.js', '/app/js/calview.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
   '/app/sw.js', '/app/favicon.svg', '/app/icon-180.png', '/app/icon-192.png', '/app/icon-512.png', '/app/icon-maskable-512.png', '/app/manifest.webmanifest']);
 const OWNERS = ['Tabish', 'Ali', 'Mehak'];
 
@@ -1893,7 +1893,7 @@ async function auditDelete(env, user, aid) {
 // ----- audit intake (1.9.36): a private link for a lead to answer a few questions; the answers wait in Audits
 const INTAKE_FIELDS = 'id, token, lead_id, name, answers, opens, created_by, created_at, submitted_at';
 const intakeUrl = (req, token) => new URL(req.url).origin + '/app/i/' + token;   // always our own address
-function intakeOut(req, row) { let answers = null; if (row.answers) { try { answers = JSON.parse(row.answers); } catch { /* shows as none */ } } const url = intakeUrl(req, row.token); return { id: row.id, lead_id: row.lead_id, name: row.name, answers, url, message: intakeMessage({ name: row.name, url }), opens: row.opens, created_at: row.created_at, submitted_at: row.submitted_at }; }
+function intakeOut(req, row) { let answers = null; if (row.answers) { try { answers = JSON.parse(row.answers); } catch { /* shows as none */ } } const url = intakeUrl(req, row.token); return { id: row.id, lead_id: row.lead_id, name: row.name, answers, view: answers ? intakeView(answers) : [], doc: answers ? intakeToDoc(answers) : null, url, message: intakeMessage({ name: row.name, url }), opens: row.opens, created_at: row.created_at, submitted_at: row.submitted_at }; }
 async function intakesList(env, req) {
   const r = await env.DB.prepare('SELECT ' + INTAKE_FIELDS + ' FROM audit_intakes ORDER BY created_at DESC LIMIT 200').all();
   return json({ intakes: r.results.map((x) => intakeOut(req, x)) });
@@ -1931,7 +1931,7 @@ async function intakePublic(env, req, token) {
   if (!row) return noIndex(bad('Not found.', 404));
   if (req.method === 'GET') {
     await env.DB.prepare('UPDATE audit_intakes SET opens = opens + 1 WHERE id = ?').bind(row.id).run();
-    return noIndex(json({ name: row.name, done: !!row.submitted_at, questions: INTAKE_QUESTIONS.map((q) => ({ key: q.key, label: q.label, type: q.type, required: !!q.required, hint: q.hint || '', choices: q.choices ? q.choices.map((c) => ({ value: c[0], label: c[1] })) : undefined })) }));
+    return noIndex(json({ name: row.name, done: !!row.submitted_at, auditor: AUDITOR_URL, questions: INTAKE_QUESTIONS.map((q) => ({ key: q.key, label: q.label, type: q.type, required: !!q.required, hint: q.hint || '', max: q.max || undefined, other: q.other || undefined, lo: q.lo, hi: q.hi, choices: q.choices ? q.choices.map((c) => ({ value: c[0], label: c[1] })) : undefined })) }));
   }
   if (req.method !== 'POST') return noIndex(bad('Not found.', 404));
   const b = await readJson(req);
