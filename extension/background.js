@@ -58,7 +58,7 @@ function bulkNumbers(s, msg) {
 }
 /* 1.9.27: one post of "Save all on this page". Never goes to Inspiration: a post that is not theirs is skipped. */
 function saveOne(s, post, whose) {
-  var body = { url: post.url, text: post.text || '', author: post.author || '', author_url: post.author_url || '' };
+  var body = { url: post.url, text: post.text || '', author: post.author || '', author_url: post.author_url || '', format: post.format || null };
   if (whose && whose.for_founder) body.for_founder = whose.for_founder;
   if (whose && whose.client_id) body.client_id = whose.client_id;
   return call(s, 'POST', '/save/linkedin', body).then(function (r) {
@@ -69,7 +69,7 @@ function saveOne(s, post, whose) {
   });
 }
 function save(s, post, whose) {
-  var body = { url: post.url, text: post.text || '', author: post.author || '', author_url: post.author_url || '' };
+  var body = { url: post.url, text: post.text || '', author: post.author || '', author_url: post.author_url || '', format: post.format || null };
   if (whose && whose.for_founder) body.for_founder = whose.for_founder;
   if (whose && whose.client_id) body.client_id = whose.client_id;
   return call(s, 'POST', '/save/linkedin', body).then(function (r) {

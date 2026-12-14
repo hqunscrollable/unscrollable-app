@@ -217,3 +217,14 @@ test('rows go to the app 25 at a time, and the answers add up', () => {
   const t = X.addUp([{ updated: 20, not_found: 3, not_live: 1, bad: 0, empty: 1 }, { updated: 5, not_found: 0, not_live: 0, bad: 2, empty: 0 }, null, { error: 'x' }]);
   assert.equal(JSON.stringify(t), JSON.stringify({ updated: 25, not_found: 3, not_live: 1, bad: 2, empty: 1, failed: 2 }));
 });
+
+test('what the button saw on the page decides video, document or link; pictures are left to the app', () => {
+  assert.equal(X.formatOf({ video: true, images: 1 }), 'video');
+  assert.equal(X.formatOf({ doc: true }), 'carousel');
+  assert.equal(X.formatOf({ images: 3 }), 'carousel');
+  assert.equal(X.formatOf({ article: true, images: 0 }), 'link');
+  assert.equal(X.formatOf({ article: true, images: 1 }), null);
+  assert.equal(X.formatOf({ images: 1 }), null);
+  assert.equal(X.formatOf({}), null);
+  assert.equal(X.formatOf(null), null);
+});

@@ -20,6 +20,7 @@ import { ITEM_MAX_PER_CLIENT, ITEM_MAX_FILES, ITEM_MAX_BYTES, ITEM_COMMENT_MAX, 
 import { REPORT_MAX_BYTES, REPORT_MAX_PER_CLIENT, isPdf, cleanTitle, cleanPeriod, readMeta, reportsForDoor, reportDisposition } from './reports.js';
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem, keepDraft } from './delivery.js';
+import { formatFromFiles, formatFromHint, upgradeType } from './postformat.js';
 import { isFullerText, cleanSave, guessWhose, isSaveKey, idTimes, isTwin } from './savepost.js';
 import { readLiPage, readLiTable, profileSlug, PAGE_MAX } from './linumbers.js';   // 1.9.27
 import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, whatsappLink, SUGGEST_PER_DAY } from './clientspace.js';
@@ -958,12 +959,12 @@ async function whoseFields(env, b) {
   return { client_id: cid.v || null, for_founder: fo.v || null };
 }
 /** Make a post that is already live. One statement, so two presses can never log it twice. */
-async function insertLogged(env, user, w, { url, date, time, tz, title, body, publishedAt, nudge = false }) {
+async function insertLogged(env, user, w, { url, date, time, tz, title, body, publishedAt, nudge = false, postType = 'text' }) {
   const pid = id('po_'), t = nowIso(), ids = postIdsOf(url);
   const r = await env.DB.batch([
     env.DB.prepare('INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,scheduled_date,post_time,tz,post_type,version,ref_no,url,published_at,numbers_nudged_at,created_by,created_at,updated_at,logged) '
-      + "SELECT ?,?,?,?,?,'published',?,?,?,?,'text',1,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?,?,?,?,1 WHERE NOT EXISTS (SELECT 1 FROM posts WHERE " + ids.map(() => LI_MATCH).join(' OR ') + ')')
-      .bind(pid, w.client_id, w.for_founder, title, body, ownerOf(user), date, time, tz, url, publishedAt, nudge ? null : 'logged', ownerOf(user), t, t, ...ids),
+      + "SELECT ?,?,?,?,?,'published',?,?,?,?,?,1,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?,?,?,?,1 WHERE NOT EXISTS (SELECT 1 FROM posts WHERE " + ids.map(() => LI_MATCH).join(' OR ') + ')')
+      .bind(pid, w.client_id, w.for_founder, title, body, ownerOf(user), date, time, tz, postType, url, publishedAt, nudge ? null : 'logged', ownerOf(user), t, t, ...ids),
     env.DB.prepare("INSERT INTO post_versions(post_id,n,body,at,by,source) SELECT ?, 1, ?, ?, ?, 'us' WHERE EXISTS (SELECT 1 FROM posts WHERE id = ?)").bind(pid, body, t, ownerOf(user), pid)
   ]);
   return r[0].meta && r[0].meta.changes > 0 ? pid : null;
@@ -1123,9 +1124,11 @@ async function saveLinkedIn(env, user, req) {
   let w0 = null;   // whose it is, when the button says or the name tells us
   if (('for_founder' in b && b.for_founder) || ('client_id' in b && b.client_id)) { w0 = await whoseFields(env, b); if (w0.err) return bad(w0.err, w0.status || 400); }
   else { const g = guessWhose(x.author, await whoseSources(env), typeof b.author_url === 'string' ? b.author_url : null); if (g) w0 = { client_id: g.client_id || null, for_founder: g.for_founder || null }; }
+  const hint = formatFromHint(b.format);   // 1.9.37: video, document or article, as the button saw it on the page
   const old = await postByLinkedIn(env, x.url, null, { owner: w0 });
   if (old) {
-    const cur = await env.DB.prepare('SELECT id, body, version, client_id, for_founder FROM posts WHERE id = ?').bind(old.id).first();
+    const cur = await env.DB.prepare('SELECT id, body, version, client_id, for_founder, post_type FROM posts WHERE id = ?').bind(old.id).first();
+    if (hint) { const up = upgradeType(cur.post_type, hint); if (up !== (cur.post_type || 'text')) await env.DB.prepare('UPDATE posts SET post_type = ? WHERE id = ? AND post_type IS ?').bind(up, cur.id, cur.post_type).run(); }
     // 1.9.27: an empty text, or the short start the analytics page gave, is replaced by the full text (1.9.28.1: line breaks and flags may differ)
     const have = (cur.body || '').trim();
     if (isFullerText(have, x.text)) await env.DB.batch([
@@ -1137,11 +1140,11 @@ async function saveLinkedIn(env, user, req) {
   }
   const w = w0;
   if (!w) return json({ error: 'Whose post is this? Pick a person or a client.', needs_whose: true }, 400);
-  const made = await makeSaved(env, user, w, x);
+  const made = await makeSaved(env, user, w, x, hint || 'text');
   return json({ id: made.id, created: made.created, whose: w, has_files: false });
 }
 /** A live post from the button: its day and time come from the post id. */
-async function makeSaved(env, user, w, x) {
+async function makeSaved(env, user, w, x, postType = 'text') {
   const at = x.at || nowIso(), zone = DEFAULT_TZ;
   const local = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(at));
   const pt = Object.fromEntries(local.map((p) => [p.type, p.value]));
@@ -1149,7 +1152,7 @@ async function makeSaved(env, user, w, x) {
   const recent = Date.now() - Date.parse(at) < 24 * 3600000;
   const firstLine = (x.text.split('\n').find((l) => l.trim()) || '').trim();
   const title = (firstLine ? firstLine.slice(0, 80) : 'LinkedIn post ' + day);
-  const pid = await insertLogged(env, user, w, { url: x.url, date: day, time, tz: zone, title, body: x.text, publishedAt: at, nudge: recent });
+  const pid = await insertLogged(env, user, w, { url: x.url, date: day, time, tz: zone, title, body: x.text, publishedAt: at, nudge: recent, postType });
   if (!pid) { const o = await postByLinkedIn(env, x.url); return { id: o && o.id, created: false }; }
   await log(env, user.login_id, 'post_saved_from_linkedin', 'post', pid);
   return { id: pid, created: true };
@@ -2691,6 +2694,16 @@ function fileResponse(obj, row, download = false) {
   res.headers.set('cache-control', 'private, max-age=600');
   return res;
 }
+/** 1.9.37: after a file is added, the format follows the files (picture, GIF, carousel, PDF). A text or single-picture post only, and only upwards: a format someone chose stays. */
+async function settleFormat(env, pid, version) {
+  try {
+    const cur = await env.DB.prepare('SELECT post_type FROM posts WHERE id = ?').bind(pid).first();
+    if (!cur) return;
+    const files = (await env.DB.prepare('SELECT kind, mime FROM post_files WHERE post_id = ? AND version = ?').bind(pid, version).all()).results;
+    const up = upgradeType(cur.post_type, formatFromFiles(files));
+    if (up !== (cur.post_type || 'text')) await env.DB.prepare('UPDATE posts SET post_type = ? WHERE id = ? AND post_type IS ?').bind(up, pid, cur.post_type).run();
+  } catch { /* the format is a convenience: a failure here never loses the upload */ }
+}
 async function fileUpload(env, user, pid, req) {
   if (+(req.headers.get('content-length') || 0) > MAX_FILE_BYTES) return bad('Files can be up to 15 MB.', 413);
   const post = await env.DB.prepare('SELECT id, status, version FROM posts WHERE id = ?').bind(pid).first();
@@ -2723,6 +2736,7 @@ async function fileUpload(env, user, pid, req) {
     .bind(fid, pid, v, kind, mime, buf.length, name, key, w, h, pid, v, ownerOf(user), t, pid, v, kind, pid, v, pid, v, MAX_IMAGES, pid, pid, v).run();
   if (!ins.meta || ins.meta.changes < 1) { await env.FILES.delete(key); return bad('That file does not fit on this post (one PDF, or up to 20 images).', 409); }
   await log(env, user.login_id, 'post_file_added', 'post', pid, kind + ' ' + name);
+  await settleFormat(env, pid, v);
   const row = await env.DB.prepare('SELECT ' + FILE_COLS + ' FROM post_files WHERE id = ?').bind(fid).first();
   return json(row);
 }

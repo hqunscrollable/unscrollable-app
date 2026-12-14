@@ -41,6 +41,15 @@
     var url = analyticsPostUrl(href); if (!url) return null;
     return { url: url, cells: (Array.isArray(cells) ? cells : []).slice(0, 30).map(function (c) { return String(c == null ? '' : c).slice(0, 40); }) };
   }
+  /* 1.9.37: what the page itself says the post is. Pictures and GIFs are left to the app, which sees the files. */
+  function formatOf(f) {
+    if (!f || typeof f !== 'object') return null;
+    if (f.video) return 'video';
+    if (f.doc) return 'carousel';
+    if ((f.images || 0) >= 2) return 'carousel';
+    if (f.article && !f.images) return 'link';
+    return null;
+  }
   function chunk(list, n) { var out = []; for (var i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; }
   function addUp(answers) {
     var t = { updated: 0, not_found: 0, not_live: 0, bad: 0, empty: 0, failed: 0 };
@@ -108,9 +117,10 @@
       if (im.naturalWidth && im.naturalWidth < 160) return;   // icons and avatars
       seen[src] = 1; images.push(src);
     });
+    var hasVideo = !!el.querySelector('video, [class*="update-components-linkedin-video"]'), hasDoc = !!el.querySelector('[class*="update-components-document"]'), hasArticle = !!el.querySelector('[class*="update-components-article"]');
     var v = el.querySelector('video[poster]');
     if (v && isPostImage(v.getAttribute('poster'))) images.push(v.getAttribute('poster'));   // a video post keeps its cover
-    return { url: postUrl(ref), text: cleanText(t ? (t.innerText || t.textContent) : ''), author: author, author_url: authorUrl, images: images.slice(0, 20) };
+    return { url: postUrl(ref), text: cleanText(t ? (t.innerText || t.textContent) : ''), author: author, author_url: authorUrl, images: images.slice(0, 20), format: formatOf({ video: hasVideo, doc: hasDoc, article: hasArticle, images: images.length }) };
   }
   /* The Like and Repost buttons of a post's action row, by text (old feed) or by aria-label (new feed: icon only, "Reaction button state: ..."). */
   function isLikeButton(text, label) { var t = String(text || '').trim(), a = String(label || '').trim(); return /^like$/i.test(t) || /^like$/i.test(a) || /^reaction button state\b/i.test(a); }
@@ -118,5 +128,5 @@
   /* the whole post, with its long text opened first */
   function readFull(el) { return openMore(el).then(function () { return readPost(el); }); }
   W.UNSExtract = { postIdFrom: postIdFrom, postUrl: postUrl, isPostImage: isPostImage, cleanText: cleanText, findPosts: findPosts, readPost: readPost, readFull: readFull,
-    isLikeButton: isLikeButton, isRepostButton: isRepostButton, pageKind: pageKind, isLoadMore: isLoadMore, analyticsPostUrl: analyticsPostUrl, profileOf: profileOf, nextLoad: nextLoad, rowFrom: rowFrom, chunk: chunk, addUp: addUp };
+    isLikeButton: isLikeButton, isRepostButton: isRepostButton, pageKind: pageKind, isLoadMore: isLoadMore, analyticsPostUrl: analyticsPostUrl, profileOf: profileOf, nextLoad: nextLoad, formatOf: formatOf, rowFrom: rowFrom, chunk: chunk, addUp: addUp };
 })();

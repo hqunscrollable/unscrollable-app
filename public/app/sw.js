@@ -2,7 +2,7 @@
    saved data and the app page for a bad connection. Hashes come from scripts/build-assets.mjs (npm run deploy runs it). */
 var V = 'uns-shell-1.9.37';  // label
 /* BUILD:START (written by scripts/build-assets.mjs, do not edit by hand) */
-var BUILD = '1125441d';
+var BUILD = '504f7d36';
 var FILES = {
   '/app/app.css': 'c43834eb',
   '/app/early.js': 'c22864ec',
@@ -35,7 +35,7 @@ var FILES = {
   '/app/js/outbox.js': 'bb612258',
   '/app/js/phone.js': '02940e19',
   '/app/js/pillars.js': '662f5abd',
-  '/app/js/releases.js': 'd9c57f3d',
+  '/app/js/releases.js': '8325765a',
   '/app/js/screens_a.js': '53b4be25',
   '/app/js/screens_b.js': '717e6cff',
   '/app/js/screens_c.js': '43e83083',
