@@ -6,11 +6,8 @@
   var PEOPLE = U.OWNERS || ['Tabish', 'Ali', 'Mehak'];
   var TAGS = [['hook', 'Hook'], ['format', 'Format'], ['topic', 'Topic'], ['visual', 'Visual']];
   var I = { data: null, clients: null, busy: false, err: null, tag: 'all', who: 'All', use: null, confirm: null, at: 0 };
-  function api(method, path, body) {
-    return fetch('/app/api' + path, { method: method, credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-uns': '1' }, body: body === undefined ? undefined : JSON.stringify(body) })
-      .catch(function () { throw new Error('No connection. Try again when you are back online.'); })
-      .then(function (r) { if (r.status === 401) { location.replace('/app/login.html'); throw new Error('auth'); } return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; }); });
-  }
+  function api(method, path, body) { return U.api(method, path, body); }
+  document.addEventListener('uns-fresh', function (e) { if (e.detail.path === '/inspiration') { I.data = (e.detail.data && e.detail.data.items) || []; I.err = null; U.render(); } });
   function load(force) {
     if (I.busy || (!force && I.data && Date.now() - I.at < 4000)) return;
     I.busy = true;

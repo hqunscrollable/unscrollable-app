@@ -7,7 +7,7 @@
   var SCRIPTS = ['version.js', 'creator.js', 'core.js', 'feel.js', 'screens_a.js', 'screens_b.js', 'screens_c.js', 'live.js', 'mobile.js', 'phone.js'];
   /* The rest load right after the app is on screen, in their old order. Until they arrive these screens show a loading card.
      version.js is a few bytes: the version number, so the app knows its own version without the 22 KB release notes. */
-  var LATER = ['outbox.js', 'screens_d.js', 'releases.js', 'build.js', 'intake.js', 'clients.js', 'contracts.js', 'calview.js', 'calendar.js', 'feed.js', 'fmt.js', 'clip.js', 'editorview.js', 'delivery.js', 'insview.js', 'inspire.js', 'pillars.js', 'anview.js', 'analytics.js'];
+  var LATER = ['api.js', 'outbox.js', 'screens_d.js', 'releases.js', 'build.js', 'intake.js', 'clients.js', 'contracts.js', 'calview.js', 'calendar.js', 'feed.js', 'fmt.js', 'clip.js', 'editorview.js', 'delivery.js', 'insview.js', 'inspire.js', 'pillars.js', 'anview.js', 'analytics.js'];
   var LAZY_ROUTES = ['clients', 'contracts', 'posts', 'inbox', 'templates', 'audits', 'stats', 'analytics', 'intake', 'calendar', 'build', 'inspiration', 'pillars', 'whatsnew', 'onboarding', 'ndas'];
   var LIVE_LATER = ['clients', 'contracts', 'posts', 'inbox', 'templates', 'audits', 'stats', 'analytics', 'intake', 'calendar', 'inspiration', 'pillars'];   /* these become real screens once their files arrive, so the menu must not say Demo meanwhile */
   var LAZY = window.UNS_LAZY = { pending: true, failed: false, routes: LAZY_ROUTES };

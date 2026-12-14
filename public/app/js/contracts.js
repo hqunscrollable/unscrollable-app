@@ -17,13 +17,7 @@
     + '@media(max-width:620px){.sg-s{grid-template-columns:minmax(0,1fr)}.sg-s .ac{justify-content:flex-start}.sg-form{grid-template-columns:minmax(0,1fr)}}';
   document.head.appendChild(css);
 
-  function api(method, path, body, raw, headers) {
-    var h = { 'x-uns': '1' }; if (!raw) h['content-type'] = 'application/json';
-    Object.keys(headers || {}).forEach(function (k) { h[k] = headers[k]; });
-    return fetch('/app/api' + path, { method: method, credentials: 'same-origin', headers: h, body: raw || (body === undefined ? undefined : JSON.stringify(body)) })
-      .catch(function () { throw new Error('No connection. Try again when you are back online.'); })
-      .then(function (r) { if (r.status === 401) { location.replace('/app/login.html'); throw new Error('auth'); } return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; }); });
-  }
+  function api(method, path, body, raw, headers) { return U.api(method, path, body, raw, headers); }
   function load() {
     busy = true;
     return api('GET', '/sign-docs').then(function (d) { D = d; ERR = null; busy = false; U.render(); }).catch(function (e) { busy = false; ERR = e.message; U.render(); });

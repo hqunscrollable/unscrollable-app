@@ -240,7 +240,7 @@ test('outbox.js loads first in the second batch, right after the app opens and b
   const boot = rd('public/app/js/boot.js');
   const first = boot.match(/SCRIPTS\s*=\s*\[([\s\S]*?)\]/)[1], later = boot.match(/LATER\s*=\s*\[([\s\S]*?)\]/)[1];
   assert.ok(!first.includes('outbox.js'), 'not in the first batch: it would push the first open over its size target');
-  assert.ok(/^\s*'outbox\.js'/.test(later), 'first of the later files');
+  assert.ok(/^\s*'api\.js',\s*'outbox\.js'/.test(later), 'api.js then outbox.js open the later files');
 });
 
 test('no em dashes, and the page never builds HTML from saved text', () => {

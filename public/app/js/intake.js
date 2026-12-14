@@ -25,11 +25,8 @@
   document.head.appendChild(css);
 
   function lab(l, v) { for (var i = 0; i < l.length; i++) if (l[i][0] === v) return l[i][1]; return v; }
-  function api(method, path, body) {
-    return fetch('/app/api' + path, { method: method, credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-uns': '1' }, body: body === undefined ? undefined : JSON.stringify(body) })
-      .catch(function () { throw new Error('No connection. Try again when you are back online.'); })
-      .then(function (r) { if (r.status === 401) { location.replace('/app/login.html'); throw new Error('auth'); } return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; }); });
-  }
+  function api(method, path, body) { return U.api(method, path, body); }
+  document.addEventListener('uns-fresh', function (e) { if (e.detail.path === '/intake') { D = e.detail.data; ERR = null; U.render(); } });
   function load() {
     busy = true;
     return api('GET', '/intake').then(function (d) { D = d; ERR = null; busy = false; U.render(); }).catch(function (e) { busy = false; ERR = e.message; U.render(); });

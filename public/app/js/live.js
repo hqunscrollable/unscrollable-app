@@ -37,21 +37,17 @@
     return list.map(function (x) { var val = Array.isArray(x) ? x[0] : x, l = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(val) + '"' + (val === v ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('');
   }
   function head(t, sub, actions) { return '<div class="head"><div><h1>' + esc(t) + '</h1>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div><div class="row">' + (actions || '') + '</div></div>'; }
-  function api(method, path, body) {
-    return fetch('/app/api' + path, {
-      method: method, credentials: 'same-origin',
-      headers: { 'content-type': 'application/json', 'x-uns': '1' },
-      body: body === undefined ? undefined : JSON.stringify(body)
-    }).catch(function () { throw new Error('No connection. Try again when you are back online.'); }).then(function (r) {
-      if (r.status === 401) { location.replace('/app/login.html'); throw new Error('auth'); }
-      return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; });
-    });
+  function api(method, path, body, raw, headers) {   /* U.api comes with the later batch */
+    var go = function () { return U.api(method, path, body, raw, headers); };
+    return U.api ? go() : new Promise(function (res) { var t = setInterval(function () { if (U.api) { clearInterval(t); res(go()); } }, 100); });
   }
   /* fresh: skip the phone's saved copy and wait for the network (1.9.32, after a slow start) */
   function reload(fresh) {
-    var p = fresh === true ? fetch('/app/api/data', { credentials: 'same-origin', headers: { 'x-uns-fresh': '1' } }).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); }) : api('GET', '/data');
-    return p.then(function (d) { L = d; U.live = d; window.UNS_DATA = d; applyFlags(); U.render(); });
+    var p = fresh === true ? api('GET', '/data', undefined, undefined, { 'x-uns-fresh': '1' }) : api('GET', '/data');
+    return p.then(apply);
   }
+  function apply(d) { L = d; U.live = d; window.UNS_DATA = d; applyFlags(); U.render(); }
+  document.addEventListener('uns-fresh', function (e) { if (e.detail.path === '/data' && e.detail.data) apply(e.detail.data); });
   U.reloadLive = reload;   // other screens (Delivery) call this after they change a lead
   function run(p, okMsg) {
     return p.then(function (r) { return reload().then(function () { if (okMsg) U.toast(esc(okMsg)); return r; }); })

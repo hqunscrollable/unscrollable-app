@@ -22,11 +22,8 @@
     + '.cl-need{border-left:4px solid var(--warn)}';
   document.head.appendChild(css);
 
-  function api(method, path, body) {
-    return fetch('/app/api' + path, { method: method, credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-uns': '1' }, body: body === undefined ? undefined : JSON.stringify(body) })
-      .catch(function () { throw new Error('No connection. Try again when you are back online.'); })
-      .then(function (r) { if (r.status === 401) { location.replace('/app/login.html'); throw new Error('auth'); } return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; }); });
-  }
+  function api(method, path, body) { return U.api(method, path, body); }
+  document.addEventListener('uns-fresh', function (e) { if (e.detail.path === '/clients') { D = e.detail.data; ERR = null; U.render(); } });   /* the saved copy was replaced by fresh data */
   document.addEventListener('uns-photo', function () { load(); });   /* 1.9.32: a client photo was just saved */
   function load() {
     busy = true;
@@ -281,9 +278,7 @@
     if (meta.title != null) h['x-report-title'] = encodeURIComponent(meta.title);
     if (meta.period != null) h['x-report-period'] = encodeURIComponent(meta.period);
     if (meta.isNew) h['x-report-new'] = '1';
-    return fetch('/app/api' + path, { method: method, credentials: 'same-origin', headers: h, body: file })
-      .catch(function () { throw new Error('No connection. Try again when you are back online.'); })
-      .then(function (r) { if (r.status === 401) { location.replace('/app/login.html'); throw new Error('auth'); } return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; }); });
+    return U.api(method, path, null, file, h);   /* a PDF is a long upload: no 25 second cut */
   }
   function repCheck(file) {
     if (!file) return 'Pick a PDF first.';

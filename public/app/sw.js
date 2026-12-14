@@ -2,7 +2,7 @@
    saved data and the app page for a bad connection. Hashes come from scripts/build-assets.mjs (npm run deploy runs it). */
 var V = 'uns-shell-1.9.33';   // release label only
 /* BUILD:START (written by scripts/build-assets.mjs, do not edit by hand) */
-var BUILD = '6d667b14';
+var BUILD = '01f2196d';
 var FILES = {
   '/app/app.css': 'c43834eb',
   '/app/early.js': 'c22864ec',
@@ -10,30 +10,31 @@ var FILES = {
   '/app/favicon.svg': '5b81378e',
   '/app/icon-180.png': '3f52085a',
   '/app/icon-192.png': '2fb989f4',
-  '/app/js/analytics.js': '7b853d10',
+  '/app/js/analytics.js': 'acc26f35',
   '/app/js/anview.js': '08a13c53',
-  '/app/js/boot.js': '669ff731',
-  '/app/js/build.js': 'bc05347f',
-  '/app/js/calendar.js': '766358ea',
+  '/app/js/api.js': 'db0e9719',
+  '/app/js/boot.js': '7a8b01a3',
+  '/app/js/build.js': '05469a66',
+  '/app/js/calendar.js': '5a8a5ae3',
   '/app/js/calview.js': '582ecc17',
-  '/app/js/clients.js': '5c5a2e4f',
+  '/app/js/clients.js': '6e4b55e0',
   '/app/js/clip.js': 'd69ec284',
-  '/app/js/contracts.js': '1e1def6b',
+  '/app/js/contracts.js': 'cd835d90',
   '/app/js/core.js': '146a7572',
   '/app/js/creator.js': 'aea06910',
-  '/app/js/delivery.js': 'b556cc20',
+  '/app/js/delivery.js': '81a3578e',
   '/app/js/editorview.js': '1a5fa1ab',
   '/app/js/feed.js': '5d7ce6d2',
   '/app/js/feel.js': 'df0e56d9',
   '/app/js/fmt.js': 'f5bec201',
-  '/app/js/inspire.js': 'f16fae60',
+  '/app/js/inspire.js': '3d170039',
   '/app/js/insview.js': '56b247f3',
-  '/app/js/intake.js': 'c73c4fa3',
-  '/app/js/live.js': 'bb7a1c27',
+  '/app/js/intake.js': '481bcf54',
+  '/app/js/live.js': '1e99966a',
   '/app/js/mobile.js': '1ebb1496',
   '/app/js/outbox.js': 'bb612258',
   '/app/js/phone.js': 'fa33749f',
-  '/app/js/pillars.js': 'a9bba296',
+  '/app/js/pillars.js': '662f5abd',
   '/app/js/releases.js': '09976b93',
   '/app/js/screens_a.js': '53b4be25',
   '/app/js/screens_b.js': '717e6cff',
@@ -60,6 +61,8 @@ var CORE = [
 /* BUILD:END */
 var FILES_CACHE = 'uns-files', DATA_CACHE = 'uns-data', HASH_KEY = '/__uns_hashes';
 var DATA = ['/app/api/me', '/app/api/data'];
+/* Stage 2: saved list calls. Nothing with a link, token or secret may be added. */
+var API_READ = /^\/app\/api\/(clients|calendar|delivery|inspiration|intake|pillars|analytics)$/;
 var WAIT = self.UNS_SW_WAIT || 3000;
 
 var H = null, hq = Promise.resolve();
@@ -135,8 +138,11 @@ self.addEventListener('message', function (e) { if (e.data === 'warm' && e.waitU
 
 function keep(saveAs, res) {
   if (res && res.ok && !res.redirected && res.type === 'basic') {
-    var copy = res.clone();
+    var ct = (res.headers && res.headers.get && res.headers.get('content-type')) || 'application/json';
+    var copy = new Response(res.clone().body, { status: res.status, headers: { 'content-type': ct, 'x-uns-at': String(Date.now()) } });
     caches.open(DATA_CACHE).then(function (c) { c.put(saveAs, copy); }).catch(function () {});   // saveAs may be a path such as '/app/'
+  } else if (res && res.status === 401) {
+    caches.delete(DATA_CACHE).catch(function () {});
   }
   return res;
 }
@@ -145,7 +151,7 @@ function race(req, saveAs, ms) {
   var net = fetch(req).then(function (res) { return keep(saveAs, res); });
   return caches.open(DATA_CACHE).then(function (c) { return c.match(saveAs); }).then(function (hit) {
     if (!hit) return net.catch(function () { return offline(); });
-    var marked = function () { var r = new Response(hit.body, { status: hit.status, headers: { 'content-type': (hit.headers && hit.headers.get && hit.headers.get('content-type')) || 'application/json', 'x-uns-saved': '1' } }); return r; };
+    var marked = function () { var h = { 'content-type': (hit.headers && hit.headers.get && hit.headers.get('content-type')) || 'application/json', 'x-uns-saved': '1' }, at = hit.headers && hit.headers.get && hit.headers.get('x-uns-at'); if (at) h['x-uns-at'] = at; return new Response(hit.body, { status: hit.status, headers: h }); };
     return new Promise(function (resolve) {
       var done = false, t = setTimeout(function () { if (!done) { done = true; resolve(marked()); } }, ms);
       net.then(function (res) { if (!done) { done = true; clearTimeout(t); resolve(res); } }, function () { if (!done) { done = true; clearTimeout(t); resolve(marked()); } });
@@ -174,10 +180,10 @@ self.addEventListener('fetch', function (e) {
     return;
   }
   if (req.method !== 'GET') return;
-  if (url.pathname.indexOf('/app/api/') === 0 && DATA.indexOf(url.pathname) < 0) return;
+  if (url.pathname.indexOf('/app/api/') === 0 && DATA.indexOf(url.pathname) < 0 && !API_READ.test(url.pathname)) return;
   if (url.pathname === '/app/sw.js' || url.pathname.indexOf('/app/login') === 0 || url.pathname.indexOf('/app/forgot') === 0 || url.pathname.indexOf('/app/reset') === 0 || url.pathname.indexOf('/app/r/') === 0 || url.pathname.indexOf('/app/c/') === 0 || url.pathname === '/app/c' || url.pathname.indexOf('/app/door') === 0 || url.pathname.indexOf('/app/review') === 0 || url.pathname.indexOf('/app/s/') === 0 || url.pathname.indexOf('/app/sign') === 0) return;
   var fresh = req.headers && req.headers.get && req.headers.get('x-uns-fresh') === '1';
-  if (DATA.indexOf(url.pathname) >= 0) { e.respondWith(fresh ? fetch(req).then(function (res) { return keep(req, res); }) : race(req, req, WAIT)); return; }
+  if (DATA.indexOf(url.pathname) >= 0 || API_READ.test(url.pathname)) { e.respondWith(fresh ? fetch(req).then(function (res) { return keep(req, res); }) : race(req, req, WAIT)); return; }
   if (req.mode === 'navigate') { e.respondWith(race(req, '/app/', WAIT)); return; }
   if (FILES[url.pathname] && !url.search) { e.respondWith(fileResponse(url.pathname)); return; }
   /* anything else under /app (viewers, vendor files, the manifest) goes straight to the network */

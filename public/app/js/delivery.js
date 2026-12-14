@@ -41,11 +41,8 @@
     + '.dv-split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}@media(max-width:820px){.dv-split{grid-template-columns:minmax(0,1fr)}}.dv-files{display:grid;gap:6px;margin-top:6px}.dv-file{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px}.dv-file img{width:48px;height:48px;object-fit:cover;border-radius:6px;flex:0 0 48px}.dv-pdf{width:48px;height:48px;border-radius:6px;background:var(--tint);display:grid;place-items:center;font-weight:700;font-size:12px;flex:0 0 48px}.dv-file .mn{flex:1 1 auto;min-width:0}#p_prev{background:#f3f2ef;border-radius:12px;padding:12px}.dv-pc{width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;color:inherit;font:inherit;cursor:pointer}';
   document.head.appendChild(css);
 
-  function api(method, path, body) {
-    return fetch('/app/api' + path, { method: method, credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-uns': '1' }, body: body === undefined ? undefined : JSON.stringify(body) })
-      .catch(function () { throw new Error('No connection. Try again when you are back online.'); })
-      .then(function (r) { if (r.status === 401) { location.replace('/app/login.html'); throw new Error('auth'); } return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; }); });
-  }
+  function api(method, path, body) { return U.api(method, path, body); }
+  document.addEventListener('uns-fresh', function (e) { if (e.detail.path === '/delivery') { D.data = e.detail.data; D.at = Date.now(); D.err = null; badge(); if (!(D.post || D.tform || D.iform)) U.render(); } });   /* never redraw under a post being edited */
   function badge() { S.inbox = ((D.data && D.data.inbox) || []).map(function (i) { return { id: i.id, read: !!i.read }; }); }
   S.inbox = [];   /* the old sample inbox must not show an unread count */
   function load(force) {

@@ -28,11 +28,7 @@
     + '@media(max-width:760px){.pl-two,.pl-form{grid-template-columns:minmax(0,1fr)}.pl-r{grid-template-columns:repeat(4,minmax(0,1fr))}.pl-r .n{grid-column:1/-1}.pl-r.h{display:none}.pl-r small{display:block;color:var(--muted);font-size:11px}}';
   document.head.appendChild(css);
 
-  function api(method, path, body) {
-    return fetch('/app/api' + path, { method: method, credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-uns': '1' }, body: body === undefined ? undefined : JSON.stringify(body) })
-      .catch(function () { throw new Error('No connection. Try again when you are back online.'); })
-      .then(function (r) { if (r.status === 401) { location.replace('/app/login.html'); throw new Error('auth'); } return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; }); });
-  }
+  function api(method, path, body) { return U.api(method, path, body); }
   function load(force) {
     if (!force && (P.busy || P.err && Date.now() - P.at < 4000 || P.data && Date.now() - P.at < 4000)) return;
     var seq = ++P.seq; P.busy = true;
@@ -41,6 +37,7 @@
       P.data = d; P.who = d.who; P.busy = false; P.at = Date.now(); P.err = null; redraw();
     }).catch(function (e) { if (seq !== P.seq) return; P.busy = false; P.at = Date.now(); P.err = e.message === 'auth' ? null : e.message; redraw(); });
   }
+  document.addEventListener('uns-fresh', function (e) { var d = e.detail.data; if (e.detail.path.indexOf('/pillars') === 0 && d && (!P.who || d.who === P.who)) { P.data = d; P.who = d.who; P.at = Date.now(); P.err = null; redraw(); } });
   /* what is being typed survives a redraw */
   function readForm() {
     if (!P.form) return;

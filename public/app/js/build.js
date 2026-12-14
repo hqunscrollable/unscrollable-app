@@ -17,10 +17,7 @@
     + '.ck{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line)}.ck:first-child{border-top:0}.ck input{width:20px;height:20px;min-width:20px;padding:0;margin:2px 0 0;flex:none}';
   document.head.appendChild(css);
 
-  function api(method, path, body) {
-    return fetch('/app/api' + path, { method: method, credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-uns': '1' }, body: body === undefined ? undefined : JSON.stringify(body) })
-      .then(function (r) { if (r.status === 401) { location.href = '/app/login.html'; throw new Error('auth'); } return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; }); });
-  }
+  function api(method, path, body) { return U.api(method, path, body); }
   function load() { return api('GET', '/admin/build').then(function (d) { B = d; ERR = null; U.render(); }).catch(function (e) { ERR = e.message; U.render(); }); }
   function stateOf(f) { return f.state; }
   var ORDER = ['Idea', 'Designed', 'Built', 'Tested', 'Deployed'];

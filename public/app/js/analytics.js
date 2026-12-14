@@ -18,11 +18,8 @@
     + '@media(max-width:620px){.nm-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.nm-row{grid-template-columns:96px minmax(0,1fr) 70px}}';
   document.head.appendChild(css);
 
-  function api(path) {
-    return fetch('/app/api' + path, { credentials: 'same-origin', headers: { 'x-uns': '1' } })
-      .catch(function () { throw new Error('No connection. Try again when you are back online.'); })
-      .then(function (r) { if (r.status === 401) { location.replace('/app/login.html'); throw new Error('auth'); } return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; }); });
-  }
+  function api(path) { return U.api('GET', path); }
+  document.addEventListener('uns-fresh', function (e) { var m = /^\/analytics\?owner=(.*)$/.exec(e.detail.path); if (m && e.detail.data) { N.cache[decodeURIComponent(m[1])] = { d: e.detail.data, at: Date.now() }; N.err = null; U.render(); } });
   /* One fetch per person, kept for 15 seconds, so moving between screens does not hammer the server. */
   function need(owner) {
     var c = N.cache[owner];

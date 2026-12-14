@@ -49,11 +49,7 @@
   function pcol(it) { return it.client ? '#8a8f98' : (PCOL[it.who] || '#4f5bd5'); }
   var PSTAT = { draft: 'Draft', review: 'Waiting for approval', feedback: 'Changes asked', approved: 'Approved', scheduled: 'Scheduled', published: 'Live' };
 
-  function api(method, path, body) {
-    return fetch('/app/api' + path, { method: method, credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-uns': '1' }, body: body === undefined ? undefined : JSON.stringify(body) })
-      .catch(function () { throw new Error('No connection. Try again when you are back online.'); })
-      .then(function (r) { if (r.status === 401) { location.replace('/app/login.html'); throw new Error('auth'); } return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Failed'); return j; }); });
-  }
+  function api(method, path, body) { return U.api(method, path, body); }
   function today() { return (C.data && C.data.today) || (U.live && U.live.today) || new Date().toISOString().slice(0, 10); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function ymd(y, m, d) { var t = new Date(Date.UTC(y, m, d, 12)); return t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate()); }
@@ -82,6 +78,7 @@
       .catch(function (e) { C.busy = false; C.key = key; C.at = Date.now(); C.err = e.message === 'auth' ? null : e.message; U.render(); });
   }
   function refresh() { var r = range(); return api('GET', '/calendar?from=' + r.from + '&to=' + r.to).then(function (d) { C.data = d; C.key = r.from + '|' + r.to; C.at = Date.now(); C.err = null; U.render(); }); }
+  document.addEventListener('uns-fresh', function (e) { var r = range(); if (e.detail.path === '/calendar?from=' + r.from + '&to=' + r.to) { C.data = e.detail.data; C.key = r.from + '|' + r.to; C.at = Date.now(); C.err = null; U.render(); } });
   function fail(e) { C.saving = false; if (e.message !== 'auth') U.toast('<b>Not saved.</b> ' + esc(e.message)); U.render(); }
 
   /* ---------- what is on a day ---------- */
