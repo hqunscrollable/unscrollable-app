@@ -2,6 +2,9 @@
 
 Tabish's main account is near its limit. The delivery account picks up from here. Read STATUS.json first as always.
 
+## 0. Dates (15 Dec 2026)
+Soft launch stays 20 Dec 2026. Public launch moved to 10 Jan 2027. A New Year deal (market price crossed out, our current price as the deal price) is in offer-plan.md section 8. The launch page countdown in `site/` still counts to 20 Dec 00:00 Pakistan time: change it only when Tabish says what the page should show.
+
 ## 1. Billing (built, tested, NOT merged, NOT deployed)
 - Branch `billing-136`, worktree `.claude/worktrees/billing-136`. Commits 1390195 (Billing) and 26c0109 (12 currencies). Migration `0043_billing.sql`.
 - Checks passed: unit 683/0, billing-api 166, door 96, client-space 74, audit 176, lazy-screens 11. Full `npm test` not run (30+ min).

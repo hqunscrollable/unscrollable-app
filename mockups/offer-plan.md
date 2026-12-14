@@ -92,3 +92,14 @@ File: `mockups/uns-landing-simple.html` in the billing-136 worktree. Keep everyt
 3. Can we say "2 new founders a month"?
 4. Website items: do we build on our Cloudflare or the client's own account?
 5. After "Yes, start my plan": first invoice in Billing, or a booked call first?
+
+## 8. New Year deal (added 15 Dec 2026)
+Dates: soft launch stays 20 Dec 2026. Public launch moves to 10 Jan 2027. The deal runs through the soft launch window.
+Idea: every item shows the typical market price crossed out, then our New Year price (the prices we charge now). The saving is computed, never typed.
+Honesty rules:
+- Label the crossed-out price "Typical agency price", never "Was". We have not charged it before.
+- The market figure comes from published 2026 agency prices (internal source: a LinkedIn agency's public price list: profile $249, 12 posts designed $599, 16 posts written $699, designed plus written $1,399, outreach $1,499 a month, full profile management $2,999 a month, website $599, website care $100 a month). Do not name the source on the page.
+- Show a crossed-out price only where the market figure is higher than ours. Where ours is higher (profile rebuild $399, personal website $990), show no anchor, and flag it to Tabish.
+- The deal needs a real end date. Default shown: "Ends 10 Jan 2027, when we launch". Tabish to confirm. What happens after is his call: do not write "prices go up" until he confirms it is true.
+- Plans: "Bought one by one" stays, plus the market column. Savings shown as "You save $X against typical agency prices".
+Build: add `MARKET` (USD) to each CATALOG item and plan, a "New Year deal" chip on the menu header with the end date, crossed-out market price next to each price, a total "Typical agency price" line in the sticky bar and the quote link, and a Deal on/off toggle in the review bar so Tabish can see the page with and without it. Same tokens, no gradients, no countdown timers, no fake urgency.
