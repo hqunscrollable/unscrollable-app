@@ -1,10 +1,10 @@
 {
   "updated": "2026-12-15",
-  "live": "1.9.35",
+  "live": "1.9.36",
   "built": "1.9.36",
   "next": "Phase 4",
   "pending_on_pc": [
-    "[main] 1.9.36 built (15 Dec 2026), not deployed: the audit intake form is one question per screen in the UNS look, multi select, records what they are here for, and ends on a link to the Ladder profile auditor. No migration (answers are stored as JSON in the existing table). Deploy: back up the database to E: first, git pull, run npm test, then deploy.",
+    "[main] 1.9.36 is LIVE (15 Dec 2026, version 7a53893e, no migration, backup uns-app-20261215-pre-1.9.36.sql on E:). Local commits not pushed yet.",
     "[main] 1.9.35 is LIVE (15 Dec 2026, version 8a6bf256, migrations 0041_audit_docs and 0042_audit_intakes applied, backup uns-app-20261215-0040-pre-1.9.35.sql on E:). To do: make an Audit intake link in Delivery, Audits and send it; reload the extension (1.2.1).",
     "[main] 1.9.34 redeployed 14 Dec 2026 after the rollback. Cause of the unstyled phone page: the service worker never retried a dropped request, and Update now wiped saved files first. Fixed: retries (3), Update now erases nothing. Migration 0040_idem applied. Checked on mobile data by Tabish.",
     "[main] 1.9.32 is LIVE (11 Dec 2026, version 5043e50c, migration 0039_headlines applied, backup uns-app-20261211-1553-pre-1.9.32.sql on E:). Deployed by HQ with Tabish's yes. To do: add your headline in My account, and each client's photo and headline on their client card.",
@@ -41,7 +41,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.35 is live (15 Dec 2026, version 8a6bf256): Audit PDFs with a link and the Audit intake form link. Ali and Tabish reload the Save to UNS extension (1.2.1). 1.9.36 (intake form, one question at a time) is built and waiting on a deploy.",
+  "right_now": "1.9.36 is live (15 Dec 2026, version 7a53893e): the audit intake form is one question per screen in the UNS look and links to the Ladder auditor. Make an intake link in Delivery, Audits and send it.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -559,7 +559,7 @@
     },
     {
       "name": "Audit intake form as one question per screen (multi select, what they are here for, Ladder auditor link at the end)",
-      "state": "Built",
+      "state": "Live",
       "ver": "1.9.36"
     }
   ],
