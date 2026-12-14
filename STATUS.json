@@ -4,8 +4,8 @@
   "built": "1.9.34",
   "next": "Phase 4",
   "pending_on_pc": [
-    "[main] 1.9.34 redeployed 14 Dec 2026 after the rollback. Cause of the unstyled phone page: the service worker never retried a dropped request, and Update now wiped saved files first. Fixed: retries (3), Update now erases nothing. Migration 0040_idem applied. To do: check on mobile data.",
-    "[main] 1.9.34 deploy 14 Dec 2026: migration 0040_idem applied first, backup uns-app-20261214-1605-pre-1.9.34.sql on E:. Includes 1.9.33. To do: check on mobile data.",
+    "[main] 1.9.34 redeployed 14 Dec 2026 after the rollback. Cause of the unstyled phone page: the service worker never retried a dropped request, and Update now wiped saved files first. Fixed: retries (3), Update now erases nothing. Migration 0040_idem applied. Checked on mobile data by Tabish.",
+    "[main] 1.9.34 deploy 14 Dec 2026: migration 0040_idem applied first, backup uns-app-20261214-1605-pre-1.9.34.sql on E:. Includes 1.9.33. Checked on mobile data by Tabish.",
     "[main] 1.9.33 built (12 Dec 2026), not deployed. No migration. Back up the database to E: first, then deploy.",
     "[main] 1.9.32 is LIVE (11 Dec 2026, version 5043e50c, migration 0039_headlines applied, backup uns-app-20261211-1553-pre-1.9.32.sql on E:). Deployed by HQ with Tabish's yes. To do: add your headline in My account, and each client's photo and headline on their client card.",
     "[main] 1.9.31 is LIVE (11 Dec 2026, version e9619f8d, no migration, backup uns-app-20261211-0512-pre-1.9.31.sql on E:). Client change notes on the post, AIOS status colours, phone Inbox, numbers strip gone.",
@@ -41,7 +41,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.34 is live again (14 Dec 2026, evening) with the fix for the unstyled page seen on Tabish's phone. Waiting for his check on mobile data.",
+  "right_now": "1.9.34 is live and checked by Tabish on mobile data (14 Dec 2026). Branch slow-network-stage1 is pushed, not merged to main.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
