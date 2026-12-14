@@ -66,7 +66,7 @@
   /* On its own line just under Like, Comment, Repost, so it never covers LinkedIn's counts. If that row cannot be found, the corner. */
   var LIKE = /^like$/i, REPOST = /^repost$/i;
   function place(el, box) {
-    var bs = Array.prototype.slice.call(el.querySelectorAll('button, a, [role=button]')), txt = function (x) { return (x.innerText || '').trim(); };
+    var bs = Array.prototype.slice.call(el.querySelectorAll('button, a, [role=button]')), txt = function (x) { return (x.innerText || x.getAttribute('aria-label') || '').trim().replace(/^(react|give)\s+/i, '').replace(/\s+(like|repost)\b.*$/i, ' $1').replace(/^(like|repost)\b.*$/i, '$1'); };   /* 1.9.36: icon-only action rows have no text, so the aria-label counts too */
     var like = bs.filter(function (x) { return LIKE.test(txt(x)); })[0], rep = bs.filter(function (x) { return REPOST.test(txt(x)); })[0];
     if (like && rep) {
       var row = like.parentElement; while (row && row !== el && !row.contains(rep)) row = row.parentElement;
@@ -76,8 +76,8 @@
         if (host.parentElement) { box.classList.add('inline'); host.parentElement.insertBefore(box, host.nextSibling); return; }
       }
     }
-    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
-    el.appendChild(box);
+    /* 1.9.36: no corner overlay any more (it sat on top of the post text on compact feeds): own line at the end of the post */
+    box.classList.add('inline'); el.appendChild(box);
   }
   /* ---- 1.9.27: a bar at the top on two pages: Post analytics (save its numbers) and a profile's Activity (save every post) ---- */
   var bar = null;

@@ -8,7 +8,7 @@
   var ST = [['draft', 'Draft'], ['review', 'Sent for approval'], ['feedback', 'Changes asked'], ['approved', 'Approved'], ['scheduled', 'Scheduled'], ['published', 'Published']];
   var TKINDS = ['First reply', 'Welcome', 'Follow-up', 'Audit', 'Other'];
   var IKINDS = [['reply', 'Reply'], ['feedback', 'Feedback'], ['approved', 'Approved'], ['note', 'Note']];
-  var D = { data: null, at: 0, busy: false, err: null, post: null, tform: null, iform: false, audit: null, saving: false, out: null };
+  var D = { data: null, at: 0, busy: false, err: null, post: null, tform: null, iform: false, aintakes: null, aiopen: null, aiat: 0, aibusy: false, aiconfirm: false, adocs: null, adform: null, adat: 0, adbusy: false, adconfirm: false, audit: null, saving: false, out: null };
 
   var css = document.createElement('style');
   css.textContent = '.dv-fc{display:inline-block;min-width:18px;padding:0 5px;margin-left:2px;border-radius:9px;background:var(--surface-2);color:var(--muted);font-size:11px;line-height:18px;text-align:center}.tabs button[aria-pressed="true"] .dv-fc{background:rgba(255,255,255,.25);color:inherit}'
@@ -42,13 +42,13 @@
   document.head.appendChild(css);
 
   function api(method, path, body) { return U.api(method, path, body); }
-  document.addEventListener('uns-fresh', function (e) { if (e.detail.path === '/delivery') { D.data = e.detail.data; D.at = Date.now(); D.err = null; badge(); if (!(D.post || D.tform || D.iform)) U.render(); } });   /* never redraw under a post being edited */
+  document.addEventListener('uns-fresh', function (e) { if (e.detail.path === '/delivery') { D.data = e.detail.data; D.at = Date.now(); D.err = null; badge(); if (!(D.post || D.tform || D.iform || D.adform)) U.render(); } });   /* never redraw under a post being edited */
   function badge() { S.inbox = ((D.data && D.data.inbox) || []).map(function (i) { return { id: i.id, read: !!i.read }; }); }
   S.inbox = [];   /* the old sample inbox must not show an unread count */
   function load(force) {
     if (D.busy || (!force && D.data && Date.now() - D.at < 4000)) return;
     D.busy = true; var st = Date.now();
-    api('GET', '/delivery').then(function (d) { D.data = d; D.at = st; D.err = null; D.busy = false; badge(); if (!(D.post || D.tform || D.iform) || D.pendingOpen) U.render(); })
+    api('GET', '/delivery').then(function (d) { D.data = d; D.at = st; D.err = null; D.busy = false; badge(); if (!(D.post || D.tform || D.iform || D.adform) || D.pendingOpen) U.render(); })
       .catch(function (e) { D.busy = false; D.at = Date.now(); D.err = e.message === 'auth' ? null : e.message; U.render(); });
   }
   function refresh() { return api('GET', '/delivery').then(function (d) { D.data = d; D.at = Date.now(); D.err = null; badge(); U.render(); }); }
@@ -968,10 +968,133 @@
   U.acts.dvtdel = function (el) { var id = el.getAttribute('data-id'); if (D.tconfirm !== id) { D.tconfirm = id; U.render(); return; } D.tconfirm = null; api('DELETE', '/templates/' + id).then(refresh).catch(fail); };
 
   /* ---------- AUDITS ---------- */
+  /* 1.9.35: the standard audit is a UNS PDF with a link. The sections are the same list the server uses (src/auditdoc.js STD_SECTIONS). */
+  var AD_SECTIONS = [['headline', 'Headline'], ['photo', 'Profile photo'], ['banner', 'Banner'], ['about', 'About'], ['featured', 'Featured'], ['services', 'Services'], ['experience', 'Experience'], ['content', 'Posts and content']];
+  function loadAD(force) {
+    if (D.adbusy || (!force && D.adocs && Date.now() - D.adat < 5000)) return;
+    D.adbusy = true;
+    api('GET', '/audit-docs').then(function (r) { D.adocs = r.docs || []; D.adat = Date.now(); D.adbusy = false; if (!D.adform) U.render(); }).catch(function () { D.adbusy = false; D.adat = Date.now(); if (!D.adocs) D.adocs = []; });
+  }
+  function adList() {
+    var xs = D.adocs || [];
+    return '<div class="card stack"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Audit PDFs</h3><button type="button" class="btn sm pri" data-act="dvadnew">New audit PDF</button></div>'
+      + '<div class="sm mut">The standard audit: a UNS branded PDF with a link, and a short message to send with it. Record the Loom, then paste the link in the DM.</div>'
+      + (xs.length ? xs.map(function (a) {
+        return '<button type="button" class="dv-in" style="width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;cursor:pointer" data-act="dvadopen" data-id="' + esc(a.id) + '"><div class="mn"><div class="t" style="font-weight:600">' + esc(a.name) + '</div><div class="d sm mut">' + esc(String(a.created_at).slice(0, 10)) + ' · ' + (a.opens ? 'opened ' + a.opens + (a.opens === 1 ? ' time' : ' times') : 'not opened yet') + (a.logged ? ' · logged on the lead' : '') + '</div></div></button>';
+      }).join('') : '<div class="empty">No audit PDFs yet.</div>') + '</div>';
+  }
+  /* 1.9.36: the audit intake form. A private link for the lead; the answers wait here. The questions live in src/auditintake.js. */
+  var AI_LABELS = [['goal', 'Goal'], ['reach', 'Wants to reach'], ['offer', 'What they do'], ['headline_now', 'Headline today'], ['proud', 'Proud of'], ['tried', 'Tried so far'], ['contact', 'Best way to reach']];
+  var AI_GOALS = { clients: 'More inbound clients', role: 'My next role', both: 'Both' };
+  function loadAI(force) {
+    if (D.aibusy || (!force && D.aintakes && Date.now() - D.aiat < 5000)) return;
+    D.aibusy = true;
+    api('GET', '/audit-intakes').then(function (r) { D.aintakes = r.intakes || []; D.aiat = Date.now(); D.aibusy = false; if (!D.adform) U.render(); }).catch(function () { D.aibusy = false; D.aiat = Date.now(); if (!D.aintakes) D.aintakes = []; });
+  }
+  function aiCur() { return D.aiopen && (D.aintakes || []).filter(function (x) { return x.id === D.aiopen; })[0]; }
+  function aiList() {
+    var xs = D.aintakes || [], cur = aiCur();
+    var leads = ((U.live && U.live.leads) || []).filter(function (l) { return l.stage !== 'away' && l.stage !== 'booked'; });
+    var h = '<div class="card stack"><h3 style="margin:0">Audit intake form</h3><div class="sm mut">Make a private link, send it in the DM. They answer on their phone and the answers land here.</div>'
+      + '<label class="f">Lead (optional)<select id="ai_lead">' + opts(leads.map(function (l) { return [l.id, l.name + (l.company ? ' (' + l.company + ')' : '')]; }), '', 'No lead') + '</select></label>'
+      + inp('Their name (optional)', 'ai_name', '', 'maxlength="80" autocomplete="off"')
+      + '<div class="row"><button type="button" class="btn sm pri" data-act="dvainew"' + (D.saving ? ' disabled' : '') + '>Make intake link</button></div>';
+    if (cur) {
+      h += '<div class="card stack" style="background:var(--tint,transparent)"><div class="eyebrow">' + esc(cur.name || 'Intake link') + '</div>';
+      if (!cur.submitted_at) h += '<div class="msgbox">' + esc(cur.message) + '</div><div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn sm pri" data-act="dvaicopy">Copy message</button><button type="button" class="btn sm" data-act="dvaicopylink">Copy link</button></div><div class="sm mut">Not answered yet' + (cur.opens ? ' (opened ' + cur.opens + (cur.opens === 1 ? ' time' : ' times') + ')' : '') + '.</div>';
+      else {
+        var a = cur.answers || {};
+        h += AI_LABELS.map(function (l) { return a[l[0]] ? '<div><div class="sm mut">' + esc(l[1]) + '</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(l[0] === 'goal' ? (AI_GOALS[a.goal] || a.goal) : a[l[0]]) + '</div></div>' : ''; }).join('')
+          + (a.profile_url ? '<div><div class="sm mut">Profile</div><a href="' + esc(a.profile_url) + '" target="_blank" rel="noopener noreferrer" style="overflow-wrap:anywhere">' + esc(a.profile_url) + '</a></div>' : '')
+          + '<div class="row"><button type="button" class="btn sm pri" data-act="dvaistart">Start the audit from these answers</button></div>';
+      }
+      h += '<div class="row"><button type="button" class="btn sm" data-act="dvaidel" style="margin-left:auto">' + (D.aiconfirm ? 'Tap again to delete and end the link' : 'Delete') + '</button></div></div>';
+    }
+    h += (xs.length ? xs.map(function (a) {
+      return '<button type="button" class="dv-in" style="width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;cursor:pointer" data-act="dvaiopen" data-id="' + esc(a.id) + '"><div class="mn"><div class="t" style="font-weight:600">' + esc(a.name || 'Not named yet') + '</div><div class="d sm mut">' + esc(String(a.created_at).slice(0, 10)) + ' · ' + (a.submitted_at ? 'answered' : 'waiting for answers') + '</div></div></button>';
+    }).join('') : '<div class="empty">No intake links yet.</div>') + '</div>';
+    return h;
+  }
+  U.acts.dvainew = function () {
+    if (D.saving) return; D.saving = true;
+    api('POST', '/audit-intakes', { lead_id: val('ai_lead'), name: val('ai_name') }).then(function (r) { D.saving = false; D.aiopen = r.id; D.aiconfirm = false; D.aiat = 0; return api('GET', '/audit-intakes'); }).then(function (r) { D.aintakes = r.intakes; D.aiat = Date.now(); U.toast('Link made. Copy the message and send it.'); U.render(); }).catch(fail);
+  };
+  U.acts.dvaiopen = function (el) { D.aiopen = el.getAttribute('data-id'); D.aiconfirm = false; U.render(); };
+  U.acts.dvaicopy = function (el) { var c = aiCur(); if (c) U.copy(c.message, el); };
+  U.acts.dvaicopylink = function (el) { var c = aiCur(); if (c) U.copy(c.url, el); };
+  U.acts.dvaistart = function () {
+    var c = aiCur(); if (!c || !c.answers) return; var a = c.answers;
+    var bits = []; if (a.goal) bits.push('Goal: ' + (AI_GOALS[a.goal] || a.goal) + '.'); if (a.reach) bits.push('Wants to reach: ' + a.reach); if (a.offer) bits.push('What they do: ' + a.offer);
+    D.adform = { id: null, lead_id: c.lead_id || '', doc: { person: { name: a.name || '', url: a.profile_url || '', headline: a.headline_now || '' }, big_point: { title: '', text: bits.join('\n') }, strengths: a.proud ? [String(a.proud).slice(0, 300)] : [] } };
+    D.adconfirm = false; U.render(); window.scrollTo(0, 0);
+  };
+  U.acts.dvaidel = function () {
+    var c = aiCur(); if (D.saving || !c) return;
+    if (!D.aiconfirm) { D.aiconfirm = true; U.render(); return; }
+    D.saving = true;
+    api('DELETE', '/audit-intakes/' + c.id).then(function () { D.saving = false; D.aiopen = null; D.aiconfirm = false; D.aiat = 0; U.toast('Deleted. The link no longer works.'); loadAI(true); U.render(); }).catch(fail);
+  };
+  function adTa(id, label, v, rows, ph) { return '<label class="f">' + esc(label) + '<textarea id="' + id + '" rows="' + (rows || 3) + '" placeholder="' + esc(ph || '') + '">' + esc(v || '') + '</textarea></label>'; }
+  function adForm() {
+    var f = D.adform, d = f.doc || {}, p = d.person || {}, bp = d.big_point || {}, sec = d.sections || {};
+    var leads = ((U.live && U.live.leads) || []).filter(function (l) { return l.stage !== 'away' && l.stage !== 'booked' || l.id === f.lead_id; });
+    var h = '<div class="card stack"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">' + (f.id ? 'Audit PDF' : 'New audit PDF') + '</h3><button type="button" class="btn sm" data-act="dvadback">Back to audits</button></div>';
+    if (f.id) {
+      h += '<div class="card stack" style="background:var(--tint,transparent)"><div class="eyebrow">Send this</div><div class="msgbox">' + esc(f.message || '') + '</div>'
+        + '<div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn sm pri" data-act="dvadcopy">Copy message</button><a class="btn sm" href="' + esc(f.url) + '" target="_blank" rel="noopener">Open PDF</a><button type="button" class="btn sm" data-act="dvadlink">Copy link</button>'
+        + (f.logged ? pill('Logged on the lead', 'good') : (f.lead_id ? '<button type="button" class="btn sm" data-act="dvadlog">Log on lead, set stage to Audit</button>' : '')) + '</div>'
+        + '<div class="sm mut">' + (f.opens ? 'Opened ' + f.opens + (f.opens === 1 ? ' time.' : ' times.') : 'Not opened yet.') + ' Anyone with the link can read it, so send it only to them.</div></div>';
+    }
+    h += '<label class="f">Lead (optional)<select id="ad_lead">' + opts(leads.map(function (l) { return [l.id, l.name + (l.company ? ' (' + l.company + ')' : '')]; }), f.lead_id || '', 'No lead') + '</select></label>'
+      + inp('Name', 'ad_name', p.name, 'maxlength="80" autocomplete="off"')
+      + inp('LinkedIn profile link', 'ad_url', p.url, 'maxlength="200" inputmode="url" autocomplete="off" placeholder="https://www.linkedin.com/in/..."')
+      + inp('Headline today', 'ad_head', p.headline, 'maxlength="220" autocomplete="off"')
+      + inp('The one big point (short title)', 'ad_bt', bp.title, 'maxlength="120" autocomplete="off"')
+      + adTa('ad_bx', 'The one big point (why it matters)', bp.text, 3)
+      + adTa('ad_str', 'What is already working (one per line, up to 6)', (d.strengths || []).join('\n'), 4)
+      + AD_SECTIONS.map(function (s) { var x = sec[s[0]] || {}; return '<div class="card stack"><div class="eyebrow">' + esc(s[1]) + '</div>' + adTa('ad_' + s[0] + '_n', 'What it says or shows now', x.now, 2) + adTa('ad_' + s[0] + '_f', 'What to change', x.fix, 3) + '</div>'; }).join('')
+      + adTa('ad_rem', 'Take these out (one per line)', (d.remove || []).join('\n'), 3)
+      + adTa('ad_next', 'Do these in order (one per line, up to 5, the first three go in the message)', (d.next || []).join('\n'), 4)
+      + inp('Loom link', 'ad_loom', d.loom, 'maxlength="300" inputmode="url" autocomplete="off" placeholder="https://www.loom.com/share/..."')
+      + '<div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn pri" data-act="dvadsave"' + (D.saving ? ' disabled' : '') + '>' + (f.id ? 'Save changes' : 'Build the PDF') + '</button>'
+      + (f.id ? '<button type="button" class="btn" data-act="dvaddel" style="margin-left:auto">' + (D.adconfirm ? 'Tap again to delete and end the link' : 'Delete') + '</button>' : '') + '</div></div>';
+    return h;
+  }
+  function adLines(id) { return val(id).split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+  function adCollect() {
+    var sections = {}; AD_SECTIONS.forEach(function (s) { sections[s[0]] = { now: val('ad_' + s[0] + '_n'), fix: val('ad_' + s[0] + '_f') }; });
+    return { person: { name: val('ad_name'), url: val('ad_url').trim(), headline: val('ad_head') }, big_point: { title: val('ad_bt'), text: val('ad_bx') }, strengths: adLines('ad_str'), sections: sections, remove: adLines('ad_rem'), next: adLines('ad_next'), loom: val('ad_loom').trim() };
+  }
+  U.acts.dvadnew = function () { D.adform = { id: null, doc: {}, lead_id: '' }; D.adconfirm = false; U.render(); window.scrollTo(0, 0); };
+  U.acts.dvadback = function () { D.adform = null; D.adconfirm = false; loadAD(true); U.render(); };
+  U.acts.dvadopen = function (el) { api('GET', '/audit-docs/' + el.getAttribute('data-id')).then(function (r) { D.adform = r; D.adconfirm = false; U.render(); window.scrollTo(0, 0); }).catch(fail); };
+  U.acts.dvadsave = function () {
+    if (D.saving || !D.adform) return;
+    var doc = adCollect(), lead = val('ad_lead'); if (!doc.person.name.trim()) { U.toast('Give the person a name.'); return; }
+    D.saving = true; var f = D.adform;
+    var req = f.id ? api('PUT', '/audit-docs/' + f.id, { doc: doc }) : api('POST', '/audit-docs', { doc: doc, lead_id: lead });
+    req.then(function (r) { D.saving = false; D.adform = r; D.adat = 0; U.toast(f.id ? 'Saved. The same link shows the new version.' : 'PDF built. Copy the message below and send it.'); U.render(); window.scrollTo(0, 0); }).catch(fail);
+  };
+  U.acts.dvadcopy = function (el) { if (D.adform && D.adform.message) U.copy(D.adform.message, el); };
+  U.acts.dvadlink = function (el) { if (D.adform && D.adform.url) U.copy(D.adform.url, el); };
+  U.acts.dvadlog = function () {
+    if (D.saving || !D.adform || !D.adform.id) return; D.saving = true; var id = D.adform.id;
+    api('POST', '/audit-docs/' + id + '/log', {}).then(function () { return api('GET', '/audit-docs/' + id); }).then(function (r) { D.saving = false; D.adform = r; D.adat = 0; U.toast('Logged on the lead. Stage is now Audit.'); return U.reloadLive ? U.reloadLive() : null; }).then(function () { U.render(); }).catch(fail);
+  };
+  U.acts.dvaddel = function () {
+    if (D.saving || !D.adform || !D.adform.id) return;
+    if (!D.adconfirm) { D.adconfirm = true; U.render(); return; }
+    D.saving = true; var id = D.adform.id;
+    api('DELETE', '/audit-docs/' + id).then(function () { D.saving = false; D.adform = null; D.adconfirm = false; D.adat = 0; U.toast('Deleted. The link no longer works.'); loadAD(true); U.render(); }).catch(fail);
+  };
+
   U.screens.audits = function () {
     load(false);
     var h = '<div class="stack">' + head('Audits', 'The pre-call profile audit: three fixes and one outbound angle. One page, ready to send. Logging it moves the lead to Audit.');
     h = gate(h); if (!D.data) return h;
+    loadAD(); loadAI();
+    if (D.adform) return h + adForm() + '</div>';
+    h += adList() + aiList();
     var leads = ((U.live && U.live.leads) || []).filter(function (l) { return l.stage !== 'away' && l.stage !== 'booked'; });
     var cur = D.audit && D.data.audits.filter(function (a) { return a.id === D.audit; })[0];
     h += '<div class="dv-grid"><div class="card stack"><h3>New audit</h3><label class="f">Lead<select id="au_l">' + opts(leads.map(function (l) { return [l.id, l.name + (l.company ? ' (' + l.company + ')' : '')]; }), '', 'Choose a lead') + '</select></label>'

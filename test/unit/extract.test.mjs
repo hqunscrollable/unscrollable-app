@@ -99,7 +99,7 @@ test('the whose-post picker offers Inspiration first', () => {
   const firstChoice = pick.indexOf("new Option('Inspiration'"), founders = pick.indexOf('people.founders');
   assert.ok(firstChoice > 0 && firstChoice < founders, 'Inspiration comes before the founders and clients');
   assert.ok(/send\(box, 'inspire', post\)/.test(pick), 'choosing it saves to Inspiration');
-  assert.equal(JSON.parse(rd('extension/manifest.json')).version, '1.2.0');
+  assert.equal(JSON.parse(rd('extension/manifest.json')).version, '1.2.1');
 });
 
 // 1.9.27: the button knows the Post analytics page and a person's Activity page, and reads the author's profile link.

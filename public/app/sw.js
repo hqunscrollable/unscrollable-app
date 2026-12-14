@@ -1,6 +1,6 @@
 /* Unscrollable app shell: app files kept by content hash (a file whose hash is unchanged is never downloaded again),
    saved data and the app page for a bad connection. Hashes come from scripts/build-assets.mjs (npm run deploy runs it). */
-var V = 'uns-shell-1.9.34';  // label
+var V = 'uns-shell-1.9.35';  // label
 /* BUILD:START (written by scripts/build-assets.mjs, do not edit by hand) */
 var BUILD = '50b3b03b';
 var FILES = {
