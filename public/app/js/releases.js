@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.37', date: '15 Dec 2026', title: 'Save all numbers: one press on LinkedIn fills every post',
+    what: 'On LinkedIn\'s Post performance page there is now a Save all numbers to UNS button. One press loads the whole table by itself, then fills the numbers of every post that is already live in UNS.',
+    does: 'Open LinkedIn, Analytics, Post performance. Press Save all numbers to UNS in the bar on the page. It presses Load more until every post is listed, then saves impressions, reactions, comments and the rest for each post it finds by its link. Posts that are not in UNS are skipped and never made. Pressing again later keeps both readings, so you see growth. Reinstall the Save to UNS button from Settings to get it (version 1.2.3).',
+    friction: 'Ali pulled 167 posts by hand. Now it is one press and a wait.',
+    where: 'LinkedIn, Analytics, Post performance, the UNS bar. Then Analytics in UNS. Not yet tried on a real account: tell us what the page shows.' },
   { v: '1.9.36', date: '15 Dec 2026', title: 'The audit intake form, one question at a time',
     what: 'The intake link a lead opens is now one question per screen, mostly taps, in the UNS look. It records what they are here for as well as their goal, and the last screen points them to the Ladder profile auditor so they can check their own profile.',
     does: 'Open Audits, Audit intake form, make a link and send the message. The lead taps through 12 short screens: name, profile link, what they are here for, goal, who they want to reach, what they offer, how they feel about their profile, what they tried, what is in the way, headline, a proud moment and how to reach them. Where more than one fits they pick up to 3, and Other opens a write-in. When you open the answers you get plain labels, and Start the audit fills in the form from them.',

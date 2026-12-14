@@ -1,9 +1,10 @@
 {
   "updated": "2026-12-15",
   "live": "1.9.36",
-  "built": "1.9.36",
+  "built": "1.9.37",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[delivery] 1.9.37 Save all numbers is built on branch bulk-numbers, not pushed or deployed. After a deploy, reinstall the Save to UNS button (1.2.3) and try the button on linkedin.com/analytics/post-performance/ with Ali or Tabish.",
     "[main] Save to UNS extension 1.2.2 built (15 Dec 2026), not deployed: the buttons and settings box now follow the UNS brand rules (periwinkle, radius 10, no shadows, Plus Jakarta Sans headline). The download zip in the app is rebuilt, so it needs a deploy; reload the extension in Chrome after. Chrome Web Store package and creatives are in docs/web-store.",
     "[main] 1.9.36 is LIVE (15 Dec 2026, version 7a53893e, no migration, backup uns-app-20261215-pre-1.9.36.sql on E:). Local commits not pushed yet.",
     "[main] 1.9.35 is LIVE (15 Dec 2026, version 8a6bf256, migrations 0041_audit_docs and 0042_audit_intakes applied, backup uns-app-20261215-0040-pre-1.9.35.sql on E:). To do: make an Audit intake link in Delivery, Audits and send it; reload the extension (1.2.1).",
@@ -562,6 +563,12 @@
       "name": "Audit intake form as one question per screen (multi select, what they are here for, Ladder auditor link at the end)",
       "state": "Live",
       "ver": "1.9.36"
+    },
+    {
+      "name": "Save all numbers to UNS: one button on LinkedIn Post performance presses Load more by itself and fills the numbers of every live post it finds by link",
+      "state": "Built",
+      "ver": "1.9.37",
+      "note": "Extension 1.2.3 plus POST /save/numbers-bulk (25 rows a request, never makes posts, skips posts not live, each saving is a reading). No migration. Not yet tried on a real LinkedIn account: how many rows the real page holds after Load more, and whether each row carries the post link, are unverified. Needs a deploy and a reinstall of the button."
     }
   ],
   "risks": [
@@ -576,6 +583,7 @@
     "Trap alerts use the same Resend mailbox as password resets. Capped at 40 a day so they cannot use up the free daily quota."
   ],
   "changelog": [
+    "[delivery] 1.9.37 built (15 Dec 2026, not deployed): Save all numbers to UNS on the Post performance page. Tests written first (unit: load-more loop, row building, chunking; API: bulk numbers incl. bad input, other roles, huge body). No migration. Billing (branch billing-136) also wanted 1.9.37: whichever merges second renumbers.",
     "[main] 1.9.36 (15 Dec 2026): the audit intake page asks one question per screen in the UNS look (Plus Jakarta Sans and Inter, periwinkle, no shadows). 12 questions, mostly taps: intent and goal are multi select with up to 3 picks, Other opens a write-in, a 1 to 5 scale, a saved draft on the phone. The last screen links to the Ladder profile auditor (a plain link, nothing from the answers in the address). Founders see readable labels and Start the audit fills the form. No migration. Tests: 659 unit, intake API break-it pass, 42 real Chrome checks on a phone sized screen.",
     "[main] 1.9.35 (14 Dec 2026): Audits make a branded UNS PDF from the standard sections, with an unlisted link (/app/a/<token>, 192 bits, noindex, no-store) and a short message for the DM. Founders only, Claude never. Migration 0041_audit_docs. Tests: unit 16 new, integration 62 checks. Also: audit intake link (/app/i/<token>, one answer, founders see answers, Start audit pre-fills the form) and extension 1.2.1 places the buttons on their own line.",
     "[main] 1.9.34 redeployed (14 Dec 2026): service worker retries dropped requests on app files and the app page (3 times, 0.5/1.5/3.5 s, 404 never); Update now lets the new worker fetch changed files and erases nothing first. Tests: 615 unit, update-under-dropped-requests test (15 of 15 whole at 40% drops from this release on), full suite.",

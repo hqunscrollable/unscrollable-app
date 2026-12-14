@@ -31,6 +31,25 @@
   }
   function isLoadMore(text) { return /^load more$/i.test(String(text || '').replace(/\s+/g, ' ').trim()); }
   function analyticsPostUrl(href) { var r = postIdFrom(String(href || '')); return r ? postUrl(r) : null; }
+  /* 1.9.37: bulk numbers on the Post performance page. Press Load more until the table stops growing (3 presses with nothing new), never more than 60 presses. */
+  function nextLoad(st, count, hasButton) {
+    var still = count > st.last ? 0 : st.still + 1, press = !!hasButton && still < 3 && st.presses < 60;
+    return { press: press, st: { presses: st.presses + (press ? 1 : 0), still: still, last: count } };
+  }
+  /* one table row: the post link and each cell's text, clipped. A row with no post link is no row. */
+  function rowFrom(href, cells) {
+    var url = analyticsPostUrl(href); if (!url) return null;
+    return { url: url, cells: (Array.isArray(cells) ? cells : []).slice(0, 30).map(function (c) { return String(c == null ? '' : c).slice(0, 40); }) };
+  }
+  function chunk(list, n) { var out = []; for (var i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; }
+  function addUp(answers) {
+    var t = { updated: 0, not_found: 0, not_live: 0, bad: 0, empty: 0, failed: 0 };
+    (answers || []).forEach(function (a) {
+      if (!a || a.error) { t.failed++; return; }
+      ['updated', 'not_found', 'not_live', 'bad', 'empty'].forEach(function (k) { t[k] += Number(a[k]) || 0; });
+    });
+    return t;
+  }
   function profileOf(href) {
     if (typeof href !== 'string') return null;
     var m = /linkedin\.com\/in\/([^/?#]{2,100})/i.exec(href) || /^\/in\/([^/?#]{2,100})/.exec(href);
@@ -99,5 +118,5 @@
   /* the whole post, with its long text opened first */
   function readFull(el) { return openMore(el).then(function () { return readPost(el); }); }
   W.UNSExtract = { postIdFrom: postIdFrom, postUrl: postUrl, isPostImage: isPostImage, cleanText: cleanText, findPosts: findPosts, readPost: readPost, readFull: readFull,
-    isLikeButton: isLikeButton, isRepostButton: isRepostButton, pageKind: pageKind, isLoadMore: isLoadMore, analyticsPostUrl: analyticsPostUrl, profileOf: profileOf };
+    isLikeButton: isLikeButton, isRepostButton: isRepostButton, pageKind: pageKind, isLoadMore: isLoadMore, analyticsPostUrl: analyticsPostUrl, profileOf: profileOf, nextLoad: nextLoad, rowFrom: rowFrom, chunk: chunk, addUp: addUp };
 })();

@@ -49,6 +49,13 @@ function numbers(s, msg) {
     return { ok: true, created: r.created, numbers: r.numbers };
   });
 }
+/* 1.9.37: one group of rows of the Post performance table (up to 25). The app finds each post by its link and never makes posts. */
+function bulkNumbers(s, msg) {
+  return call(s, 'POST', '/save/numbers-bulk', { head: msg.head, rows: msg.rows }).then(function (r) {
+    if (r._s !== 200) return { error: r.error || 'The app said no (' + r._s + ').' };
+    return { ok: true, updated: r.updated, not_found: r.not_found, not_live: r.not_live, bad: r.bad, empty: r.empty };
+  });
+}
 /* 1.9.27: one post of "Save all on this page". Never goes to Inspiration: a post that is not theirs is skipped. */
 function saveOne(s, post, whose) {
   var body = { url: post.url, text: post.text || '', author: post.author || '', author_url: post.author_url || '' };
@@ -78,6 +85,13 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
   if (msg.type === 'numbers') {   // 1.9.27
     if (typeof msg.url !== 'string' || typeof msg.text !== 'string') return false;
     ready().then(function (s) { return numbers(s, msg); })
+      .catch(function (e) { return e && e.error ? e : { error: 'Could not reach the UNS app. Check your internet and try again.' }; })
+      .then(reply);
+    return true;
+  }
+  if (msg.type === 'bulknumbers') {   // 1.9.37
+    if (!Array.isArray(msg.head) || msg.head.length > 30 || !Array.isArray(msg.rows) || msg.rows.length > 25) return false;
+    ready().then(function (s) { return bulkNumbers(s, msg); })
       .catch(function (e) { return e && e.error ? e : { error: 'Could not reach the UNS app. Check your internet and try again.' }; })
       .then(reply);
     return true;

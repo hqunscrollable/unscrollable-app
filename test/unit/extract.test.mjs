@@ -99,7 +99,7 @@ test('the whose-post picker offers Inspiration first', () => {
   const firstChoice = pick.indexOf("new Option('Inspiration'"), founders = pick.indexOf('people.founders');
   assert.ok(firstChoice > 0 && firstChoice < founders, 'Inspiration comes before the founders and clients');
   assert.ok(/send\(box, 'inspire', post\)/.test(pick), 'choosing it saves to Inspiration');
-  assert.equal(JSON.parse(rd('extension/manifest.json')).version, '1.2.2');
+  assert.equal(JSON.parse(rd('extension/manifest.json')).version, '1.2.3');
 });
 
 // 1.9.27: the button knows the Post analytics page and a person's Activity page, and reads the author's profile link.
@@ -178,4 +178,42 @@ test('the Post performance page (one row per post) is its own page kind, and its
   assert.equal(X.pageKind('https://evil.example/analytics/post-performance/'), null);
   assert.equal(X.isLoadMore('Load more'), true); assert.equal(X.isLoadMore('  load more '), true);
   assert.equal(X.isLoadMore('More'), false); assert.equal(X.isLoadMore('Show all posts'), false);
+});
+
+// 1.9.37: the bulk numbers button on the Post performance page. The loop and the rows are pure, so they are tested here.
+test('Load more is pressed until the table stops growing, 3 presses with nothing new, never more than 60', () => {
+  let st = { presses: 0, still: 0, last: -1 };
+  let r = X.nextLoad(st, 25, true); assert.equal(r.press, true); st = r.st;
+  r = X.nextLoad(st, 50, true); assert.equal(r.press, true); st = r.st;
+  r = X.nextLoad(st, 50, true); assert.equal(r.press, true); st = r.st;      // 1 press with nothing new
+  r = X.nextLoad(st, 50, true); assert.equal(r.press, true); st = r.st;      // 2
+  r = X.nextLoad(st, 50, true); assert.equal(r.press, false);                // 3 with nothing new: stop
+  // growth resets the count
+  st = { presses: 5, still: 2, last: 50 }; r = X.nextLoad(st, 75, true); assert.equal(r.press, true); assert.equal(r.st.still, 0);
+  // no button: stop at once
+  assert.equal(X.nextLoad({ presses: 0, still: 0, last: -1 }, 10, false).press, false);
+  // a page that never stops growing is cut at 60 presses
+  st = { presses: 0, still: 0, last: -1 }; let n = 0, rows = 0;
+  while (true) { rows += 25; r = X.nextLoad(st, rows, true); if (!r.press) break; st = r.st; n++; if (n > 200) break; }
+  assert.equal(n, 60);
+});
+
+test('a table row becomes the post link plus its cells, clipped; a row with no post link is dropped', () => {
+  const link = 'https://www.linkedin.com/feed/update/urn:li:activity:7532099905964732418/';
+  const r = X.rowFrom(link, ['Post text here', '1,234', 'x'.repeat(100)]);
+  assert.equal(r.url, link);
+  assert.equal(r.cells[1], '1,234');
+  assert.equal(r.cells[2].length, 40);
+  assert.equal(X.rowFrom('https://www.linkedin.com/in/someone/', ['a']), null);
+  assert.equal(X.rowFrom(null, ['a']), null);
+  assert.equal(X.rowFrom(link, null).cells.length, 0);
+});
+
+test('rows go to the app 25 at a time, and the answers add up', () => {
+  const list = Array.from({ length: 60 }, (_, i) => i);
+  const c = X.chunk(list, 25);
+  assert.equal(JSON.stringify(c.map((x) => x.length)), '[25,25,10]');
+  assert.equal(JSON.stringify(X.chunk([], 25)), '[]');
+  const t = X.addUp([{ updated: 20, not_found: 3, not_live: 1, bad: 0, empty: 1 }, { updated: 5, not_found: 0, not_live: 0, bad: 2, empty: 0 }, null, { error: 'x' }]);
+  assert.equal(JSON.stringify(t), JSON.stringify({ updated: 25, not_found: 3, not_live: 1, bad: 2, empty: 1, failed: 2 }));
 });
