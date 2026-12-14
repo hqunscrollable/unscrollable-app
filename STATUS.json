@@ -4,6 +4,7 @@
   "built": "1.9.34",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] 1.9.34 rolled back 14 Dec 2026 (live is 1.9.32, version 5043e50c). Migration 0040_idem stays applied. Find why the phone showed no styling before redeploying.",
     "[main] 1.9.34 deploy 14 Dec 2026: migration 0040_idem applied first, backup uns-app-20261214-1605-pre-1.9.34.sql on E:. Includes 1.9.33. To do: check on mobile data.",
     "[main] 1.9.33 built (12 Dec 2026), not deployed. No migration. Back up the database to E: first, then deploy.",
     "[main] 1.9.32 is LIVE (11 Dec 2026, version 5043e50c, migration 0039_headlines applied, backup uns-app-20261211-1553-pre-1.9.32.sql on E:). Deployed by HQ with Tabish's yes. To do: add your headline in My account, and each client's photo and headline on their client card.",
@@ -40,7 +41,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.34 (the 1.9.33 approval box plus the slow-network work) is being deployed 14 Dec 2026 with Tabish's yes, for him to check on mobile data.",
+  "right_now": "1.9.32 is live again. 1.9.34 was deployed 14 Dec and rolled back the same day: Tabish's phone showed the app with no styling. Cause not found yet (works in a local Chrome upgrade test).",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
