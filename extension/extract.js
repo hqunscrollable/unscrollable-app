@@ -25,9 +25,11 @@
     if (!hostOk(href)) return null;
     var path = String(href).replace(/^https:\/\/www\.linkedin\.com/, '');
     if (/^\/analytics\/post-summary\//.test(path)) return 'analytics';
+    if (/^\/analytics\/post-performance\//.test(path)) return 'performance';
     if (/^\/in\/[^/?#]+\/recent-activity\//.test(path)) return 'activity';
     return null;
   }
+  function isLoadMore(text) { return /^load more$/i.test(String(text || '').replace(/\s+/g, ' ').trim()); }
   function analyticsPostUrl(href) { var r = postIdFrom(String(href || '')); return r ? postUrl(r) : null; }
   function profileOf(href) {
     if (typeof href !== 'string') return null;
@@ -97,5 +99,5 @@
   /* the whole post, with its long text opened first */
   function readFull(el) { return openMore(el).then(function () { return readPost(el); }); }
   W.UNSExtract = { postIdFrom: postIdFrom, postUrl: postUrl, isPostImage: isPostImage, cleanText: cleanText, findPosts: findPosts, readPost: readPost, readFull: readFull,
-    isLikeButton: isLikeButton, isRepostButton: isRepostButton, pageKind: pageKind, analyticsPostUrl: analyticsPostUrl, profileOf: profileOf };
+    isLikeButton: isLikeButton, isRepostButton: isRepostButton, pageKind: pageKind, isLoadMore: isLoadMore, analyticsPostUrl: analyticsPostUrl, profileOf: profileOf };
 })();

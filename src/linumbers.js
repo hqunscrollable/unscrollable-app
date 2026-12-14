@@ -2,6 +2,7 @@
 // The Save to UNS button sends the page text as Chrome shows it; the reading lives here, on our side, so a change on
 // LinkedIn's page is fixed in the app without a new button. Pure functions, unit tested. Nothing in the text is trusted.
 
+import { postIdsOf } from './liexport.js';
 export const PAGE_MAX = 40000;          // a real page is about 3 KB of text
 const NUM_MAX = 1e9;
 const NOT_PAGE = 'This is not a LinkedIn Post analytics page. Open the post, then View analytics.';
@@ -78,4 +79,34 @@ export function profileSlug(u) {
   let s; try { s = decodeURIComponent(m[1]); } catch { return null; }
   s = s.toLowerCase();
   return /^[\p{L}\p{N}_-]+$/u.test(s) ? s : null;
+}
+
+// ---- 1.9.37: the table on the "Post performance" page (linkedin.com/analytics/post-performance/): one row per post.
+// The button sends the column names and, per row, the post link and the cell texts. We match columns by name, so a
+// reordered or extra column changes nothing. A dash or empty cell is no number: it is never saved as zero.
+export const TABLE_ROWS_MAX = 50, TABLE_COLS_MAX = 40;
+const COLS = new Map([['impressions', 'impressions'], ['members reached', 'members_reached'], ['profile viewers', 'profile_views'], ['followers gained', 'followers_gained'],
+  ['reactions', 'reactions'], ['comments', 'comments'], ['reposts', 'reposts'], ['saves', 'saves'], ['sends', 'sends']]);
+const NOT_TABLE = 'This is not the LinkedIn Post performance table. Open Content analytics, then Show all posts.';
+/** { err } or { rows: [{ url, numbers }], bad, empty }: bad = rows with no usable post link, empty = rows with no number. */
+export function readLiTable(head, rows) {
+  if (!Array.isArray(head) || !Array.isArray(rows) || head.length > TABLE_COLS_MAX) return { err: NOT_TABLE };
+  if (rows.length > TABLE_ROWS_MAX) return { err: 'Too many posts in one go. The button sends ' + TABLE_ROWS_MAX + ' at a time.' };
+  const at = new Map();   // column index -> our name
+  head.forEach((h, i) => {
+    if (typeof h !== 'string' || h.length > 120) return;
+    const name = COLS.get(h.replace(/\s+/g, ' ').trim().toLowerCase());
+    if (name && ![...at.values()].includes(name)) at.set(i, name);
+  });
+  if (!at.size) return { err: NOT_TABLE };
+  const out = []; let bad = 0, empty = 0;
+  for (const r of rows) {
+    if (!r || typeof r !== 'object' || typeof r.url !== 'string' || !Array.isArray(r.cells) || r.cells.length > TABLE_COLS_MAX
+      || r.url.length > 500 || !/^https:\/\/www\.linkedin\.com\//.test(r.url) || !postIdsOf(r.url).length) { bad++; continue; }
+    const numbers = Object.fromEntries(PAGE_KEYS.map((k) => [k, null]));
+    for (const [i, name] of at) { const c = r.cells[i]; numbers[name] = typeof c === 'string' && c.length <= 20 ? whole(c) : null; }
+    if (PAGE_KEYS.every((k) => numbers[k] === null)) { empty++; continue; }
+    out.push({ url: r.url, numbers });
+  }
+  return { rows: out, bad, empty };
 }

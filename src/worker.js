@@ -21,7 +21,7 @@ import { REPORT_MAX_BYTES, REPORT_MAX_PER_CLIENT, isPdf, cleanTitle, cleanPeriod
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem, keepDraft } from './delivery.js';
 import { isFullerText, cleanSave, guessWhose, isSaveKey, idTimes, isTwin } from './savepost.js';
-import { readLiPage, profileSlug, PAGE_MAX } from './linumbers.js';   // 1.9.27
+import { readLiPage, readLiTable, profileSlug, PAGE_MAX } from './linumbers.js';   // 1.9.27
 import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, whatsappLink, SUGGEST_PER_DAY } from './clientspace.js';
 import { cleanInspEdit } from './inspiration.js';
 import { cleanTakeaway, typeResults } from './stats.js';
@@ -1105,6 +1105,7 @@ async function saveRoutes(env, req, api, method) {
   }
   if (api === '/save/linkedin' && method === 'POST') return saveLinkedIn(env, user, req);
   if (api === '/save/numbers' && method === 'POST') return saveNumbers(env, user, req);   // 1.9.27
+  if (api === '/save/numbers-bulk' && method === 'POST') return saveNumbersBulk(env, user, req);   // 1.9.37
   if (api === '/save/inspiration' && method === 'POST') return saveInspiration(env, user, req);
   if ((m = api.match(/^\/save\/inspiration\/([\w]+)\/image$/)) && method === 'POST') return inspImage(env, user, m[1], req);
   if ((m = api.match(/^\/save\/linkedin\/([\w]+)\/image$/)) && method === 'POST') {
@@ -1183,6 +1184,33 @@ async function saveNumbers(env, user, req) {
   ]);
   await log(env, user.login_id, 'post_stats_page', 'post', cur.id);
   return json({ post_id: cur.id, created, whose: cur.client_id ? { client_id: cur.client_id } : { for_founder: cur.for_founder }, numbers: pg.numbers });
+}
+/** 1.9.37: the whole table of LinkedIn's Post performance page, one row per post, from the button. Each row finds its post by
+    its link. A post that is not in UNS is counted and never made (the table holds no full text); one not live is left alone.
+    Only the numbers the row has are changed, and each saving is a reading, the same as the single page. */
+async function saveNumbersBulk(env, user, req) {
+  const b = await readJson(req);
+  const t = readLiTable(b.head, b.rows); if (t.err) return bad(t.err);
+  const found = new Map(); let notFound = 0;
+  for (const r of t.rows) {
+    const p = await postByLinkedIn(env, r.url);
+    if (!p) { notFound++; continue; }
+    found.set(p.id, r.numbers);   // the same post twice in one table: the last row wins
+  }
+  const ids = [...found.keys()], live = new Set();
+  if (ids.length) for (const x of (await env.DB.prepare('SELECT id, status FROM posts WHERE id IN (' + ids.map(() => '?').join(',') + ')').bind(...ids).all()).results) if (x.status === 'published') live.add(x.id);
+  const at = nowIso(), by = ownerOf(user), stmts = []; let updated = 0, notLive = 0;
+  for (const [pid, n] of found) {
+    if (!live.has(pid)) { notLive++; continue; }
+    const keys = Object.keys(n).filter((k) => n[k] !== null);
+    stmts.push(env.DB.prepare('INSERT INTO post_stats(post_id,' + keys.join(',') + ",source,updated_by,updated_at) VALUES (?," + keys.map(() => '?').join(',') + ",'page',?,?) ON CONFLICT(post_id) DO UPDATE SET "
+      + keys.map((k) => k + '=excluded.' + k).join(', ') + ", source='page', updated_by=excluded.updated_by, updated_at=excluded.updated_at").bind(pid, ...keys.map((k) => n[k]), by, at));
+    stmts.push(readingStmt(env, pid, 'page', by, at, Object.fromEntries(keys.map((k) => [k, n[k]]))));
+    updated++;
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+  if (updated) await log(env, user.login_id, 'post_stats_page_bulk', 'post', String(updated));
+  return json({ ok: true, updated, not_found: notFound, not_live: notLive, bad: t.bad, empty: t.empty });
 }
 /** 1.9.27: one saving of numbers, kept so growth shows. The same numbers as the last reading are not kept twice. */
 function readingStmt(env, pid, source, by, at, numbers) {

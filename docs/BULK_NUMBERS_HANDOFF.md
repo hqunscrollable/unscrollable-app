@@ -1,0 +1,19 @@
+# Bulk numbers button (1.9.37), work in progress, handed to UNS delivery
+
+Goal: one press on LinkedIn's Post performance page (linkedin.com/analytics/post-performance/) fills numbers for many posts already in UNS (Ali pulled 167).
+Tabish's decision: the button presses "Load more" itself until the table stops growing.
+
+## Done (committed locally, not pushed, not deployed)
+- `src/linumbers.js`: `readLiTable(head, rows)`, `TABLE_ROWS_MAX` (50). Columns matched by header name. Dash or empty cell is no number.
+- `src/worker.js`: `POST /app/api/save/numbers-bulk` (`saveNumbersBulk`). Finds each post by link, never makes posts, skips posts not live, one D1 batch, each saving is a reading.
+- `extension/extract.js`: `pageKind` returns `performance` for the page; `isLoadMore(text)`.
+- Tests written first: unit tests in `test/unit/linumbers.test.mjs` and `test/unit/extract.test.mjs` (pass, except the zip test until repack); `test/integration/bulk-numbers-api.mjs` (new).
+
+## Not done
+1. Run `node test/run.mjs bulk-numbers`. Last run before I stopped: 3 checks were failing, 2 of them my test bugs (already fixed in the file), result of the re-run unknown.
+2. `extension/content.js`: add `performanceBar` (kind `performance`): press Load more (find a button with `X.isLoadMore(text)`, wait about 1.2 s, stop after 3 presses with no new rows or 60 presses), read the `table`: head = `th` texts, rows = `{ url: X.analyticsPostUrl(row link href), cells: each td innerText clipped to 40 chars }`, send in chunks of 25 as message `bulknumbers`.
+3. `extension/background.js`: handle `bulknumbers` -> `call(s,'POST','/save/numbers-bulk',{head,rows})`; sum the counts.
+4. Extension 1.2.3 in manifest, update the version assertion in `test/unit/extract.test.mjs`, repack both zips (`node scripts/pack-extension.mjs` and `--store`).
+5. Release note in `public/app/js/releases.js` (1.9.37), `node scripts/build-assets.mjs`, sw.js V label to 1.9.37, full `node test/run.mjs`, security pass.
+6. Deploy only after Tabish says yes (backup first, no migration needed).
+Unverified: how many rows the real page holds after Load more; not tried on Ali's account.

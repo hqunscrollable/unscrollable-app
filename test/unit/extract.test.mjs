@@ -171,3 +171,11 @@ test('without an action row the buttons go to the end of the post on their own l
   assert.ok(!/position\s*=\s*'relative'/.test(place), 'the fallback must not make the post relative and float the buttons in its corner');
   assert.ok(/classList\.add\('inline'\); el\.appendChild\(box\)/.test(place), 'the fallback is the end of the post, inline');
 });
+
+test('the Post performance page (one row per post) is its own page kind, and its Load more button is found by its words', () => {
+  assert.equal(X.pageKind('https://www.linkedin.com/analytics/post-performance/'), 'performance');
+  assert.equal(X.pageKind('https://www.linkedin.com/analytics/post-performance/?timeRange=past_365_days'), 'performance');
+  assert.equal(X.pageKind('https://evil.example/analytics/post-performance/'), null);
+  assert.equal(X.isLoadMore('Load more'), true); assert.equal(X.isLoadMore('  load more '), true);
+  assert.equal(X.isLoadMore('More'), false); assert.equal(X.isLoadMore('Show all posts'), false);
+});
