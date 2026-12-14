@@ -201,6 +201,11 @@ export function buildAuditPdf(doc, opts = {}) {
     p.ops.push(rgb(MUTED, 'rg') + ' BT /F1 8 Tf ' + f2(M + W - tw(pg, 8, false)) + ' ' + f2(FOOT - 13) + ' Td (' + pg + ') Tj ET');
   });
 
+  return assemblePdf(pages, 'Profile audit for ' + doc.person.name);
+}
+
+/** Pages of drawing operations to a PDF file. pages: [{ ops: [...], links: [{x,y,w,h,uri}] }]. Shared by the audit and the invoice. */
+export function assemblePdf(pages, title) {
   // objects: 1 catalog, 2 pages, 3 F1, 4 F2, 5 logo, then per page: page, content, annotations
   const jpeg = unb64(LOGO_JPEG_B64);
   const chunks = []; const offsets = []; let pos = 0;
@@ -224,8 +229,11 @@ export function buildAuditPdf(doc, opts = {}) {
   const xref = pos;
   let t = 'xref\n0 ' + (nObj + 1) + '\n0000000000 65535 f \n';
   for (let i = 1; i <= nObj; i++) t += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-  t += 'trailer\n<< /Size ' + (nObj + 1) + ' /Root 1 0 R /Info << /Title (' + esc('Profile audit for ' + doc.person.name) + ') /Producer (Unscrollable) >> >>\nstartxref\n' + xref + '\n%%EOF\n';
+  t += 'trailer\n<< /Size ' + (nObj + 1) + ' /Root 1 0 R /Info << /Title (' + esc(title) + ') /Producer (Unscrollable) >> >>\nstartxref\n' + xref + '\n%%EOF\n';
   put(t);
   const out = new Uint8Array(pos); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; }
   return out;
 }
+
+/** The small drawing kit the PDFs share. */
+export const PDFKIT = { PW, PH, M, HEAD, FOOT, BRAND, TINT, INK, MUTED, LINE, f2, esc, rgb, tw, wrapText };

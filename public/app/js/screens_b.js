@@ -156,14 +156,7 @@ U.acts.aubuild=function(){var g=function(i){return document.getElementById(i).va
 U.acts.aucopy=function(el){if(S.audit)U.copy(S.audit.out,el);};
 U.acts.aulog=function(){if(!S.audit){U.toast('Build the one-pager first.');return;}var l=S.leads.filter(function(x){return x.id===S.audit.lead;})[0];l.stage='audit';l.ball='them';U.logLead(l,'stage','Audit sent. Stage set to Audit sent.');U.save();U.toast('Logged on '+l.name+'.');};
 
-/* ---------- BILLING ---------- */
-U.screens.billing=function(){
-  var h=head('Billing','Proposals, invoices, and who paid. Locked until the payment path is decided.');
-  h+='<div class="banner warn">Blocked. No LLC, EIN, bank or Stripe yet, and no revenue recorded. This screen stays empty until the payment path is decided.</div>';
-  h+='<div class="card"><h3 style="margin-bottom:8px">Payment path, in order</h3>'+list([['Register the Wyoming LLC','Not started'],['Get the EIN (about 4 to 6 weeks for non-US owners)','Not started'],['Open the bank account','Not started'],['Stripe or Wise for client payments','Not started']].map(function(r){return it(r[0],'',pill(r[1],'mut'));}))+'</div>';
-  h+='<div class="grid g2"><div class="card"><h3>Proposals</h3><div class="empty" style="margin-top:8px">No proposals yet. Proposals from PROPOSALS_LOG.md move here later.</div></div><div class="card"><h3>Invoices</h3><div class="empty" style="margin-top:8px">No invoices. First client invoice is the first row.</div></div></div>';
-  return '<div class="stack">'+h+'</div>';
-};
+/* ---------- BILLING: the real screen is public/app/js/billing.js (1.9.36); the demo one is gone ---------- */
 
 /* ---------- STATS ---------- */
 U.screens.stats=function(){
