@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.34', date: '14 Dec 2026', title: 'Works on slow mobile data',
+    what: 'The app opens on far less data, keeps what it showed last on the phone, and keeps edits you make with no signal until the signal is back. It also sends less each time: a list that has not changed costs almost nothing.',
+    does: 'Open the app on mobile data. After one visit Clients, Calendar, Posts, Pillars, Inspiration, Intake and Analytics open with their saved copy, and a grey button says how old it is. Edit a client, a task or a post with no signal: a black button says how many are waiting, and they send by themselves when the signal returns. Tasks you finished over 30 days ago are no longer loaded (the Tasks screen says how many).',
+    friction: 'No blank screens or lost edits on a bad connection, and far less waiting on slow data.',
+    where: 'Everywhere. Look for the grey Showing the copy saved button and the black waiting to send button.' },
   { v: '1.9.33', date: '12 Dec 2026', title: 'Tell the client an approval is ready, and add a file when you add it',
     what: 'An approval item (an About text, an email signature, a PDF) now has a Tell the client it is ready box once it is sent: the message, a Copy button, Send by WhatsApp and Send by email. When you add an item you can add its image or PDF in the same step.',
     does: 'In Clients, open a client, Approvals. Add something for approval, pick the file if there is one, Add as a draft, then Send to the client. A box appears with the message. Copy it, send it by WhatsApp, or press Send by email (it goes to the sign-in email you gave them). The link opens their own sign-in page.',
