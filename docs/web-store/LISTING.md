@@ -64,8 +64,8 @@ Save a LinkedIn post (text, author, link, images, or its analytics numbers) that
 
 ## Things to do before submitting
 
-1. Deploy the app so https://unscrollable.studio/privacy shows the new "The Save to UNS Chrome extension" section. (Edited in `public\privacy.html`, committed but not deployed.)
-2. Screenshots: at least 1, best 3, size 1280x800 or 640x400. They must not show other people's real posts or private data. Make them from the app's demo data or from Tabish's own posts. I could not capture LinkedIn here (the browser blocks screenshots there), so these still need to be made.
+1. DONE: the privacy page section is live at https://unscrollable.studio/privacy (deployed with 1.9.36, checked 15 Dec 2026).
+2. Screenshots (1280x800, nothing of other people's). Screenshot 1 is made: `docs\web-store\screenshots\1-settings-1280x800.png` (the settings box). Screenshots 2 and 3 need Tabish: on his own LinkedIn, open one of HIS OWN posts, so the two buttons show under it, and take a 1280x800 screenshot (Windows: Win+Shift+S, or resize the window first). Then one of the same post saved in the UNS app (Inspiration or Posts). Blur names if any other person shows. I cannot capture LinkedIn myself.
 3. A small promo tile (440x280) is optional for a private listing.
 4. Test the store build once: unzip `save-to-uns-store.zip`, in Chrome open chrome://extensions, turn on Developer mode, Load unpacked, pick the folder. Confirm the buttons show on LinkedIn and Save works.
 
