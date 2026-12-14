@@ -15,7 +15,6 @@
   document.getElementById('markslot').innerHTML = U.MARK;
   document.getElementById('verTxt').textContent = 'v' + (window.UNS_V || '') + '';
 
-  /* ---------- helpers ---------- */
   var STAGES = [['sent', 'Connection sent'], ['accepted', 'Connection accepted'], ['comment', 'First comment'], ['dm', 'DM started'], ['guide', 'Guide sent'], ['audit', 'Audit offered or sent'], ['pitched', 'Call pitched (old)'], ['booked', 'Call booked'], ['away', 'Away']];
   var LISTS = [['icp', 'ICP'], ['any', 'Any industry']];
   var AWAY = ['no reply', 'not ICP', 'no budget', 'timing', 'other'];
@@ -37,11 +36,10 @@
     return list.map(function (x) { var val = Array.isArray(x) ? x[0] : x, l = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(val) + '"' + (val === v ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('');
   }
   function head(t, sub, actions) { return '<div class="head"><div><h1>' + esc(t) + '</h1>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div><div class="row">' + (actions || '') + '</div></div>'; }
-  function api(method, path, body, raw, headers) {   /* U.api comes with the later batch */
+  function api(method, path, body, raw, headers) {
     var go = function () { return U.api(method, path, body, raw, headers); };
     return U.api ? go() : new Promise(function (res) { var t = setInterval(function () { if (U.api) { clearInterval(t); res(go()); } }, 100); });
   }
-  /* fresh: skip the phone's saved copy and wait for the network (1.9.32, after a slow start) */
   function reload(fresh) {
     var p = fresh === true ? api('GET', '/data', undefined, undefined, { 'x-uns-fresh': '1' }) : api('GET', '/data');
     return p.then(apply);
@@ -55,7 +53,6 @@
   }
   function val(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
 
-  /* ---------- funnel logic ---------- */
   function funnelDay(l) { return l.funnel_start ? dd(L.today, l.funnel_start) + 1 : 1; }
   function sinceSent(l) { return l.sent_at ? dd(L.today, l.sent_at) : 0; }
   function engageNum(l) {
@@ -93,7 +90,6 @@
   U.liveDue = function () { return queue(ME.name).length + engageList(ME.name).length; };
   U.watchDue = function () { return watchLeft(ME.name); };
 
-  /* ---------- demo banner ---------- */
   U.banner = function () {
     if (S.door === 'back' && U.isLive(S.route)) return '';
     return '<div class="banner warn" style="margin-bottom:12px"><b>Demo screen.</b> The clients and numbers here are examples, not real. Nothing on this screen is saved to the server.</div>';
@@ -126,7 +122,6 @@
     return '<div class="drawer-bg" data-act="lclose"></div><aside class="drawer" role="dialog" aria-label="Lead details"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3>Lead</h3><button type="button" class="btn sm" data-act="lclose">Close (Esc)</button></div>' + leadCard(ol, { owner: true, drawer: true }) + sameCo(ol) + '</aside>';
   }
 
-  /* ---------- profile photos ---------- */
   function hue(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
   function inits(n) { var p = String(n || '?').trim().split(/\s+/), a = p[0] ? p[0].charAt(0) : '?', b = p.length > 1 ? p[p.length - 1].charAt(0) : ''; return (a + b).toUpperCase(); }
   function touchy() { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); }
@@ -146,7 +141,6 @@
       + '<div style="min-width:0"><div style="color:#F3F5FA;font-weight:600;overflow-wrap:anywhere">' + esc(ME.name) + '</div><div>Signed in' + (ME.is_dev ? ', admin' : '') + '</div></div></div>';
   };
 
-  /* ---------- lead card ---------- */
   function leadCard(l, opt) {
     opt = opt || {};
     var d = funnelDay(l), w = when(l.next_due), sug = suggest(l);
@@ -186,7 +180,6 @@
       + '<div class="row"><button type="button" class="btn pri sm" data-act="ldetsave" data-id="' + id + '">Save details</button></div></div></div>';
   }
 
-  /* ---------- FOLLOW-UPS ---------- */
   U.screens.followups = function () {
     var who = S.ui.fuWho || ME.name, fl = S.ui.fuList || 'all', q = queue(who).filter(function (l) { return fl === 'all' || (l.list || 'icp') === fl; });
     var shown = fl === 'all' ? q.filter(function (l) { return (l.list || 'icp') === 'icp'; }).slice(0, 5).concat(q.filter(function (l) { return l.list === 'any'; }).slice(0, 5)) : q.slice(0, 5);
@@ -203,7 +196,6 @@
     return '<div class="stack">' + h + drawer() + '</div>';
   };
 
-  /* ---------- LEADS ---------- */
   function addLeadForm(lf) {
     return '<div class="card"><h3 style="margin-bottom:8px">Add a lead</h3><div class="stack" style="gap:10px"><div class="row">'
         + '<label class="f" style="flex:1;min-width:180px">Name<input id="a_name"></label><label class="f" style="flex:1;min-width:180px">Company<input id="a_co"></label>'
@@ -289,7 +281,6 @@
     return '<div class="stack">' + h + drawer() + '</div>';
   };
 
-  /* ---------- TASKS (design ported from the Unscrollable Tasks artifact) ---------- */
   var T_AREAS = ['Setup', 'Brand', 'Sales', 'Content', 'Systems', 'Delivery', 'Other'];
   var T_PRI = [['high', 'High'], ['normal', 'Normal'], ['low', 'Low']];
   function tchip(t, c) { return '<span class="tk-chip' + (c ? ' ' + c : '') + '">' + (OPH[t] ? oav(t) : '') + esc(t) + '</span>'; }
@@ -380,7 +371,6 @@
       + out + '</div>';
   };
 
-  /* ---------- TODAY (replaces Home and Follow-ups) ---------- */
   function isoMs(iso) { var s = String(iso || ''); if (!s) return NaN; if (s.indexOf('T') < 0) s = s.replace(' ', 'T'); if (!/Z|[+-]\d\d:?\d\d$/.test(s)) s += 'Z'; return Date.parse(s); }
   function dayOf(iso) { var ms = isoMs(iso); if (isNaN(ms)) return ''; try { return new Date(ms).toLocaleDateString('en-CA', { timeZone: L.tz || 'Asia/Karachi' }); } catch (e) { return ''; } }
   function doneToday(l) { return dayOf(l.last_action_at) === L.today; }
@@ -398,7 +388,6 @@
       + (shown.length ? '<div class="list">' + shown.map(function (l) { return tRow(l, false); }).join('') + '</div>' : '<div class="empty">Nothing due in this list.</div>')
       + (dn.length ? '<div class="list" style="margin-top:4px">' + dn.map(function (l) { return tRow(l, true); }).join('') + '</div>' : '') + '</section>';
   }
-  /* ---------- what's new ---------- */
   function rel() { return window.UNS_RELEASES || []; }   // 1.9.34: releases.js loads after the app opens, so read it when needed
   function relUnseen() { var REL = rel(); return REL.length && ME.seen_release !== REL[0].v; }
   function relSeen() { var REL = rel(); if (!REL.length || ME.seen_release === REL[0].v) return; ME.seen_release = REL[0].v; api('POST', '/me/seen', { v: REL[0].v }).catch(function () {}); }
@@ -481,7 +470,6 @@
   };
   U.screens.followups = U.screens.home;
 
-  /* ---------- LinkedIn (1.9.3): connect, status, sign-in switch, disconnect ---------- */
   function liDay(iso) { var d = iso ? new Date(String(iso)) : null; if (!d || isNaN(d.getTime())) return ''; var p = function (n) { return (n < 10 ? '0' : '') + n; }; return fmt(d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())) + ' ' + d.getFullYear(); }   // 1.9.4: the viewer's own day
   // Status lines for a connection, shared with Clients. s comes from the API and never holds the token.
   U.liStatus = function (s) {
@@ -506,7 +494,6 @@
     });
   }
   U.liGo = liGo;
-  /* ---- 1.9.10: Save to UNS, the Chrome button. Make a key here, paste it into the button once. ---- */
   function saveCard() {
     var s = S.ui.sk;
     if (s === undefined) { S.ui.sk = null; api('GET', '/save-keys').then(function (j) { S.ui.sk = j.keys || []; U.render(); }).catch(function () { S.ui.sk = []; U.render(); }); }
@@ -540,7 +527,6 @@
     return h + '</div></div>';
   }
 
-  /* ---------- MY ACCOUNT ---------- */
   U.screens.account = function () {
     var h = head('My account', 'Signed in as ' + esc(ME.name) + ' (' + esc(ME.login_id) + ').');
     h += '<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Your photo</h3><div class="row" style="gap:14px;align-items:center;flex-wrap:wrap"><span class="avbig">' + av('user', { id: ME.id, name: ME.name, avatar_v: ME.avatar_v }) + '</span><div class="stack" style="gap:8px;flex:1 1 220px"><div class="sm">Shows in the menu, and on your posts in the LinkedIn preview. If you add no photo, you get coloured initials.</div><div class="row" style="gap:8px"><button type="button" class="btn" data-act="photo" data-kind="user" data-id="' + esc(ME.id) + '">' + (ME.avatar_v ? 'Change photo' : 'Add photo') + '</button>' + (ME.avatar_v ? '<button type="button" class="btn" data-act="photodel">Remove</button>' : '') + '</div></div></div>'
@@ -563,7 +549,6 @@
     return '<div class="stack">' + h + '</div>';
   };
 
-  /* ---------- DEVELOPER (Tabish only) ---------- */
   var DEV = null, PPL = null;
   U.screens.developer = function () {
     var h = head('Developer', 'Tabish only. Health, access and the activity log.');
@@ -592,7 +577,6 @@
     return '<div class="stack">' + h + '</div>';
   };
 
-  /* ---------- WATCHLIST: people we comment on every day ---------- */
   var W_KIND = [['outlier', 'Outlier'], ['icp', 'ICP'], ['other', 'Other']];
   function wtarget() { return parseInt((L.settings || {}).watch_target, 10) || 25; }
   function wdone(who) { var n = 0; (L.watch_comments || []).forEach(function (c) { if (c.day === L.today && c.by === who) n++; }); return n; }
@@ -683,7 +667,6 @@
     return '<div class="stack">' + h + '</div>';
   }
 
-  /* ---------- actions ---------- */
   var A = U.acts;
   A.signout = function () { api('POST', '/logout', {}).then(function () { location.replace('/app/login.html'); }).catch(function () { location.replace('/app/login.html'); }); };
   A.wtab = function (el) { S.ui.wtab = el.getAttribute('data-id'); U.render(); };
@@ -707,7 +690,6 @@
       var e = document.getElementById('w_paste'); if (e) e.value = ''; return reload();
     }).catch(function (e) { U.toast('<b>Not added.</b> ' + esc(e.message)); });
   };
-  /* ---- photos ---- */
   function photosMissing() {
     return (L.watch || []).filter(function (w) { return w.active && !w.avatar_v && !w.avatar_try; }).map(function (w) { return ['watch', w.id]; })
       .concat(L.leads.filter(function (l) { return l.profile_url && !l.avatar_v && !l.avatar_try; }).map(function (l) { return ['lead', l.id]; }));

@@ -2,7 +2,7 @@
    saved data and the app page for a bad connection. Hashes come from scripts/build-assets.mjs (npm run deploy runs it). */
 var V = 'uns-shell-1.9.33';   // release label only
 /* BUILD:START (written by scripts/build-assets.mjs, do not edit by hand) */
-var BUILD = '01f2196d';
+var BUILD = '569a78c6';
 var FILES = {
   '/app/app.css': 'c43834eb',
   '/app/early.js': 'c22864ec',
@@ -12,7 +12,7 @@ var FILES = {
   '/app/icon-192.png': '2fb989f4',
   '/app/js/analytics.js': 'acc26f35',
   '/app/js/anview.js': '08a13c53',
-  '/app/js/api.js': 'db0e9719',
+  '/app/js/api.js': '1cc754a2',
   '/app/js/boot.js': '7a8b01a3',
   '/app/js/build.js': '05469a66',
   '/app/js/calendar.js': '5a8a5ae3',
@@ -30,7 +30,7 @@ var FILES = {
   '/app/js/inspire.js': '3d170039',
   '/app/js/insview.js': '56b247f3',
   '/app/js/intake.js': '481bcf54',
-  '/app/js/live.js': '1e99966a',
+  '/app/js/live.js': '69622c57',
   '/app/js/mobile.js': '1ebb1496',
   '/app/js/outbox.js': 'bb612258',
   '/app/js/phone.js': 'fa33749f',
@@ -61,7 +61,7 @@ var CORE = [
 /* BUILD:END */
 var FILES_CACHE = 'uns-files', DATA_CACHE = 'uns-data', HASH_KEY = '/__uns_hashes';
 var DATA = ['/app/api/me', '/app/api/data'];
-/* Stage 2: saved list calls. Nothing with a link, token or secret may be added. */
+/* saved list calls: never add anything with a link or secret */
 var API_READ = /^\/app\/api\/(clients|calendar|delivery|inspiration|intake|pillars|analytics)$/;
 var WAIT = self.UNS_SW_WAIT || 3000;
 
@@ -136,22 +136,32 @@ function warm() {
 }
 self.addEventListener('message', function (e) { if (e.data === 'warm' && e.waitUntil) e.waitUntil(warm()); });
 
+function put(saveAs, body, ct, tag) {
+  var h = { 'content-type': ct || 'application/json', 'x-uns-at': String(Date.now()) }; if (tag) h['x-uns-etag'] = tag;
+  caches.open(DATA_CACHE).then(function (c) { c.put(saveAs, new Response(body, { status: 200, headers: h })); }).catch(function () {});
+}
 function keep(saveAs, res) {
-  if (res && res.ok && !res.redirected && res.type === 'basic') {
-    var ct = (res.headers && res.headers.get && res.headers.get('content-type')) || 'application/json';
-    var copy = new Response(res.clone().body, { status: res.status, headers: { 'content-type': ct, 'x-uns-at': String(Date.now()) } });
-    caches.open(DATA_CACHE).then(function (c) { c.put(saveAs, copy); }).catch(function () {});   // saveAs may be a path such as '/app/'
-  } else if (res && res.status === 401) {
-    caches.delete(DATA_CACHE).catch(function () {});
-  }
+  if (res && res.ok && !res.redirected && res.type === 'basic') put(saveAs, res.clone().body, res.headers.get('content-type'), res.headers.get('etag'));
+  else if (res && res.status === 401) caches.delete(DATA_CACHE).catch(function () {});
   return res;
 }
+function netRead(req, saveAs, hit) {
+  var tag = hit && hit.headers.get('x-uns-etag'), r = req;
+  if (tag && req.headers.forEach) { var h = {}; req.headers.forEach(function (v, k) { h[k] = v; }); h['if-none-match'] = tag; r = new Request(req.url, { headers: h, credentials: 'same-origin' }); }
+  return fetch(r).then(function (res) {
+    if (!(tag && res.status === 304)) return keep(saveAs, res);
+    var ct = hit.headers.get('content-type'); put(saveAs, hit.clone().body, ct, tag);
+    return new Response(hit.clone().body, { status: 200, headers: { 'content-type': ct } });
+  });
+}
+function saved(saveAs) { return caches.open(DATA_CACHE).then(function (c) { return c.match(saveAs); }); }
 
 function race(req, saveAs, ms) {
-  var net = fetch(req).then(function (res) { return keep(saveAs, res); });
-  return caches.open(DATA_CACHE).then(function (c) { return c.match(saveAs); }).then(function (hit) {
+  return saved(saveAs).then(function (hit) {
+    var net = netRead(req, saveAs, hit);
     if (!hit) return net.catch(function () { return offline(); });
-    var marked = function () { var h = { 'content-type': (hit.headers && hit.headers.get && hit.headers.get('content-type')) || 'application/json', 'x-uns-saved': '1' }, at = hit.headers && hit.headers.get && hit.headers.get('x-uns-at'); if (at) h['x-uns-at'] = at; return new Response(hit.body, { status: hit.status, headers: h }); };
+    var old = hit.clone();
+    var marked = function () { var h = { 'content-type': (old.headers && old.headers.get && old.headers.get('content-type')) || 'application/json', 'x-uns-saved': '1' }, at = old.headers && old.headers.get && old.headers.get('x-uns-at'); if (at) h['x-uns-at'] = at; return new Response(old.body, { status: old.status, headers: h }); };
     return new Promise(function (resolve) {
       var done = false, t = setTimeout(function () { if (!done) { done = true; resolve(marked()); } }, ms);
       net.then(function (res) { if (!done) { done = true; clearTimeout(t); resolve(res); } }, function () { if (!done) { done = true; clearTimeout(t); resolve(marked()); } });
@@ -183,7 +193,7 @@ self.addEventListener('fetch', function (e) {
   if (url.pathname.indexOf('/app/api/') === 0 && DATA.indexOf(url.pathname) < 0 && !API_READ.test(url.pathname)) return;
   if (url.pathname === '/app/sw.js' || url.pathname.indexOf('/app/login') === 0 || url.pathname.indexOf('/app/forgot') === 0 || url.pathname.indexOf('/app/reset') === 0 || url.pathname.indexOf('/app/r/') === 0 || url.pathname.indexOf('/app/c/') === 0 || url.pathname === '/app/c' || url.pathname.indexOf('/app/door') === 0 || url.pathname.indexOf('/app/review') === 0 || url.pathname.indexOf('/app/s/') === 0 || url.pathname.indexOf('/app/sign') === 0) return;
   var fresh = req.headers && req.headers.get && req.headers.get('x-uns-fresh') === '1';
-  if (DATA.indexOf(url.pathname) >= 0 || API_READ.test(url.pathname)) { e.respondWith(fresh ? fetch(req).then(function (res) { return keep(req, res); }) : race(req, req, WAIT)); return; }
+  if (DATA.indexOf(url.pathname) >= 0 || API_READ.test(url.pathname)) { e.respondWith(fresh ? saved(req).then(function (hit) { return netRead(req, req, hit); }) : race(req, req, WAIT)); return; }
   if (req.mode === 'navigate') { e.respondWith(race(req, '/app/', WAIT)); return; }
   if (FILES[url.pathname] && !url.search) { e.respondWith(fileResponse(url.pathname)); return; }
   /* anything else under /app (viewers, vendor files, the manifest) goes straight to the network */

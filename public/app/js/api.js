@@ -1,8 +1,4 @@
-/* One data layer for every screen (slow-network plan, Stage 2).
-   U.api(method, path, body, raw, headers): a time limit, reads tried again with growing waits, one copy of the error text.
-   When the service worker answers a read with its saved copy (x-uns-saved) the screen draws it at once, a small button says how old it is,
-   and a fresh read follows in the background; when it arrives the page hears 'uns-fresh' and the screen reloads itself.
-   Saves are never repeated here: the outbox (outbox.js) owns that. Nothing from the server is put into HTML here. */
+/* One data layer for every screen (docs/SLOW_NETWORK_PLAN.md, Stage 2). */
 (function () {
   'use strict';
   var W = window, U = W.U, d = W.document;
@@ -14,7 +10,6 @@
   function goodPath(p) { return typeof p === 'string' && /^\/(?!\/)/.test(p) && !/\.\.|\\|%2e/i.test(p); }
   function gateway(s) { return s === 502 || s === 503 || s === 504; }
 
-  /* one try: the answer and its JSON, cut at the time limit (a hung mobile connection never answers) */
   function once(url, init, limit) {
     var ac = new AbortController(), t = tm(function () { ac.abort(); }, limit || TIMEOUT);
     init.signal = ac.signal;
@@ -53,10 +48,9 @@
     pill.textContent = U.apiSavedText(Date.now());
   }
 
-  /* a fresh read in the background, after a saved copy was shown. A few tries with growing waits, then the saved mark stays. */
   function chase(path, now) {
     if (chasing[path] && !now) return;
-    var mine = chasing[path] = {}, i = 0;   // a newer chase for the same path (the line came back) replaces an older one
+    var mine = chasing[path] = {}, i = 0;
     (function next() {
       if (chasing[path] !== mine) return;
       var wait = now ? 0 : FRESH[i];
@@ -73,7 +67,6 @@
       }, wait);
     })();
   }
-  /* the line came back: fetch fresh copies of everything still showing a saved one */
   function again() { for (var k in saved) chase(k, true); }
   if (W.addEventListener) { W.addEventListener('online', again); }
 

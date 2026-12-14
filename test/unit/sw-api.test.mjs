@@ -132,3 +132,65 @@ test('sw.js asks the page for nothing and holds no list of private paths in the 
   assert.match(SRC, /API_READ\s*=\s*\//);
   assert.doesNotMatch(SRC, /—/);
 });
+
+/* ---------- Stage 4: conditional reads ---------- */
+const etagged = (body, tag) => () => Promise.resolve(new Res(body, { headers: { etag: tag } }));
+function worldReq(net, o) { return world((k, r) => { const h = {}; if (r && r.headers && r.headers.forEach) r.headers.forEach((v, kk) => { h[kk] = v; }); return net(k, h, r); }, o); }
+
+test('the content tag is kept with the saved copy, and the next read presents it', async () => {
+  const seen = [];
+  let tag = 'W/"aaaaaaaaaaaaaaaa"';
+  const w = worldReq((k, h) => { seen.push(h['if-none-match'] || null); return Promise.resolve(new Res('{"v":1}', { headers: { etag: tag } })); });
+  await w.go('/app/api/clients', { headers: { 'x-uns': '1' } }); await sleep(10);
+  await w.go('/app/api/clients', { headers: { 'x-uns': '1' } });
+  assert.deepEqual(seen, [null, 'W/"aaaaaaaaaaaaaaaa"']);
+});
+
+test('a 304 answers with the saved copy as fresh data (not marked saved) and renews its time', async () => {
+  let n = 0;
+  const w = worldReq((k, h) => (++n === 1 ? Promise.resolve(new Res('{"v":1}', { headers: { etag: 'W/"t1"' } })) : Promise.resolve(new Res('', { status: 304, headers: { etag: 'W/"t1"' } }))));
+  await w.go('/app/api/data', { headers: { 'x-uns': '1' } }); await sleep(10);
+  const at1 = Number(w.store('uns-data').get('/app/api/data').headers.get('x-uns-at')); await sleep(20);
+  const r = await w.go('/app/api/data', { headers: { 'x-uns': '1' } });
+  assert.equal(r.status, 200); assert.equal(await r.text(), '{"v":1}'); assert.notEqual(r.headers.get('x-uns-saved'), '1');
+  await sleep(10);
+  const kept = w.store('uns-data').get('/app/api/data');
+  assert.equal(await kept.text(), '{"v":1}'); assert.ok(Number(kept.headers.get('x-uns-at')) > at1, 'age renewed'); assert.equal(kept.headers.get('x-uns-etag') || kept.headers.get('etag'), 'W/"t1"');
+});
+
+test('a changed answer (200) replaces the saved copy and its tag', async () => {
+  let n = 0;
+  const w = worldReq((k, h) => Promise.resolve(new Res('{"v":' + (++n) + '}', { headers: { etag: 'W/"t' + n + '"' } })));
+  await w.go('/app/api/clients', {}); await sleep(10);
+  const r = await w.go('/app/api/clients', {}); assert.equal(await r.text(), '{"v":2}'); await sleep(10);
+  assert.equal(await w.store('uns-data').get('/app/api/clients').text(), '{"v":2}');
+});
+
+test('the fresh read (x-uns-fresh) is conditional too, and a 304 there is fresh data', async () => {
+  const seen = []; let n = 0;
+  const w = worldReq((k, h) => { seen.push(h['if-none-match'] || null); return Promise.resolve(++n === 1 ? new Res('{"v":1}', { headers: { etag: 'W/"t1"' } }) : new Res('', { status: 304 })); });
+  await w.go('/app/api/pillars', {}); await sleep(10);
+  const r = await w.go('/app/api/pillars', { headers: { 'x-uns-fresh': '1' } });
+  assert.equal(await r.text(), '{"v":1}'); assert.equal(seen[1], 'W/"t1"');
+});
+
+test('no saved tag, no condition: a first visit sends a plain read, and a stray 304 is never trusted', async () => {
+  const seen = [];
+  const w = worldReq((k, h) => { seen.push(h['if-none-match'] || null); return Promise.resolve(new Res('', { status: 304 })); });
+  const r = await w.go('/app/api/delivery', {}); assert.equal(seen[0], null);
+  assert.notEqual(r.status, 200, 'a 304 with nothing saved is not turned into data');
+});
+
+test('a hung network still falls back to the saved copy, marked saved (the condition changes nothing here)', async () => {
+  let up = true; const w = worldReq((k) => (up ? Promise.resolve(new Res('{"v":1}', { headers: { etag: 'W/"t1"' } })) : never()));
+  await w.go('/app/api/clients', {}); await sleep(10); up = false;
+  const r = await w.go('/app/api/clients', {}); assert.equal(r.headers.get('x-uns-saved'), '1'); assert.equal(await r.text(), '{"v":1}');
+});
+
+test('a signed-out answer to a conditional read still erases everything', async () => {
+  let n = 0;
+  const w = worldReq(() => Promise.resolve(++n === 1 ? new Res('{"v":1}', { headers: { etag: 'W/"t1"' } }) : new Res('{"error":"Sign in"}', { status: 401 })));
+  await w.go('/app/api/clients', {}); await sleep(10);
+  const r = await w.go('/app/api/clients', {}); assert.equal(r.status, 401); await sleep(10);
+  assert.ok(!w.stores.has('uns-data') || w.store('uns-data').size === 0);
+});

@@ -4409,9 +4409,25 @@ async function withIdem(req, env, run, again) {
   return res;
 }
 
+/* Slow-network Stage 4: the daily list reads carry a tag of their content. A repeat read that presents the same tag gets an empty 304 instead
+   of the whole list. Only these exact GET paths; the tag is a hash of the answer, so it only ever matches the same person's same content. */
+const ETAG_PATHS = /^\/app\/api\/(me|data|clients|delivery|calendar|pillars|inspiration|intake|analytics)$/;
+async function withEtag(req, run) {
+  const res = await run();
+  if (req.method !== 'GET' || res.status !== 200 || !ETAG_PATHS.test(new URL(req.url).pathname)) return res;
+  const buf = await res.clone().arrayBuffer();
+  const d = await crypto.subtle.digest('SHA-256', buf);
+  const tag = 'W/"' + [...new Uint8Array(d)].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join('') + '"';
+  const sent = (req.headers.get('if-none-match') || '').split(',').map((x) => x.trim());
+  const out = sent.includes(tag) ? new Response(null, { status: 304, headers: res.headers }) : new Response(buf, { status: 200, headers: res.headers });
+  out.headers.set('etag', tag);
+  if (out.status === 304) { out.headers.delete('content-length'); out.headers.delete('content-type'); }
+  return out;
+}
+
 export default {
   async fetch(req, env, ctx) {
-    try { return await withIdem(req, env, () => route(req, env, ctx)); }
+    try { return await withEtag(req, () => withIdem(req, env, () => route(req, env, ctx))); }
     catch (e) {
       if (e instanceof HttpError) return bad(e.message, e.status);
       console.error('App error', redactPath(new URL(req.url).pathname), e && e.stack || e);   // shows in the Worker logs and in the local dev log
