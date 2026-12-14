@@ -465,11 +465,13 @@ const str = (v, n = 500) => (v == null ? null : String(v).slice(0, n));
 const dateOk = (v) => v == null || v === '' || isRealDate(v);
 
 async function allData(env, user) {
-  const [tasks, leads, radar, users] = await Promise.all([
-    env.DB.prepare('SELECT * FROM tasks ORDER BY done_at IS NOT NULL, due IS NULL, due').all(),
+  const cutoff = new Date(Date.now() - 30 * 864e5).toISOString();   // Stage 4: tasks finished over 30 days ago are not sent with every open
+  const [tasks, leads, radar, users, hidden] = await Promise.all([
+    env.DB.prepare("SELECT * FROM tasks WHERE NOT (status = 'done' AND done_at IS NOT NULL AND done_at < ?) ORDER BY done_at IS NOT NULL, due IS NULL, due").bind(cutoff).all(),
     env.DB.prepare('SELECT * FROM leads ORDER BY updated_at DESC').all(),
     env.DB.prepare('SELECT * FROM radar_items ORDER BY updated_at DESC').all(),
-    env.DB.prepare('SELECT name FROM users WHERE active = 1 ORDER BY name').all()
+    env.DB.prepare('SELECT name FROM users WHERE active = 1 ORDER BY name').all(),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM tasks WHERE status = 'done' AND done_at IS NOT NULL AND done_at < ?").bind(cutoff).first()
   ]);
   const flags = await env.DB.prepare('SELECT key, on_back FROM flags').all();
   const events = await env.DB.prepare(
@@ -481,7 +483,7 @@ async function allData(env, user) {
     env.DB.prepare('SELECT key, value FROM app_settings').all()
   ]);
   return json({
-    today: todayStr(), tz: TZ, me: ownerOf(user), is_dev: !!user.is_dev,
+    today: todayStr(), tz: TZ, me: ownerOf(user), is_dev: !!user.is_dev, tasks_hidden: (hidden && hidden.n) || 0,
     watch: watch.results, watch_comments: wcom.results,
     settings: Object.fromEntries(set.results.map(r => [r.key, r.value])),
     tasks: tasks.results.map(t => ({ ...t, checks: JSON.parse(t.checks), comments: JSON.parse(t.comments) })),

@@ -40,9 +40,12 @@
     var go = function () { return U.api(method, path, body, raw, headers); };
     return U.api ? go() : new Promise(function (res) { var t = setInterval(function () { if (U.api) { clearInterval(t); res(go()); } }, 100); });
   }
+  var flying = null, again = false, wantFresh = false;
   function reload(fresh) {
+    if (flying) { again = true; wantFresh = wantFresh || fresh === true; return flying; }
     var p = fresh === true ? api('GET', '/data', undefined, undefined, { 'x-uns-fresh': '1' }) : api('GET', '/data');
-    return p.then(apply);
+    var mine = p.then(apply).then(function () { if (!again) { flying = null; return; } var f = wantFresh; again = wantFresh = false; flying = null; return reload(f); }, function (e) { flying = null; again = wantFresh = false; throw e; });
+    flying = mine; return mine;
   }
   function apply(d) { L = d; U.live = d; window.UNS_DATA = d; applyFlags(); U.render(); }
   document.addEventListener('uns-fresh', function (e) { if (e.detail.path === '/data' && e.detail.data) apply(e.detail.data); });
@@ -340,9 +343,10 @@
     var late = open.filter(tlate), td = open.filter(function (t) { return t.due === L.today; }), rest = open.filter(function (t) { return !tlate(t) && t.due !== L.today; });
     var body = grp('Overdue', late, 'bad') + grp('Due today', td)
       + grp('Doing', rest.filter(function (t) { return t.status === 'doing'; })) + grp('To do', rest.filter(function (t) { return t.status === 'todo'; })) + grp('Blocked', rest.filter(function (t) { return t.status === 'blocked'; }), 'bad');
-    if (showDone) body += grp('Done', ts.filter(function (t) { return t.status === 'done'; }).sort(tsort));
+    if (showDone) body += grp('Done', ts.filter(function (t) { return t.status === 'done'; }).sort(tsort)) + oldNote();
     return '<div class="phone-leads">' + h + (body || '<div class="pcard pempty">Nothing open here.</div>') + '</div>';
   };
+  function oldNote() { var n = L.tasks_hidden || 0; return n ? '<p class="sm mut">' + n + ' finished task' + (n === 1 ? '' : 's') + ' older than 30 days not loaded.</p>' : ''; }
   U.screens.tasks = function () {
     if (window.matchMedia && matchMedia('(max-width:760px)').matches && (S.ui.tkView || 'list') === 'list') return U.phoneTasks();
     var view = S.ui.tkView || 'list', who = S.ui.tkWho || 'all', area = S.ui.tkArea || '', showDone = S.ui.tkDone === 'show';
@@ -353,6 +357,7 @@
         var g = ts.filter(function (t) { return t.status === st; }).sort(tsort); if (!g.length) return;
         out += '<section class="tk-group"><h2>' + esc(lab(T_ST, st)) + ' ' + g.length + '</h2>' + g.map(tcard).join('') + '</section>';
       });
+      if (showDone) out += oldNote();
       var hid = !showDone ? ts.filter(function (t) { return t.status === 'done'; }).length : 0;
       if (hid) out += '<p class="sm mut">' + hid + ' done task' + (hid === 1 ? '' : 's') + ' hidden. Change Done tasks to Show.</p>';
       if (!out) out = '<p class="empty">' + (ts.length ? 'Nothing open here. Everything in this view is done.' : 'No tasks yet. Add the first one above.') + '</p>';
