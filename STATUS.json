@@ -1,9 +1,10 @@
 {
   "updated": "2026-12-15",
   "live": "1.9.37",
-  "built": "1.9.37",
+  "built": "1.9.38",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] 1.9.38 Billing is MERGED into main locally (15 Dec 2026), not pushed, not deployed. Migration 0043_billing. Back up the database before deploying. To check after deploy: open Billing, set a plan on one client, make the invoice, mark it sent, open its link in a private window, record a payment, and open the client door to see the Your invoices card.",
     "[delivery] 1.9.37 is LIVE (15 Dec 2026, version 4ca34950, no migration, backups pre-formats, pre-stages and pre-1.9.37 on E:). To do: load the button 1.2.3 (chrome://extensions, Load unpacked, D:\\Unscrollable\\unscrollable-app\\extension), paste the key, and try Save all numbers to UNS on linkedin.com/analytics/post-performance/. Send Claude what the bar says.",
     "[delivery] Chrome Web Store: Save to UNS 1.2.3 is submitted (Private, Pending review, 15 Dec 2026). Watch the email on the Account tab. When approved add Ali and Mehak as testers. Every new version: raise version in extension/manifest.json, run pack-extension (both), upload the store zip, Publish. Files: docs/web-store/ (LISTING.md, PASTE-THIS.txt).",
     "[delivery] Left for Tabish to set by hand: 20 posts marked Text that have a wide picture or a GIF (Motion infographic, GIF, video cover or link: run node scripts/fix-formats.mjs to list them), and 6 posts with no funnel stage (PO-0041, 0058, 0085 test, 0112, 0165, 0225).",
@@ -45,8 +46,9 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.37 is live (15 Dec 2026, version 4ca34950): Save all numbers to UNS (extension 1.2.3) and the app now works out each post's format. Chrome Web Store: Save to UNS 1.2.3 submitted as a Private item, Pending review (account thetaabish..., item ID hkecilapbfgbjpbjdgoaamdjbmjpjnni). Not yet tried on the real LinkedIn page.",
+  "right_now": "1.9.37 is live (15 Dec 2026). 1.9.38 Billing is merged into main locally and waits for your yes to push and deploy (migration 0043_billing, back up the database first). Save to UNS 1.2.3 is pending Web Store review.",
   "blocked_on_tabish": [
+    "EIN pending (LLC filed 7 Dec 2026): when it arrives, set it as a Worker variable named COMPANY_EIN (Cloudflare dashboard or wrangler, never in the repo) so it prints on invoices. Then open the bank account, then Stripe or Wise.",
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
     "Founders Desk: personal or shared",
@@ -97,7 +99,7 @@
       "name": "Fully functional plan (calendar, analytics, demo screens)",
       "done": 3,
       "total": 6,
-      "note": "Phase 3b (posts workspace) step A built"
+      "note": "Billing is real (1.9.36). Still demo: Contractors, Onboarding, NDAs, the sample cards on Contracts, Decisions, Settings (Integrations, Expiries, Changelog, Reset demo screens), Follow-up wording."
     }
   ],
   "features": [
@@ -571,6 +573,11 @@
       "state": "Built",
       "ver": "1.9.37",
       "note": "Extension 1.2.3 plus POST /save/numbers-bulk (25 rows a request, never makes posts, skips posts not live, each saving is a reading). No migration. Not yet tried on a real LinkedIn account: how many rows the real page holds after Load more, and whether each row carries the post link, are unverified. Needs a deploy and a reinstall of the button. Also: the post format is now worked out by the app (src/postformat.js): picture = Static, 2+ pictures or a PDF = Carousel, a GIF is left for a person (Motion infographic or GIF cannot be told from the file), and the button sends what it saw (video, document, article). Never overwrites a format chosen by hand. Posts already saved as Text are not changed until a file is added or they are saved again from LinkedIn."
+    },
+    {
+      "name": "Billing (12 currencies incl. PKR, AED, SAR, INR, CAD, AUD, CHF, SGD): monthly plan per client, invoices as a UNS PDF with a private link, payments, expenses, the month in numbers with a third each, overdue list, and a Your invoices card for the client (the demo Billing screen is gone)",
+      "state": "Built",
+      "ver": "1.9.38"
     }
   ],
   "risks": [
@@ -585,6 +592,7 @@
     "Trap alerts use the same Resend mailbox as password resets. Capped at 40 a day so they cannot use up the free daily quota."
   ],
   "changelog": [
+    "[main] 1.9.38 (15 Dec 2026): Billing for real. Founders only, Claude never. Monthly plan per client, invoices numbered UNS-0001 on (never reused, a void invoice keeps its number), draft then sent, UNS PDF with an unlisted link (/app/v/<token>, iv_ + 192 bits, noindex, no-store, drafts and void invoices do not open), payments (never more than the balance, even when sent at once), expenses, overdue list, the month in numbers by currency with a three way split that adds up to the cent. Client door: Your invoices card, only that client's sent invoices, PDF fetched with the door header. Migration 0043_billing. Tests: unit 18 + 6 + 8 new, integration billing-api 162 checks. Not in this release: proposals, automatic overdue reminders, Stripe or Wise (wait for the bank account), the EIN on invoices (set COMPANY_EIN as a Worker variable when it arrives).",
     "[delivery] 15 Dec 2026: 1.9.37 pushed to main and deployed (version 4ca34950). One-off live data fixes with backups: 34 posts' formats (32 static, 2 carousel; a GIF is never guessed) and 223 funnel stages (200 attract, 19 nurture, 4 close). Web Store item submitted.",
     "[delivery] 1.9.37 built (15 Dec 2026, not deployed): Save all numbers to UNS on the Post performance page. Tests written first (unit: load-more loop, row building, chunking; API: bulk numbers incl. bad input, other roles, huge body). No migration. Billing (branch billing-136) also wanted 1.9.37: whichever merges second renumbers. Also fixes the post format: saved posts were all marked Text; now detected from the files and from the page (tests: test/unit/postformat.test.mjs, test/integration/post-format-api.mjs).",
     "[main] 1.9.36 (15 Dec 2026): the audit intake page asks one question per screen in the UNS look (Plus Jakarta Sans and Inter, periwinkle, no shadows). 12 questions, mostly taps: intent and goal are multi select with up to 3 picks, Other opens a write-in, a 1 to 5 scale, a saved draft on the phone. The last screen links to the Ladder profile auditor (a plain link, nothing from the answers in the address). Founders see readable labels and Start the audit fills the form. No migration. Tests: 659 unit, intake API break-it pass, 42 real Chrome checks on a phone sized screen.",

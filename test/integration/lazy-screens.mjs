@@ -13,7 +13,7 @@ if (!chromium || !chrome) { console.log('SKIP lazy-screens: no playwright-core o
 
 const LATER = ['build', 'intake', 'clients', 'contracts', 'calview', 'calendar', 'feed', 'fmt', 'clip', 'editorview', 'delivery', 'insview', 'inspire', 'pillars', 'anview', 'analytics'];
 const ROUTES = ['home', 'leads', 'tasks', 'calendar', 'analytics', 'clients', 'posts', 'pillars', 'inspiration', 'contracts', 'inbox', 'templates', 'audits', 'stats', 'intake', 'billing', 'settings', 'account'];
-const LIVE_AFTER = ['clients', 'posts', 'calendar', 'analytics', 'pillars', 'inspiration', 'inbox', 'templates', 'audits', 'stats', 'contracts', 'intake'];
+const LIVE_AFTER = ['clients', 'posts', 'calendar', 'analytics', 'pillars', 'inspiration', 'inbox', 'templates', 'audits', 'stats', 'contracts', 'intake', 'billing'];
 
 const sess = await login('tabish');
 const cookie = sess.cookie.split(';')[0], eq = cookie.indexOf('=');
@@ -59,7 +59,7 @@ try {
   }
   ok('every screen opens, and the live ones are the real screens', bad.length === 0, bad.join(', '));
   ok('no script errors on any screen', a.errs.length === 0, a.errs.join(' | '));
-  ok('the menu marks only the still-demo screens as Demo', await a.page.evaluate(() => { const d = (id) => { const e = document.querySelector('#nav [data-id=' + id + ']'); return e ? /Demo/.test(e.textContent) : null; }; return d('clients') === false && d('posts') === false && d('calendar') === false && d('billing') !== false; }));
+  ok('the menu marks only the still-demo screens as Demo', await a.page.evaluate(() => { const d = (id) => { const e = document.querySelector('#nav [data-id=' + id + ']'); return e ? /Demo/.test(e.textContent) : null; }; return d('clients') === false && d('posts') === false && d('calendar') === false && d('billing') === false && d('contractors') !== false; }));
   await a.ctx.close();
 
   // 3. a later file that cannot load: say so, offer Try again, never a blank screen

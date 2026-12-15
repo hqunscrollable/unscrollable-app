@@ -28,6 +28,8 @@ import { cleanInspEdit } from './inspiration.js';
 import { cleanTakeaway, typeResults } from './stats.js';
 import { INTAKE_QUESTIONS, AUDITOR_URL, cleanIntakeAnswers, intakeMessage, intakeToDoc, intakeView, isIntakeToken } from './auditintake.js';
 import { cleanAuditDoc, auditMessage, buildAuditPdf, isAuditToken } from './auditdoc.js';
+import { CURRENCIES, PAY_METHODS, EXPENSE_CATS, EXPENSE_PAYERS, fmtMoney, cleanPlan as cleanBillPlan, cleanInvoice, invoiceTotal, cleanPayment, cleanExpense, invoiceStatus, daysLate, monthSummary, splitShares, isInvoiceToken, dueFromPlan, invoiceMessage } from './billing.js';
+import { buildInvoicePdf } from './invoicepdf.js';   // 1.9.36
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
 import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
@@ -2043,6 +2045,223 @@ async function auditDocPublic(env, token) {
   return pdfResponse(bytes, row.name, 'inline');
 }
 
+// ---------- billing (1.9.36): client plans, invoices with a private PDF link, payments and expenses. Founders only. Money is whole cents. ----------
+const INV_FIELDS = 'id, seq, number, token, client_id, status, issued, due, currency, items, note, total_cents, paid_cents, sent_at, opens, last_opened_at, created_by, created_at, updated_at';
+const invUrl = (req, token) => new URL(req.url).origin + '/app/v/' + token;   // always our own address
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const nextMonthStart = (ym) => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); return m === 12 ? (y + 1) + '-01-01' : y + '-' + String(m + 1).padStart(2, '0') + '-01'; };
+// The list line: no link, no token, no lines of text. late is the whole days past the due date, only for an invoice that is overdue.
+function invRow(row, today) {
+  const status = invoiceStatus(row, today), balance = Math.max(0, row.total_cents - row.paid_cents);
+  return { id: row.id, number: row.number, client_id: row.client_id, client_name: row.client_name || null, status, issued: row.issued, due: row.due, currency: row.currency, total_cents: row.total_cents, paid_cents: row.paid_cents, balance_cents: balance, days_late: status === 'overdue' ? daysLate(row.due, today) : 0, sent_at: row.sent_at, opens: row.opens };
+}
+async function invFull(env, req, iid) {
+  const row = typeof iid === 'string' ? await env.DB.prepare('SELECT ' + INV_FIELDS + ' FROM invoices WHERE id = ?').bind(iid.slice(0, 40)).first() : null;
+  if (!row) return null;
+  const [cl, pays] = await Promise.all([
+    env.DB.prepare('SELECT name, company FROM clients WHERE id = ?').bind(row.client_id).first(),
+    env.DB.prepare('SELECT id, date, amount_cents, method, note, created_by, created_at FROM invoice_payments WHERE invoice_id = ? ORDER BY date, created_at, rowid').bind(row.id).all()
+  ]);
+  let items = []; try { items = JSON.parse(row.items); } catch { /* shows as none */ }
+  const today = todayStr(), url = invUrl(req, row.token);
+  return { ...invRow({ ...row, client_name: cl && cl.name }, today), client: { name: cl ? cl.name : '', company: cl ? cl.company || '' : '' }, items, note: row.note, url, message: invoiceMessage({ client: cl ? cl.name : '', number: row.number, total_cents: row.total_cents, currency: row.currency, due: row.due, url }), payments: pays.results, created_at: row.created_at, updated_at: row.updated_at, last_opened_at: row.last_opened_at };
+}
+const invNotFound = () => bad('Invoice not found.', 404);
+async function billingOverview(env, req) {
+  const q = new URL(req.url).searchParams.get('month'), today = todayStr(), ym = q === null || q === '' ? today.slice(0, 7) : q;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) return bad('Pick a month like 2026-12.');
+  const lo = ym + '-01', hi = nextMonthStart(ym);
+  const [plans, invs, mInv, pays, exps, late, cls] = await Promise.all([
+    env.DB.prepare('SELECT p.client_id, c.name AS client_name, p.amount_cents, p.currency, p.day, p.start_date, p.note FROM client_plans p JOIN clients c ON c.id = p.client_id ORDER BY c.name').all(),
+    env.DB.prepare('SELECT i.id, i.number, i.client_id, c.name AS client_name, i.status, i.issued, i.due, i.currency, i.total_cents, i.paid_cents, i.sent_at, i.opens FROM invoices i LEFT JOIN clients c ON c.id = i.client_id ORDER BY i.seq DESC LIMIT 300').all(),
+    env.DB.prepare('SELECT status, currency, total_cents, issued FROM invoices WHERE issued >= ? AND issued < ?').bind(lo, hi).all(),
+    env.DB.prepare('SELECT date, amount_cents, currency FROM invoice_payments WHERE date >= ? AND date < ?').bind(lo, hi).all(),
+    env.DB.prepare('SELECT id, date, amount_cents, currency, category, vendor, paid_by, note FROM expenses WHERE date >= ? AND date < ? ORDER BY date DESC, created_at DESC LIMIT 300').bind(lo, hi).all(),
+    env.DB.prepare("SELECT i.id, i.number, i.client_id, c.name AS client_name, i.status, i.issued, i.due, i.currency, i.total_cents, i.paid_cents, i.sent_at, i.opens FROM invoices i LEFT JOIN clients c ON c.id = i.client_id WHERE i.status = 'sent' AND i.due < ? AND i.paid_cents < i.total_cents ORDER BY i.due LIMIT 100").bind(today).all(),
+    env.DB.prepare("SELECT id, name, stage FROM clients ORDER BY (stage = 'ended'), name LIMIT 500").all()
+  ]);
+  const summary = monthSummary({ invoices: mInv.results, payments: pays.results, expenses: exps.results }, ym), split = {};
+  for (const c of Object.keys(summary)) { const n = summary[c].net, s = splitShares(Math.abs(n), 3), sg = n < 0 ? -1 : 1; split[c] = { Tabish: sg * s[0], Mehak: sg * s[1], Ali: sg * s[2] }; }
+  return json({
+    today, month: ym, summary, split, clients: cls.results,
+    plans: plans.results.map((p) => ({ client_id: p.client_id, client_name: p.client_name, amount_cents: p.amount_cents, currency: p.currency, day: p.day, start: p.start_date, note: p.note })),
+    invoices: invs.results.map((x) => invRow(x, today)), overdue: late.results.map((x) => invRow(x, today)), expenses: exps.results,
+    lists: { currencies: CURRENCIES, methods: PAY_METHODS, categories: EXPENSE_CATS, payers: EXPENSE_PAYERS }
+  });
+}
+async function planSave(env, user, cid, req) {
+  const b = await readJson(req);
+  const client = await env.DB.prepare('SELECT id, name FROM clients WHERE id = ?').bind(cid).first();
+  if (!client) return bad('That client was not found.', 404);
+  const c = cleanBillPlan(b); if (c.err) return bad(c.err);
+  const p = c.v;
+  await env.DB.prepare('INSERT INTO client_plans(client_id, amount_cents, currency, day, start_date, note, updated_by, updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(client_id) DO UPDATE SET amount_cents = excluded.amount_cents, currency = excluded.currency, day = excluded.day, start_date = excluded.start_date, note = excluded.note, updated_by = excluded.updated_by, updated_at = excluded.updated_at')
+    .bind(cid, p.amount_cents, p.currency, p.day, p.start, p.note, ownerOf(user), nowIso()).run();
+  await log(env, user.login_id, 'plan_saved', 'client', cid, client.name + ': ' + fmtMoney(p.amount_cents, p.currency) + ' on day ' + p.day);
+  return json({ client_id: cid, client_name: client.name, amount_cents: p.amount_cents, currency: p.currency, day: p.day, start: p.start, note: p.note });
+}
+async function planDelete(env, user, cid) {
+  const r = await env.DB.prepare('DELETE FROM client_plans WHERE client_id = ?').bind(cid).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
+  await log(env, user.login_id, 'plan_removed', 'client', cid, null);
+  return json({ ok: true });
+}
+async function invoiceCreate(env, user, req) {
+  const b = await readJson(req);
+  if (typeof b.client_id !== 'string' || !b.client_id) return bad('Pick a client.');
+  const client = await env.DB.prepare('SELECT id, name FROM clients WHERE id = ?').bind(b.client_id.slice(0, 40)).first();
+  if (!client) return bad('That client was not found.', 404);
+  const plan = await env.DB.prepare('SELECT amount_cents, currency FROM client_plans WHERE client_id = ?').bind(client.id).first();
+  const issued = b.issued == null || b.issued === '' ? todayStr() : b.issued;
+  const due = b.due == null || b.due === '' ? (isRealDate(issued) ? dueFromPlan(issued, 14) : null) : b.due;
+  let items = b.items;
+  if (items === undefined) {
+    if (!plan) return bad('Add at least one line, or save a monthly plan for this client first.');
+    items = [{ desc: 'Monthly retainer, ' + (isRealDate(issued) ? MONTH_NAMES[+issued.slice(5, 7) - 1] + ' ' + issued.slice(0, 4) : ''), qty: 1, amount: (plan.amount_cents / 100).toFixed(2) }];
+  }
+  const c = cleanInvoice({ issued, due, currency: b.currency == null || b.currency === '' ? (plan ? plan.currency : 'USD') : b.currency, items, note: b.note });
+  if (c.err) return bad(c.err);
+  const v = c.v, total = invoiceTotal(v.items), iid = id('inv_'), t = nowIso();
+  for (let tries = 0; tries < 5; tries++) {
+    try {
+      await env.DB.prepare("INSERT INTO invoices(id, seq, number, token, client_id, status, issued, due, currency, items, note, total_cents, paid_cents, created_by, created_at, updated_at) SELECT ?, s.n, 'UNS-' || CASE WHEN s.n < 10000 THEN substr('0000' || s.n, -4) ELSE CAST(s.n AS TEXT) END, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, 0, ?, ?, ? FROM (SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM invoices) s")
+        .bind(iid, 'iv_' + randomHex(24), client.id, v.issued, v.due, v.currency, JSON.stringify(v.items), v.note, total, ownerOf(user), t, t).run();
+      break;
+    } catch (e) { if (!/UNIQUE/i.test(String(e && e.message)) || tries === 4) throw e; }
+  }
+  const out = await invFull(env, req, iid);
+  await log(env, user.login_id, 'invoice_created', 'invoice', iid, out.number + ' for ' + client.name + ': ' + fmtMoney(total, v.currency));
+  return json(out);
+}
+async function invoiceGet(env, req, iid) { const o = await invFull(env, req, iid); return o ? json(o) : invNotFound(); }
+async function invoiceUpdate(env, user, req, iid) {
+  const b = await readJson(req);
+  const c = cleanInvoice(b); if (c.err) return bad(c.err);
+  const v = c.v, r = await env.DB.prepare("UPDATE invoices SET issued = ?, due = ?, currency = ?, items = ?, note = ?, total_cents = ?, updated_at = ? WHERE id = ? AND status = 'draft'")
+    .bind(v.issued, v.due, v.currency, JSON.stringify(v.items), v.note, invoiceTotal(v.items), nowIso(), iid).run();
+  if (!r.meta || r.meta.changes < 1) return (await env.DB.prepare('SELECT 1 AS x FROM invoices WHERE id = ?').bind(iid).first()) ? bad('Only a draft can be edited. This one has been sent.', 409) : invNotFound();
+  const out = await invFull(env, req, iid);
+  await log(env, user.login_id, 'invoice_edited', 'invoice', iid, out.number);
+  return json(out);
+}
+async function invoiceSend(env, user, req, iid) {
+  const r = await env.DB.prepare("UPDATE invoices SET status = 'sent', sent_at = ?, updated_at = ? WHERE id = ? AND status = 'draft'").bind(nowIso(), nowIso(), iid).run();
+  if (!r.meta || r.meta.changes < 1) return (await env.DB.prepare('SELECT 1 AS x FROM invoices WHERE id = ?').bind(iid).first()) ? bad('This invoice was already sent or voided.', 409) : invNotFound();
+  const out = await invFull(env, req, iid);
+  await log(env, user.login_id, 'invoice_sent', 'invoice', iid, out.number + ' ' + fmtMoney(out.total_cents, out.currency));
+  return json(out);
+}
+async function invoiceVoid(env, user, req, iid) {
+  const r = await env.DB.prepare("UPDATE invoices SET status = 'void', updated_at = ? WHERE id = ? AND status = 'sent' AND paid_cents = 0").bind(nowIso(), iid).run();
+  if (!r.meta || r.meta.changes < 1) return (await env.DB.prepare('SELECT 1 AS x FROM invoices WHERE id = ?').bind(iid).first()) ? bad('Only a sent invoice with no payments can be voided. Delete a draft instead.', 409) : invNotFound();
+  const out = await invFull(env, req, iid);
+  await log(env, user.login_id, 'invoice_voided', 'invoice', iid, out.number);
+  return json(out);
+}
+async function invoiceDelete(env, user, iid) {
+  const row = await env.DB.prepare('SELECT number FROM invoices WHERE id = ?').bind(iid).first();
+  const r = await env.DB.prepare("DELETE FROM invoices WHERE id = ? AND status = 'draft'").bind(iid).run();
+  if (!r.meta || r.meta.changes < 1) return row ? bad('Only a draft can be deleted. Void a sent invoice instead.', 409) : invNotFound();
+  await log(env, user.login_id, 'invoice_deleted', 'invoice', iid, row && row.number);
+  return json({ ok: true });
+}
+async function paymentAdd(env, user, req, iid) {
+  const b = await readJson(req);
+  const row = typeof iid === 'string' ? await env.DB.prepare('SELECT id, number, status, total_cents, paid_cents, currency FROM invoices WHERE id = ?').bind(iid.slice(0, 40)).first() : null;
+  if (!row) return invNotFound();
+  if (row.status !== 'sent') return bad(row.status === 'draft' ? 'Send the invoice before recording a payment.' : 'This invoice is void.', 409);
+  const c = cleanPayment(b, { today: todayStr() }); if (c.err) return bad(c.err);
+  const left = row.total_cents - row.paid_cents;
+  if (left <= 0) return bad('This invoice is already paid in full.', 409);
+  if (c.v.amount_cents > left) return bad('That is more than is owed. The balance is ' + fmtMoney(left, row.currency) + '.');
+  const pid = id('pay_'), t = nowIso();
+  const res = await env.DB.batch([
+    env.DB.prepare("INSERT INTO invoice_payments(id, invoice_id, date, amount_cents, currency, method, note, created_by, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM invoices WHERE id = ? AND status = 'sent' AND paid_cents + ? <= total_cents)")
+      .bind(pid, row.id, c.v.date, c.v.amount_cents, row.currency, c.v.method, c.v.note, ownerOf(user), t, row.id, c.v.amount_cents),
+    env.DB.prepare('UPDATE invoices SET paid_cents = (SELECT COALESCE(SUM(amount_cents), 0) FROM invoice_payments WHERE invoice_id = ?), updated_at = ? WHERE id = ?').bind(row.id, t, row.id)
+  ]);
+  if (!res[0].meta || res[0].meta.changes < 1) return bad('This invoice changed while you were saving. Open it again.', 409);
+  await log(env, user.login_id, 'payment_added', 'invoice', row.id, row.number + ' ' + fmtMoney(c.v.amount_cents, row.currency) + ' by ' + c.v.method);
+  return json(await invFull(env, req, row.id));
+}
+async function paymentDelete(env, user, req, iid, pid) {
+  const row = await env.DB.prepare('SELECT id, number FROM invoices WHERE id = ?').bind(iid).first();
+  if (!row) return invNotFound();
+  const res = await env.DB.batch([
+    env.DB.prepare('DELETE FROM invoice_payments WHERE id = ? AND invoice_id = ?').bind(pid, row.id),
+    env.DB.prepare('UPDATE invoices SET paid_cents = (SELECT COALESCE(SUM(amount_cents), 0) FROM invoice_payments WHERE invoice_id = ?), updated_at = ? WHERE id = ?').bind(row.id, nowIso(), row.id)
+  ]);
+  if (!res[0].meta || res[0].meta.changes < 1) return bad('Payment not found.', 404);
+  await log(env, user.login_id, 'payment_deleted', 'invoice', row.id, row.number);
+  return json(await invFull(env, req, row.id));
+}
+async function renderInvoicePdf(env, row) {
+  const [cl, pays] = await Promise.all([
+    env.DB.prepare('SELECT name, company FROM clients WHERE id = ?').bind(row.client_id).first(),
+    env.DB.prepare('SELECT date, amount_cents, method FROM invoice_payments WHERE invoice_id = ? ORDER BY date, created_at, rowid').bind(row.id).all()
+  ]);
+  let items = []; try { items = JSON.parse(row.items); } catch { return null; }
+  return buildInvoicePdf({ number: row.number, status: invoiceStatus(row, todayStr()), issued: row.issued, due: row.due, currency: row.currency, items, total_cents: row.total_cents, paid_cents: row.paid_cents, note: row.note, client: { name: cl ? cl.name : '', company: cl ? cl.company : '' }, payments: pays.results }, { ein: env.COMPANY_EIN });
+}
+function invPdfResponse(bytes, number, disposition) {
+  const name = String(number || 'invoice').replace(/[^A-Za-z0-9-]+/g, '') + '-invoice.pdf';
+  return withSec(new Response(bytes, { headers: { 'content-type': 'application/pdf', 'content-disposition': disposition + '; filename="' + name + '"', 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow', 'content-length': String(bytes.length) } }));
+}
+async function invoicePdf(env, iid) {
+  const row = typeof iid === 'string' ? await env.DB.prepare('SELECT ' + INV_FIELDS + ' FROM invoices WHERE id = ?').bind(iid.slice(0, 40)).first() : null;
+  if (!row) return invNotFound();
+  const bytes = await renderInvoicePdf(env, row); if (!bytes) return bad('This invoice could not be built.', 409);
+  return invPdfResponse(bytes, row.number, 'attachment');
+}
+// The public link: anyone with the long link sees the PDF of a sent invoice. A draft, a void invoice, a wrong or a removed link is just not found.
+async function invoicePublic(env, token) {
+  const nf = () => noIndex(withSec(new Response('Not found', { status: 404 })));
+  if (!isInvoiceToken(token)) return nf();
+  const row = await env.DB.prepare("SELECT " + INV_FIELDS + " FROM invoices WHERE token = ? AND status = 'sent'").bind(token).first();
+  if (!row) return nf();
+  const bytes = await renderInvoicePdf(env, row); if (!bytes) return nf();
+  await env.DB.prepare('UPDATE invoices SET opens = opens + 1, last_opened_at = ? WHERE id = ?').bind(nowIso(), row.id).run();
+  return invPdfResponse(bytes, row.number, 'inline');
+}
+async function expensesList(env, req) {
+  const q = new URL(req.url).searchParams.get('month'), ym = q === null || q === '' ? null : q;
+  if (ym !== null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) return bad('Pick a month like 2026-12.');
+  const r = ym ? await env.DB.prepare('SELECT id, date, amount_cents, currency, category, vendor, paid_by, note FROM expenses WHERE date >= ? AND date < ? ORDER BY date DESC, created_at DESC LIMIT 300').bind(ym + '-01', nextMonthStart(ym)).all()
+    : await env.DB.prepare('SELECT id, date, amount_cents, currency, category, vendor, paid_by, note FROM expenses ORDER BY date DESC, created_at DESC LIMIT 300').all();
+  return json({ expenses: r.results });
+}
+async function expenseAdd(env, user, req) {
+  const b = await readJson(req);
+  const c = cleanExpense(b, { today: todayStr() }); if (c.err) return bad(c.err);
+  const v = c.v, eid = id('exp_');
+  await env.DB.prepare('INSERT INTO expenses(id, date, amount_cents, currency, category, vendor, paid_by, note, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(eid, v.date, v.amount_cents, v.currency, v.category, v.vendor, v.paid_by, v.note, ownerOf(user), nowIso()).run();
+  await log(env, user.login_id, 'expense_added', 'expense', eid, v.vendor + ' ' + fmtMoney(v.amount_cents, v.currency));
+  return json({ id: eid, ...v });
+}
+async function expenseDelete(env, user, eid) {
+  const row = await env.DB.prepare('SELECT vendor, amount_cents, currency FROM expenses WHERE id = ?').bind(eid).first();
+  const r = await env.DB.prepare('DELETE FROM expenses WHERE id = ?').bind(eid).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
+  await log(env, user.login_id, 'expense_deleted', 'expense', eid, row && row.vendor + ' ' + fmtMoney(row.amount_cents, row.currency));
+  return json({ ok: true });
+}
+// The client's own Invoices tab: only their sent invoices, no link, no internal notes.
+async function doorInvoiceList(env, cid) {
+  const r = await env.DB.prepare("SELECT id, number, status, issued, due, currency, total_cents, paid_cents FROM invoices WHERE client_id = ? AND status = 'sent' ORDER BY seq DESC LIMIT 200").bind(cid).all(), today = todayStr();
+  return r.results.map((i) => { const s = invoiceStatus(i, today); return { id: i.id, number: i.number, status: s, issued: i.issued, due: i.due, currency: i.currency, total_cents: i.total_cents, paid_cents: i.paid_cents, balance_cents: Math.max(0, i.total_cents - i.paid_cents), days_late: s === 'overdue' ? daysLate(i.due, today) : 0 }; });
+}
+async function doorInvoices(env, req) {
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  return noIndex(json({ invoices: await doorInvoiceList(env, x.client.id) }));
+}
+async function doorInvoicePdf(env, req, iid) {
+  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const row = typeof iid === 'string' && iid.length < 40 ? await env.DB.prepare("SELECT " + INV_FIELDS + " FROM invoices WHERE id = ? AND client_id = ? AND status = 'sent'").bind(iid, x.client.id).first() : null;
+  if (!row) return noIndex(bad('Not found.', 404));
+  const bytes = await renderInvoicePdf(env, row); if (!bytes) return noIndex(bad('Not found.', 404));
+  return noIndex(invPdfResponse(bytes, row.number, 'attachment'));
+}
+
 // ---------- approval links and the client page (1.8.4) ----------
 // The client page needs no sign-in. The link token is the only credential: 256 random bits, stored only as a hash, valid 24 hours, tied to one draft.
 const noIndex = (res) => { res.headers.set('x-robots-tag', 'noindex, nofollow'); return res; };
@@ -2220,7 +2439,7 @@ async function doorView_(env, req) {
   const li = connectionStatus(await liRow(env, 'client', cid));
   const ck = x.user ? await renewSession(env, req).catch(() => null) : null;   // her visit keeps her signed in
   const rp = await env.DB.prepare('SELECT id, client_id, title, period, size, is_new, file_at FROM client_reports WHERE client_id = ? ORDER BY file_at DESC LIMIT 200').bind(cid).all();
-  return noIndex(json({ ...doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today }), reports: reportsForDoor(rp.results, cid), items: await doorItems(env, cid), linkedin: li, comments_due: await doorCommentsDue(env, cid), signed_in: !!x.user }, 200, ck ? { 'set-cookie': ck } : {}));
+  return noIndex(json({ ...doorView({ client: x.client, posts: po.results, stats: st.results, events: ev.results, today }), reports: reportsForDoor(rp.results, cid), invoices: await doorInvoiceList(env, cid), items: await doorItems(env, cid), linkedin: li, comments_due: await doorCommentsDue(env, cid), signed_in: !!x.user }, 200, ck ? { 'set-cookie': ck } : {}));
 }
 async function doorPost(env, x, pid) {
   if (typeof pid !== 'string' || pid.length > 40) return null;
@@ -4228,6 +4447,8 @@ async function route(req, env, ctx) {
       if (api === '/door' && method === 'GET') return doorView_(env, req);
       if ((m0 = api.match(/^\/door\/files\/([^/]+)$/)) && method === 'GET') return doorFile(env, req, m0[1]);
       if ((m0 = api.match(/^\/door\/reports\/([^/]+)$/)) && method === 'GET') return doorReport(env, req, m0[1]);
+      if (api === '/door/invoices' && method === 'GET') return doorInvoices(env, req);   // 1.9.36
+      if ((m0 = api.match(/^\/door\/invoices\/([^/]+)\/pdf$/)) && method === 'GET') return doorInvoicePdf(env, req, m0[1]);
       if ((m0 = api.match(/^\/door\/items\/([^/]+)$/)) && method === 'GET') return doorItemView(env, req, m0[1]);   // 1.9.28
       if ((m0 = api.match(/^\/door\/items\/([^/]+)\/files\/([^/]+)$/)) && method === 'GET') return doorItemFile(env, req, m0[1], m0[2]);
       if ((m0 = api.match(/^\/door\/items\/([^/]+)\/(approve|changes|comments)$/)) && method === 'POST') return doorItemAnswer(env, ctx, req, m0[1], m0[2]);
@@ -4461,6 +4682,31 @@ async function route(req, env, ctx) {
       if ((m = api.match(/^\/audit-docs\/([\w]+)\/log$/)) && method === 'POST') return auditDocLog(env, user, m[1]);
       return bad('Not found.', 404);
     }
+    if (api === '/billing' || api.startsWith('/billing/')) {   // 1.9.36: founders only, Claude never
+      if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
+      if (api === '/billing' && method === 'GET') return billingOverview(env, req);
+      if ((m = api.match(/^\/billing\/plans\/([\w]+)$/))) {
+        if (method === 'PUT') return planSave(env, user, m[1], req);
+        if (method === 'DELETE') return planDelete(env, user, m[1]);
+      }
+      if (api === '/billing/invoices' && method === 'POST') return invoiceCreate(env, user, req);
+      if ((m = api.match(/^\/billing\/invoices\/([\w]+)$/))) {
+        if (method === 'GET') return invoiceGet(env, req, m[1]);
+        if (method === 'PUT') return invoiceUpdate(env, user, req, m[1]);
+        if (method === 'DELETE') return invoiceDelete(env, user, m[1]);
+      }
+      if ((m = api.match(/^\/billing\/invoices\/([\w]+)\/(send|void|pdf|payments)$/))) {
+        if (m[2] === 'send' && method === 'POST') return invoiceSend(env, user, req, m[1]);
+        if (m[2] === 'void' && method === 'POST') return invoiceVoid(env, user, req, m[1]);
+        if (m[2] === 'pdf' && method === 'GET') return invoicePdf(env, m[1]);
+        if (m[2] === 'payments' && method === 'POST') return paymentAdd(env, user, req, m[1]);
+      }
+      if ((m = api.match(/^\/billing\/invoices\/([\w]+)\/payments\/([\w]+)$/)) && method === 'DELETE') return paymentDelete(env, user, req, m[1], m[2]);
+      if (api === '/billing/expenses' && method === 'GET') return expensesList(env, req);
+      if (api === '/billing/expenses' && method === 'POST') return expenseAdd(env, user, req);
+      if ((m = api.match(/^\/billing\/expenses\/([\w]+)$/)) && method === 'DELETE') return expenseDelete(env, user, m[1]);
+      return bad('Not found.', 404);
+    }
     if (api === '/analytics' && method === 'GET') return analyticsAll(env, url);
     if (api === '/calendar' && method === 'GET') return calendarAll(env, url);
     if (api === '/calendar' && method === 'POST') return calendarCreate(env, user, req);
@@ -4539,6 +4785,11 @@ async function route(req, env, ctx) {
   if (p === '/app/a' || p.startsWith('/app/a/')) {
     if (method !== 'GET') return noIndex(withSec(new Response('Not found', { status: 404 })));
     return auditDocPublic(env, p.slice('/app/a/'.length));
+  }
+  // Invoice PDF link (1.9.36). The long link is the only credential. Drafts, void invoices and bad shapes are not found.
+  if (p === '/app/v' || p.startsWith('/app/v/')) {
+    if (method !== 'GET') return noIndex(withSec(new Response('Not found', { status: 404 })));
+    return invoicePublic(env, p.slice('/app/v/'.length));
   }
   // UNS Sign page (1.9.25). Same page for every token, the data comes from the API. Bad shapes are not found.
   if (p === '/app/s' || p.startsWith('/app/s/')) {

@@ -83,6 +83,7 @@
       el('div', { 'class': 'dlist' }, D.with_us.map(function (x) { return el('div', { 'class': 'drow static' }, [el('span', { 'class': 'dmain' }, [el('b', { text: x.label }), el('small', { text: x.ref + '  ·  ' + (x.status === 'feedback' ? 'Making your changes' : 'Being written') })])]); }))]), 'With us', 'Nothing with us right now.'));
     app.appendChild(zone('Posts', 'z-posts', more));
     if ((D.reports || []).length) app.appendChild(zone('Reports', 'z-reports', [reportsCard()]));
+    if ((D.invoices || []).length) app.appendChild(zone('Invoices', 'z-invoices', [invoicesCard()]));
     app.appendChild(zone('Connections', 'z-link', [liCard()]));
     if (D.signed_in) app.appendChild(el('div', { 'class': 'foot' }, [el('p', { 'class': 'mute', text: 'You stay signed in on this device. Your space is yours only.' }), el('button', { type: 'button', on: { click: signOut } }, ['Sign out'])]));
     else app.appendChild(el('p', { 'class': 'foot mute', text: 'This is your private link. Please do not forward it. If you think someone else has it, tell us and we will switch it off.' }));
@@ -452,6 +453,42 @@
         if (wasNew) home(); else { btn.textContent = was; btn.disabled = false; }
       })
       .catch(function () { if (w) { try { w.close(); } catch (e) { /* gone */ } } repBusy = false; btn.disabled = false; btn.textContent = 'Try again'; });
+  }
+  /* ---------- 1.9.36: their invoices (PDF, read only). Only sent invoices of this client. The file is fetched with the door header and opened from memory. ---------- */
+  var INV_LABEL = { sent: 'Due', part: 'Part paid', paid: 'Paid', overdue: 'Overdue' };
+  function moneyTxt(c, cur) {
+    var n = Math.max(0, Math.round(Number(c) || 0)) / 100;
+    try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur }).format(n); } catch (e) { return cur + ' ' + n.toFixed(2); }
+  }
+  function invoicesCard() {
+    var late = D.invoices.filter(function (i) { return i.status === 'overdue'; }).length;
+    return el('section', { 'class': 'card rp-card' }, [el('h2', { text: 'Your invoices' }),
+      el('p', { 'class': 'mute', text: late ? (late === 1 ? 'One invoice is past its due date.' : late + ' invoices are past their due date.') : 'Open an invoice here or save a copy.' }),
+      el('div', { 'class': 'dlist' }, D.invoices.map(function (i) {
+        return el('div', { 'class': 'drow static rp-row' }, [
+          el('span', { 'class': 'dmain' }, [el('b', {}, [i.number + '  ·  ' + moneyTxt(i.total_cents, i.currency), ' ', el('span', { 'class': 'tag small', text: INV_LABEL[i.status] || i.status })]),
+            el('small', { text: 'Dated ' + shortDate(i.issued) + '  ·  due ' + shortDate(i.due) + (i.paid_cents > 0 && i.balance_cents > 0 ? '  ·  left to pay ' + moneyTxt(i.balance_cents, i.currency) : '') })]),
+          el('span', { 'class': 'rp-acts' }, [
+            el('button', { type: 'button', 'class': 'pri', 'aria-label': 'Open invoice ' + i.number, on: { click: function (e) { getInvoice(i, false, e.currentTarget); } } }, ['Open']),
+            el('button', { type: 'button', 'aria-label': 'Download invoice ' + i.number, on: { click: function (e) { getInvoice(i, true, e.currentTarget); } } }, ['Download'])])]);
+      }))]);
+  }
+  var invBusy = false;
+  function getInvoice(i, save, btn) {
+    if (invBusy) return; invBusy = true;
+    var w = null;
+    if (!save) { try { w = window.open('', '_blank'); if (w) w.opener = null; } catch (e) { w = null; } }
+    var was = btn.textContent; btn.textContent = 'Loading...'; btn.disabled = true;
+    fetch('/app/api/door/invoices/' + encodeURIComponent(i.id) + '/pdf', { credentials: 'same-origin', headers: heads(false) })
+      .then(function (x) { if (!x.ok) throw new Error('invoice'); return x.blob(); })
+      .then(function (b) {
+        var url = URL.createObjectURL(new Blob([b], { type: 'application/pdf' }));
+        if (w) w.location.href = url;
+        else { var a = el('a', { href: url, download: String(i.number).replace(/[^A-Za-z0-9-]/g, '') + '-invoice.pdf' }); document.body.appendChild(a); a.click(); a.remove(); }
+        setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+        invBusy = false; btn.textContent = was; btn.disabled = false;
+      })
+      .catch(function () { if (w) { try { w.close(); } catch (e) { /* gone */ } } invBusy = false; btn.disabled = false; btn.textContent = 'Try again'; });
   }
   /* ---------- 1.9.28: other things for their yes (an About text, an email signature, emails) ----------
      They approve the whole item or ask for changes, and can comment on one part. Words go in with textContent, files are fetched with the door header. */

@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UNS landing page: simple version (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Plus+Jakarta+Sans:wght@800&display=swap" rel="stylesheet">
+<style>
+/* UNS tokens. Light: periwinkle on white. Dark: periwinkle on black. Same layout in both. */
+.frame[data-t=light]{--bg:#FFFFFF;--surface:#FFFFFF;--soft:#F1F3FF;--line:#DDE1EC;--fg:#0F1115;--mut:#3B414D;--acc:#4A5BD6;--acctext:#2F3DA8;--btn:#3B4ABB;--btnfg:#FFFFFF;--chip:#C7CFFF;--chipfg:#2F3DA8}
+.frame[data-t=dark]{--bg:#0F1115;--surface:#171A21;--soft:#1D212A;--line:#262B36;--fg:#EEF0F8;--mut:#A9B0C0;--acc:#8C9EFF;--acctext:#AEBBFF;--btn:#8C9EFF;--btnfg:#0F1115;--chip:#2A3270;--chipfg:#C7CFFF}
+:root{--fd:'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif;--fb:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--r-card:22px;--r-ctl:14px;--r-pill:999px}
+*{box-sizing:border-box}
+body{margin:0;background:#2a2d38;font-family:var(--fb);font-size:15px;line-height:1.6}
+button,select,a{font:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+
+/* review bar, not part of the page */
+.rv{position:sticky;top:0;z-index:50;background:#000;color:#fff;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 12px;font-size:13px}
+.seg{display:inline-flex;border:1px solid #3a4150;border-radius:var(--r-pill);overflow:hidden}
+.seg button{background:transparent;border:0;color:#C7CFFF;padding:6px 14px;font-size:13px}
+.seg button[aria-pressed=true]{background:#8C9EFF;color:#0F1115;font-weight:600}
+
+.frame{container-type:inline-size;margin:0 auto;width:100%;max-width:1280px;background:var(--bg);color:var(--fg);transition:max-width .25s}
+.frame.phone{max-width:390px}
+.col{max-width:720px;margin:0 auto;padding:0 24px}
+.wide{max-width:1080px;margin:0 auto;padding:0 24px}
+section{padding:clamp(56px,8cqi,88px) 0}
+.hide{display:none!important}
+
+/* type: few sizes, big gaps */
+h1,h2,h3{font-family:var(--fd);font-weight:800;margin:0;letter-spacing:-.03em;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(32px,4.6cqi,56px)}
+h2{font-size:clamp(24px,2.8cqi,34px)}
+h3{font-size:17px;letter-spacing:-.02em;line-height:1.25}
+.lead{font-size:16px;color:var(--mut);margin:20px 0 0;max-width:30em}
+.mut{color:var(--mut)}
+.acc{color:var(--acc)}
+.small{font-size:13px;color:var(--mut)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;font-size:15px;border-radius:var(--r-ctl);border:1.5px solid var(--btn);background:var(--btn);color:var(--btnfg);font-weight:600;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--acctext);border-color:var(--line)}
+.btn.sm{min-height:38px;padding:0 16px;font-size:14px}
+.btn.full{width:100%}
+
+/* top */
+.top{display:flex;justify-content:space-between;align-items:center;height:64px}
+.wm{font-family:var(--fd);font-weight:800;font-size:17px;letter-spacing:-.02em}
+.wm i{font-style:normal;color:var(--acc)}
+
+/* 1. hero */
+.hero{padding-top:clamp(32px,6cqi,64px)}
+.hero .g{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center}
+@container (max-width:860px){.hero .g{grid-template-columns:1fr;gap:48px}}
+.hero .row{margin-top:28px;display:flex;gap:12px;flex-wrap:wrap}
+
+/* the app, shown as a phone */
+.dev{width:270px;max-width:100%;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:34px;padding:20px 16px 16px}
+.dev .h{display:flex;justify-content:space-between;align-items:center;padding:0 4px 14px}
+.dev .h .wm{font-size:15px}
+.av{width:28px;height:28px;border-radius:50%;background:var(--chip);color:var(--chipfg);font:800 11px var(--fd);display:grid;place-items:center}
+.dev h3{font-size:18px;padding:0 4px}
+.dev .sub{padding:0 4px 12px;font-size:13px;color:var(--mut);margin:2px 0 0}
+.post{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--soft)}
+.post .who{display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px}
+.post .who i{width:30px;height:30px;border-radius:50%;background:var(--chip);flex:none}
+.post p{margin:8px 0 12px;font-size:13px;line-height:1.5}
+.post .acts{display:grid;grid-template-columns:1.2fr 1fr;gap:8px}
+.post .acts span{text-align:center;font-weight:600;font-size:12px;padding:9px 6px;border-radius:12px;border:1.5px solid var(--btn);color:var(--acctext)}
+.post .acts span.y{background:var(--btn);color:var(--btnfg)}
+
+/* 2. the app, one idea per tab */
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0 20px}
+.tabs button{border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:var(--r-pill);padding:8px 16px;font-weight:600;font-size:14px}
+.tabs button[aria-selected=true]{background:var(--btn);border-color:var(--btn);color:var(--btnfg)}
+.view{border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);padding:24px;min-height:200px}
+.pane{display:none}.pane.show{display:block}
+.pane .t{font-family:var(--fd);font-weight:800;font-size:20px;letter-spacing:-.02em;line-height:1.2;margin-bottom:4px}
+.pane .d{color:var(--mut);margin:0 0 16px;font-size:14px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:12px;color:var(--mut)}
+.cal div{border:1px solid var(--line);border-radius:12px;padding:8px 0 10px}
+.cal b{display:block;font-size:14px;color:var(--fg);margin-bottom:6px}
+.cal em{display:block;height:6px;width:6px;border-radius:50%;margin:0 auto;background:var(--acc)}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.nums div{background:var(--soft);border-radius:14px;padding:14px}
+.nums small{display:block;font-size:12px;color:var(--mut)}
+.nums b{display:block;font:800 24px/1.1 var(--fd);letter-spacing:-.03em;margin-top:4px;color:var(--acctext)}
+.inv{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.inv:last-child{border:0}.inv b{font-weight:600}.inv span{color:var(--mut);font-size:14px}
+.chip{font-size:12px;font-weight:600;border-radius:var(--r-pill);padding:4px 12px;background:var(--chip);color:var(--chipfg)}
+
+/* 3. the menu: one list, one choice per row */
+.mh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.cur{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.cur select{min-height:38px;font-size:14px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:0 30px 0 12px;font-weight:600}
+.list{margin-top:28px;display:grid;gap:12px}
+.item{border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);padding:18px 20px;display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;text-align:left;color:var(--fg);width:100%}
+.item .n{font:800 17px/1.2 var(--fd);letter-spacing:-.02em}
+.item .w{color:var(--mut);font-size:14px;grid-column:1}
+.item .p{grid-column:2;grid-row:1/3;display:flex;align-items:center;gap:16px;text-align:right}
+.item .p b{display:block;font:800 17px/1.1 var(--fd);letter-spacing:-.02em}
+.item .p small{display:block;font-size:12px;color:var(--mut)}
+.tick{flex:none;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;color:transparent;font-weight:800;font-size:13px;background:transparent}
+.item[aria-pressed=true]{border:1.5px solid var(--acc)}
+.item[aria-pressed=true] .tick{background:var(--btn);border-color:var(--btn);color:var(--btnfg)}
+.size{grid-column:1/3;display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+.size button{border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:var(--r-pill);padding:4px 14px;font-weight:600;font-size:13px}
+.size button[aria-pressed=true]{background:var(--btn);border-color:var(--btn);color:var(--btnfg)}
+.more{margin-top:20px}
+.more>button{background:none;border:0;color:var(--acctext);font-weight:600;font-size:14px;padding:8px 0;text-decoration:underline;text-underline-offset:4px}
+.more .list{margin-top:12px}
+.item.s{padding:13px 18px}.item.s .n{font-size:15px}
+
+/* the one place the total lives */
+.bar{position:sticky;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line)}
+.bar .in{max-width:1080px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:20px}
+.bar .tt{flex:1;display:flex;gap:28px}
+.bar small{display:block;font-size:11px;color:var(--mut)}
+.bar b{display:block;font:800 17px/1.1 var(--fd);letter-spacing:-.02em}
+.bar .btn{min-height:42px;font-size:14px}
+@container (max-width:560px){.bar .tt{gap:14px}.bar b{font-size:15px}.bar .btn{padding:0 14px;font-size:13px}.bar .in{gap:12px;padding:12px 16px}}
+
+/* icons from the UNS app library (core.js): 24px, 1.8 line, round */
+[data-ic]{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:12px;background:var(--soft);color:var(--acc);flex:none}
+[data-ic] svg{width:20px;height:20px}
+.tabs [data-ic]{width:20px;height:20px;background:none;border-radius:0;color:inherit}.tabs [data-ic] svg{width:16px;height:16px}
+.tabs button{display:inline-flex;align-items:center;gap:8px}
+.feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;margin-top:28px}
+@container (max-width:560px){.feat{grid-template-columns:1fr}}
+.feat div{display:grid;grid-template-columns:36px 1fr;gap:4px 12px;align-items:start}
+.feat b{font-weight:600;font-size:15px;line-height:1.3}
+.feat span.d{grid-column:2;font-size:14px;color:var(--mut);line-height:1.45}
+.feat [data-ic]{grid-row:1/3}
+.svc{border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface)}
+.svc.on{border:1.5px solid var(--acc)}
+.svc .item{border:0!important;background:transparent;padding-bottom:12px}
+.svc .det{background:none;border:0;color:var(--acctext);font-weight:600;font-size:13px;padding:0 20px 14px;text-decoration:underline;text-underline-offset:3px}
+.inc{list-style:none;margin:0;padding:0 20px 16px;display:grid;gap:10px}
+.inc li{display:flex;align-items:center;gap:12px;font-size:14px}
+.inc [data-ic]{width:28px;height:28px;border-radius:9px}.inc [data-ic] svg{width:16px;height:16px}
+.item .n{display:flex;align-items:center;gap:12px}
+/* 4. what happens next */
+.steps{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:4px}
+.steps li{display:grid;grid-template-columns:44px 1fr;gap:12px;padding:14px 0;border-top:1px solid var(--line);align-items:baseline}
+.steps li:last-child{border-bottom:1px solid var(--line)}
+.steps .k{font:800 18px var(--fd);color:var(--acc)}
+.steps b{font-weight:600}
+
+/* the quote page the client opens */
+.qp{padding:40px 0 64px}
+.qp .card{border:1px solid var(--line);border-radius:22px;background:var(--surface);padding:clamp(20px,4cqi,28px);margin-top:22px}
+.qp .ln{display:flex;justify-content:space-between;gap:12px;padding:11px 0;font-size:15px;border-bottom:1px solid var(--line)}
+.qp .ln span:last-child{font-weight:600;white-space:nowrap}
+.qp .tots{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}
+.qp .tots div{background:var(--soft);border-radius:16px;padding:16px}
+.qp .tots small{display:block;font-size:12px;color:var(--mut)}
+.qp .tots b{display:block;font:800 20px/1.1 var(--fd);letter-spacing:-.03em;margin-top:4px;color:var(--acctext);overflow-wrap:anywhere}
+.qp .acts{display:grid;gap:10px}
+footer{padding:28px 0 36px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+footer .wide{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+/* v4: plans, catalog groups, bump, upsell */
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px;align-items:stretch}
+.plan{border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);padding:22px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.plan.pick{border:1.5px solid var(--acc)}
+.plan[data-id=full]{order:1}.plan[data-id=booked]{order:2}.plan[data-id=found]{order:3}
+@container (max-width:860px){.plans{grid-template-columns:1fr}.plan[data-id=booked]{order:1}.plan[data-id=full]{order:2}}
+.plan .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.plan .obo{font-size:13px;color:var(--mut);line-height:1.4}
+.plan .pr{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}
+.plan .pr b{font:800 26px/1.1 var(--fd);letter-spacing:-.03em}
+.plan .pr small{font-size:13px;color:var(--mut)}
+.plan .inc{padding:0;flex:1;margin:4px 0}
+.plan .fd{font-size:12px;color:var(--mut);margin:0}
+.btn.ghost[aria-pressed=true]{background:var(--btn);color:var(--btnfg);border-color:var(--btn)}
+.own{max-width:720px;margin:0 auto}
+.grp{margin-top:12px}
+.gh{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);color:var(--fg);padding:14px 20px;text-align:left;font:800 17px/1.2 var(--fd);letter-spacing:-.02em}
+.gh .ct{margin-left:auto;font:400 13px var(--fb);letter-spacing:0;color:var(--mut)}
+.gh .chev[data-ic]{width:20px;height:20px;background:none;color:var(--mut);transition:transform .15s}.gh .chev[data-ic] svg{width:16px;height:16px}
+.gh[aria-expanded=true] .chev{transform:rotate(90deg)}
+.grp .list{margin-top:10px}
+.item{min-width:0}.item .n{min-width:0}.item .w{min-width:0}
+.item .nt{display:block;font-size:12px;color:var(--acctext);margin-top:2px}
+.pp{display:grid;gap:6px}
+.item div.size{grid-column:1/3}
+.bar .in{flex-wrap:wrap;gap:8px 20px}
+.bar .ex{flex:1 1 100%;display:flex;gap:6px 20px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mut)}
+.bump{display:inline-flex;align-items:center;gap:10px;background:none;border:0;padding:2px 0;color:var(--fg);font-size:13px;text-align:left}
+.bump .tick{width:20px;height:20px;font-size:11px}
+.bump[aria-pressed=true] .tick{background:var(--btn);border-color:var(--btn);color:var(--btnfg)}
+.bar .tt{flex-wrap:wrap;gap:6px 24px;min-width:0}
+.bar .save{color:var(--acctext);font-weight:600}
+.qp .ln.cr span:last-child{color:var(--acctext)}
+.qp .ls{font-size:13px;color:var(--mut);padding:0 0 11px;border-bottom:1px solid var(--line)}
+.qp .tots .wide3{grid-column:1/3}
+.up{border:1.5px solid var(--acc);border-radius:var(--r-card);background:var(--surface);padding:20px;margin-top:18px}
+.up .uh{display:flex;align-items:center;gap:12px}
+.up .btns{display:grid;gap:10px;margin-top:16px}
+.thx{background:var(--soft);border-radius:16px;padding:16px;font-size:15px}
+.rvn{color:#C7CFFF;font-size:12px}
+@container (max-width:560px){.bar .ex{gap:4px 14px}.bar .in{padding:10px 16px}}
+.chip.deal{display:inline-block;margin-top:10px}
+s.mk{display:block;font-size:12px;font-weight:400;color:var(--mut);text-align:right}
+.plan .mkl{font-size:13px;color:var(--mut);line-height:1.4}.plan .mkl b{color:var(--acctext);font-weight:600}
+.plan .mkl:empty{display:none}
+#barMk{flex:1 1 100%}#barMk:empty{display:none}
+.qp .ln s.mk{display:inline;font-weight:400;color:var(--mut);margin-right:6px}
+</style>
+</head>
+<body>
+
+<div class="rv">
+  <span class="seg" role="group" aria-label="Page"><button id="vp" aria-pressed="true">Landing page</button><button id="vq" aria-pressed="false">Quote link</button></span>
+  <span class="seg" role="group" aria-label="Theme"><button id="tl" aria-pressed="true">Light</button><button id="td" aria-pressed="false">Dark</button></span>
+  <span class="seg" role="group" aria-label="Deal"><button id="dOn" aria-pressed="true">Deal on</button><button id="dOff" aria-pressed="false">Deal off</button></span><span class="rvn">Sample prices</span><span class="seg" role="group" aria-label="Size"><button id="sd" aria-pressed="true">Desktop</button><button id="sp" aria-pressed="false">Phone</button></span>
+</div>
+
+<div class="frame" id="frame" data-t="light">
+
+<!-- ============ LANDING PAGE ============ -->
+<div id="page">
+
+<div class="wide"><div class="top"><span class="wm">Unscrollable<i>.</i></span><a class="btn sm ghost" href="#menu">Build your plan</a></div></div>
+
+<!-- 1. hero -->
+<section class="hero"><div class="wide g">
+  <div>
+    <h1>Stop getting <span class="acc">scrolled past.</span></h1>
+    <p class="lead">We rebuild your LinkedIn, write your posts and start the conversations. You run it all from your own app.</p>
+    <div class="row"><a class="btn" href="#menu">Build your plan</a><a class="btn ghost" href="#app">See the app</a></div>
+    <p class="small" style="margin:14px 0 0">Start with a free profile audit. <a href="#" class="acc" style="font-weight:600">Start free audit</a></p>
+  </div>
+  <div class="dev" aria-label="The UNS app on a phone">
+    <div class="h"><span class="wm">Unscrollable<i>.</i></span><span class="av">SF</span></div>
+    <h3>Hi Sample.</h3><p class="sub">One post needs your yes.</p>
+    <div class="post"><div class="who"><i></i>Sample Founder</div>
+      <p>Most founders post for likes. I started posting for replies, and my calendar filled up.</p>
+      <div class="acts"><span class="y">Yes, post it</span><span>Change</span></div></div>
+  </div>
+</div></section>
+
+<!-- 2. the app -->
+<section id="app"><div class="col">
+  <h2>Your own app comes with <span class="acc">every plan.</span></h2>
+  <p class="lead">One private link on your phone. No email threads, no lost drafts.</p>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" aria-selected="true" data-p="ap"><i data-ic="check"></i>Approve</button><button role="tab" aria-selected="false" data-p="ca"><i data-ic="cal"></i>Calendar</button><button role="tab" aria-selected="false" data-p="nu"><i data-ic="chart"></i>Numbers</button><button role="tab" aria-selected="false" data-p="in"><i data-ic="receipt"></i>Invoices</button>
+  </div>
+  <div class="view">
+    <div class="pane show" data-p="ap"><div class="t">Every post waits for your yes.</div><p class="d">Read it as it will look in the feed. One tap to post it.</p>
+      <div class="post"><div class="who"><i></i>Sample Founder <span class="small" style="font-weight:400">Tue 9:00</span></div><p>Most founders post for likes. I started posting for replies, and my calendar filled up.</p><div class="acts"><span class="y">Yes, post it</span><span>Change</span></div></div></div>
+    <div class="pane" data-p="ca"><div class="t">See what goes out, and when.</div><p class="d">Tap a day to suggest a post.</p>
+      <div class="cal"><div>Mon<b>14</b><em></em></div><div>Tue<b>15</b></div><div>Wed<b>16</b><em></em></div><div>Thu<b>17</b></div><div>Fri<b>18</b><em></em></div><div>Sat<b>19</b></div><div>Sun<b>20</b></div></div></div>
+    <div class="pane" data-p="nu"><div class="t">Conversations first.</div><p class="d">Not likes. The numbers that bring clients.</p>
+      <div class="nums"><div><small>Conversations</small><b>14</b></div><div><small>Calls booked</small><b>3</b></div><div><small>Profile views</small><b>+62%</b></div></div></div>
+    <div class="pane" data-p="in"><div class="t">Clear bills, in your currency.</div><p class="d">Open or save any invoice as a PDF.</p>
+      <div class="inv"><div><b>UNS-0002</b><br><span>Due 29 Dec</span></div><b>$1,189</b></div><div class="inv"><div><b>UNS-0001</b><br><span>14 Dec</span></div><span class="chip">Paid</span></div></div>
+  </div>
+  <div class="feat">
+    <div><i data-ic="check"></i><b>Approve posts</b><span class="d">Read each one, then post it or ask for a change.</span></div>
+    <div><i data-ic="cal"></i><b>Calendar</b><span class="d">See what goes out and when. Suggest a post on any day.</span></div>
+    <div><i data-ic="chart"></i><b>Numbers</b><span class="d">Conversations, calls booked and what worked.</span></div>
+    <div><i data-ic="file"></i><b>Reports</b><span class="d">Your profile audit and weekly report as a PDF.</span></div>
+    <div><i data-ic="receipt"></i><b>Invoices</b><span class="d">Clear bills in your currency, saved as PDF.</span></div>
+    <div><i data-ic="bell"></i><b>Reminders</b><span class="d">A nudge by message, WhatsApp or email when you are needed.</span></div>
+  </div>
+</div></section>
+
+<!-- 3. the menu -->
+<section id="menu"><div class="wide">
+  <div class="mh"><div><h2>Build your plan.</h2><span class="chip deal" id="dealChip">New Year deal, ends 10 Jan 2027</span></div><label class="cur">Prices in <select id="cur" aria-label="Currency"></select></label></div>
+  <p class="lead">Pick a plan, or build your own. The total updates as you go.</p>
+  <p class="small" id="dealNote" style="margin:8px 0 0">New Year prices. Ends 10 Jan 2027, when we launch. A crossed-out price is the typical agency price.</p>
+  <div class="plans" id="plans"></div>
+  <p class="small" style="margin:16px 0 0">We take 2 new founders a month. If you do not approve your first 3 posts, we rewrite them free.</p>
+  <div class="own">
+    <h3 style="margin-top:44px">Or build your own.</h3>
+    <p class="mut" style="margin:6px 0 0;font-size:14px">Need just one thing? Pick it here. Same prices as in the plans.</p>
+    <div id="groups"></div>
+    <div class="list" style="margin-top:12px"><button class="item s" id="tog3" aria-pressed="false"><span class="n">Pay 3 months up front, save 10%</span><span class="w">For monthly items. Off unless you turn it on.</span><span class="p"><span class="tick">✓</span></span></button></div>
+  </div>
+</div></section>
+
+<!-- 4. next -->
+<section style="padding-top:0"><div class="col">
+  <h2>What happens next.</h2>
+  <ol class="steps">
+    <li><span class="k">1</span><span><b>We send you a private link.</b> Your plan, in your currency.</span></li>
+    <li><span class="k">2</span><span><b>You say yes.</b> Your first invoice is ready that day.</span></li>
+    <li><span class="k">3</span><span><b>Your app opens.</b> Approve, track and pay in one place.</span></li>
+  </ol>
+</div></section>
+
+<footer><div class="wide"><span>Unscrollable LLC, Wyoming</span><span>unscrollable.studio</span></div></footer>
+
+<div class="bar"><div class="in">
+  <div class="ex"><button class="bump" id="bump" aria-pressed="false"><span class="tick">✓</span><span>Add a banner and photo, <b style="display:inline;font-size:13px" id="bumpP"></b></span></button><span id="bumpHave" class="hide">Banner and photo is in your plan.</span><span class="save" id="barSave"></span><span id="barMk"></span></div>
+  <div class="tt"><div><small>Pay once</small><b id="tOnce"></b></div><div><small>Pay monthly</small><b id="tMo"></b></div><div id="tUpW" class="hide"><small>3 months up front</small><b id="tUp"></b></div></div>
+  <a class="btn" href="#" id="toQuote">Get my quote link</a>
+</div></div>
+</div>
+
+<!-- ============ QUOTE LINK (what the client opens) ============ -->
+<div id="quote" class="hide">
+ <div class="col">
+  <div class="top" style="padding:0"><span class="wm">Unscrollable<i>.</i></span><label class="cur"><select id="cur2" aria-label="Currency"></select></label></div>
+  <div class="qp">
+    <p class="small" style="margin:0">Quote Q-0007</p>
+    <h1 style="font-size:clamp(28px,4cqi,40px);margin-top:6px">Your plan, <span class="acc">Sample.</span></h1>
+    <p class="lead">Read it, then say yes.</p>
+    <div class="card">
+      <div id="qLines"></div>
+      <div class="tots"><div><small>Pay once</small><b id="qOnce"></b></div><div><small>Pay monthly</small><b id="qMo"></b></div><div class="wide3 hide" id="qUpW"><small>If you pay 3 months up front (10% off)</small><b id="qUp"></b></div></div>
+      <p class="small" id="qMk" style="margin:0 0 6px"></p>
+      <p class="small acc" id="qSave" style="margin:0 0 14px;font-weight:600"></p>
+      <div class="acts" id="qActs"><a class="btn full" href="#" id="yes">Yes, start my plan</a><a class="btn full ghost" href="#">Ask a question first</a></div>
+      <div class="thx hide" id="thx">Thank you. We are getting your app ready.</div>
+      <p class="small" id="qRisk" style="margin:16px 0 0"></p>
+      <p class="small" id="qFine" style="margin:8px 0 0"></p>
+    </div>
+    <div class="up hide" id="up"><div class="uh"><i data-ic="target" id="upIc"></i><div><b id="upN" style="font-weight:600"></b><div class="small" id="upW"></div></div></div>
+      <div class="btns"><button class="btn full" id="upYes">Add it</button><button class="btn full ghost" id="upNo">No thanks</button></div></div>
+    <p class="small" style="margin-top:20px">Your app opens the day you say yes. Monthly services stop with 30 days' notice. We take 2 new founders a month.</p>
+  </div>
+ </div>
+</div>
+
+</div>
+
+<script>
+var IC={bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+rings:'<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
+eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+columns:'<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>',
+rows:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11h14V8M10 12h4"/>',
+person:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>',
+home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.8 0 4.5 1.8 4.5 4.5"/>',
+file:'<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
+inbox:'<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 2h6l1-2h5"/>',
+target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+refresh:'<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/>',
+check:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
+clip:'<rect x="6" y="4" width="12" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6M9 15h6"/>',
+receipt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+brief:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3"/>',
+book:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+sliders:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+code:'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+tick:'<path d="M5 12l4 4 10-10"/>',
+cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',bell:'<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/>',folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',left:'<path d="M15 5l-7 7 7 7"/>',right:'<path d="M9 5l7 7-7 7"/>',
+menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'
+};
+function drawIcons(){[].slice.call(document.querySelectorAll('[data-ic]')).forEach(function(e){e.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(IC[e.dataset.ic]||'')+'</svg>';});}
+var RATES={USD:1,EUR:.92,GBP:.79,PKR:280,AED:3.67,SAR:3.75,INR:84,CAD:1.37,AUD:1.53,CHF:.88,SGD:1.34,PLN:4};  /* sample rates only */
+/* ---- DATA: every price on the page comes from here (sample USD prices) ---- */
+var GROUPS=[{id:'profile',n:'Profile',ic:'person'},{id:'posts',n:'Posts',ic:'file'},{id:'outreach',n:'Outreach',ic:'target'},{id:'web',n:'Website',ic:'globe'},{id:'strategy',n:'Strategy',ic:'book'}];
+var CATALOG=[
+{id:'audit',g:'profile',ic:'search',n:'Free profile audit',w:'A score, 3 fixes, as a PDF.',once:0,mo:0,free:1},
+{id:'voice',g:'profile',ic:'bulb',n:'Voice DNA profile',w:'How you write and speak: words you use, words you avoid, tone, 3 sample posts. Every post we write follows it.',note:'Full price credited if you buy a plan within 30 days.',once:149,mo:0},
+{id:'rebuild',g:'profile',ic:'person',n:'Profile rebuild',w:'Headline, About, Featured and experience, rewritten for your buyer.',once:399,mo:0},
+{id:'banner',g:'profile',ic:'layers',n:'Banner and photo',w:'A 1584 x 396 banner and a matching profile photo crop.',once:149,mo:0},
+{id:'posts',g:'posts',ic:'file',n:'Posts',w:'Written in your voice, with visuals. You approve each one.',once:0,mo:0,tiers:{8:590,12:790,16:990}},
+{id:'infographic',g:'posts',ic:'chart',n:'Motion infographic',w:'One animated post as MP4, GIF and PNG.',once:199,mo:0},
+{id:'guide',g:'posts',ic:'book',n:'Lead magnet guide',w:'Your guide or checklist rebuilt as a branded PDF.',once:249,mo:0},
+{id:'comments',g:'posts',ic:'users',n:'Comment plan',w:'Daily comments on the right people\'s posts.',once:0,mo:290},
+{id:'outreach',g:'outreach',ic:'target',n:'Outreach',w:'A list of the right people, connection notes and DMs sent by hand, plus a weekly report.',once:0,mo:900},
+{id:'dm',g:'outreach',ic:'inbox',n:'DM scripts',w:'Your DM path from first comment to booked call, in your voice.',once:190,mo:0},
+{id:'booking',g:'web',ic:'cal',n:'Booking page',w:'One page with qualifying questions before someone books you.',once:490,mo:0},
+{id:'website',g:'web',ic:'globe',n:'Personal website',w:'Up to 5 pages, your brand, mobile first.',once:990,mo:0},
+{id:'domain',g:'web',ic:'home',n:'Domain and email',w:'Your domain, DNS and a name@yourdomain email, set up.',once:90,mo:0},
+{id:'glib',g:'web',ic:'folder',n:'Guides library',w:'Email-gated downloads. Sign-ups, downloads and leads are counted in your app.',once:590,mo:49},
+{id:'atool',g:'web',ic:'clip',n:'Audit tool for your audience',w:'A free check your visitors take (CV, profile, readiness). It emails them a score and invites them to book.',once:790,mo:0},
+{id:'checkout',g:'web',ic:'receipt',n:'Checkout links',w:'Take payment for calls or products.',once:190,mo:0},
+{id:'care',g:'web',ic:'refresh',n:'Website care',w:'Updates, fixes and an uptime watch.',once:0,mo:90},
+{id:'growth',g:'strategy',ic:'columns',n:'Growth plan',w:'A short deck: your goal, the gap, offer and pricing options, the funnel, who does what.',once:490,mo:0}
+];
+var PLANS=[
+{id:'found',n:'Get found',items:['voice','rebuild','banner'],once:549,mo:0},
+{id:'booked',n:'Get booked',pick:1,ext:'found',add:['posts','booking'],once:990,mo:790},
+{id:'full',n:'Full growth',ext:'booked',add:['outreach','website','domain','glib'],once:2290,mo:1590}
+];
+/* MARKET: typical agency price in USD, from published 2026 agency prices. Only where we have a real figure. */
+var MARKET={rebuild:{once:249},posts:{tiers:{12:1399,16:1399}},outreach:{mo:1499},website:{once:599},care:{mo:100}};
+var DEAL_END='10 Jan 2027';
+var BUMP_ID='banner';
+var ITEM={};CATALOG.forEach(function(i){ITEM[i.id]=i;});
+var PLAN={};PLANS.forEach(function(p){PLAN[p.id]=p;});
+function planItems(p){return p.ext?planItems(PLAN[p.ext]).concat(p.add):p.items.slice();}
+function itemP(it,n){return it.tiers?{once:0,mo:it.tiers[n]}:{once:it.once,mo:it.mo};}
+/* anchor: the typical agency price, only where it is higher than ours (otherwise 0 = no crossed-out price) */
+function anchP(it,n){var m=MARKET[it.id]||{},o=itemP(it,n),mk={once:m.once||0,mo:m.tiers?(m.tiers[n]||0):(m.mo||0)};
+  return {once:mk.once>o.once?mk.once:0,mo:mk.mo>o.mo?mk.mo:0};}
+function typP(it,n){var o=itemP(it,n),a=anchP(it,n);return {once:a.once||o.once,mo:a.mo||o.mo};}
+function sumTyp(ids,n){var t={once:0,mo:0};ids.forEach(function(id){var p=typP(ITEM[id],n);t.once+=p.once;t.mo+=p.mo;});return t;}
+function sumItems(ids,n){var t={once:0,mo:0};ids.forEach(function(id){var p=itemP(ITEM[id],n);t.once+=p.once;t.mo+=p.mo;});return t;}
+/* pure: selection in, lines and totals out */
+function calc(sel,postN,bump,three,deal){
+  if(deal===undefined)deal=dealOn;
+  var mk={once:0,mo:0};
+  var ids=CATALOG.filter(function(i){return sel[i.id]&&!i.free;}).map(function(i){return i.id;});
+  var plan=null;
+  PLANS.slice().sort(function(a,b){return planItems(b).length-planItems(a).length;}).some(function(p){
+    var it=planItems(p);
+    var ok=it.every(function(id){return sel[id];})&&(it.indexOf('posts')<0||postN===12);
+    if(ok)plan=p;return ok;});
+  var once=0,mo=0,lines=[],save={once:0,mo:0},rest=ids;
+  if(plan){
+    var pi=planItems(plan),obo=sumItems(pi,12);
+    rest=ids.filter(function(id){return pi.indexOf(id)<0;});
+    save.once=obo.once-plan.once;save.mo=obo.mo-plan.mo;
+    once+=plan.once;mo+=plan.mo;var pt=sumTyp(pi,12);mk.once+=pt.once;mk.mo+=pt.mo;
+    if(plan.once)lines.push({t:plan.n+' plan, one-time',u:plan.once});
+    if(plan.mo)lines.push({t:plan.n+' plan, per month',u:plan.mo});
+    lines.push({t:'Includes '+pi.map(function(id){return id==='posts'?'Posts, 12 a month':ITEM[id].n;}).join(', ')+'.',sub:1});
+  }
+  rest.forEach(function(id){var it=ITEM[id],p=itemP(it,postN),ty=typP(it,postN),an=anchP(it,postN);mk.once+=ty.once;mk.mo+=ty.mo;
+    var nm=id==='posts'?'Posts, '+postN+' a month':it.n;
+    if(p.once>0){once+=p.once;lines.push({t:nm+', one-time',u:p.once,mk:deal&&an.once?an.once:0});}
+    if(p.mo>0){mo+=p.mo;lines.push({t:nm+', per month',u:p.mo,mk:deal&&an.mo?an.mo:0});}});
+  var credit=0;
+  if(!plan&&sel.voice&&mo>0){credit=Math.min(ITEM.voice.once,once);if(credit>0){once-=credit;lines.push({t:'Voice DNA credit, for buying a plan within 30 days',u:-credit,cr:1});}}
+  var bumpOn=!!bump&&!sel[BUMP_ID];
+  if(bumpOn){once+=ITEM[BUMP_ID].once;lines.push({t:'Banner and photo, added at the end',u:ITEM[BUMP_ID].once});}
+  if(bumpOn){mk.once+=ITEM[BUMP_ID].once;}
+  var mkSave={once:Math.max(0,mk.once-(once+credit)),mo:Math.max(0,mk.mo-mo)};
+  var anyA=(plan?planItems(plan):[]).concat(rest).some(function(id){var a=anchP(ITEM[id],postN);return a.once||a.mo;});
+  if(!deal||!anyA){mk={once:0,mo:0};mkSave={once:0,mo:0};}
+  var up=three&&mo>0?mo*3*0.9:0;
+  return {plan:plan,lines:lines,once:once,mo:mo,save:save,credit:credit,up:up,upSave:three&&mo>0?mo*3*0.1:0,bumpOn:bumpOn,mk:mk,mkSave:mkSave};
+}
+var RATES={USD:1,EUR:.92,GBP:.79,PKR:280,AED:3.67,SAR:3.75,INR:84,CAD:1.37,AUD:1.53,CHF:.88,SGD:1.34,PLN:4};  /* sample rates only */
+var dealOn=true,cur='USD',sel={},postN=12,bump=false,three=false,yesDone=false,upDone=false,openG={profile:1};
+function $(s){return document.querySelector(s)}function $$(s){return [].slice.call(document.querySelectorAll(s))}
+['#cur','#cur2'].forEach(function(id){var s=$(id);Object.keys(RATES).forEach(function(c){var o=document.createElement('option');o.value=o.textContent=c;s.appendChild(o);});s.onchange=function(){cur=s.value;$('#cur').value=cur;$('#cur2').value=cur;render();};});
+function fmt(u){var s=u<0?'-':'';u=Math.abs(u);var v=u*RATES[cur];v=(cur==='PKR'||cur==='INR')?Math.round(v/100)*100:Math.round(v);return s+(cur==='USD'?'$':cur+' ')+v.toLocaleString('en-US');}
+function both(t){var a=[];if(t.once)a.push(fmt(t.once)+' once');if(t.mo)a.push(fmt(t.mo)+' per month');return a.join(' + ');}
+function priceHtml(it){var p=itemP(it,postN),a=dealOn?anchP(it,postN):{once:0,mo:0},h='';
+  if(it.free)return '<b>Free</b>';
+  if(p.once>0)h+='<span>'+(a.once?'<s class="mk">'+fmt(a.once)+'</s>':'')+'<b>'+fmt(p.once)+'</b><small>one-time</small></span>';
+  if(p.mo>0)h+='<span>'+(a.mo?'<s class="mk">'+fmt(a.mo)+'</s>':'')+'<b>'+fmt(p.mo)+'</b><small>per month</small></span>';
+  return '<span class="pp">'+h+'</span>';}
+
+/* build the menu from the data */
+function build(){
+  $('#plans').innerHTML=PLANS.map(function(p){
+    var own=p.items||p.add,li=[];
+    if(p.ext)li.push('<li><i data-ic="check"></i>Everything in '+PLAN[p.ext].n+'</li>');
+    own.forEach(function(id){var it=ITEM[id];li.push('<li><i data-ic="'+it.ic+'"></i>'+(id==='posts'?'Posts, 12 a month':it.n)+'</li>');});
+    return '<div class="plan'+(p.pick?' pick':'')+'" data-id="'+p.id+'"><div class="ph"><h3>'+p.n+'</h3>'+(p.pick?'<span class="chip">Our pick</span>':'')+'</div>'+
+      '<div class="obo"></div><div class="pr"></div><div class="mkl"></div><ul class="inc">'+li.join('')+'</ul>'+
+      '<p class="fd">Founding client price, in return for a case study.</p>'+
+      '<button class="btn full'+(p.pick?'':' ghost')+'" data-plan="'+p.id+'" aria-pressed="false">Pick this plan</button></div>';}).join('');
+  $('#groups').innerHTML=GROUPS.map(function(g){
+    var rows=CATALOG.filter(function(i){return i.g===g.id;}).map(function(it){
+      if(it.free)return '<div class="item s" data-id="'+it.id+'"><span class="n"><i data-ic="'+it.ic+'"></i>'+it.n+'</span><span class="w">'+it.w+'</span><span class="p"><a class="btn sm" href="#">Start free audit</a></span></div>';
+      if(it.tiers)return '<div class="item s" data-id="'+it.id+'" role="group" style="cursor:default"><span class="n"><i data-ic="'+it.ic+'"></i>'+it.n+'</span><span class="w">'+it.w+'</span><span class="p"><span class="pp" data-pr></span><button class="tick" data-tk="'+it.id+'" aria-label="Add Posts">✓</button></span>'+
+        '<div class="size">Posts per month '+Object.keys(it.tiers).map(function(n){return '<button data-n="'+n+'" aria-pressed="'+(+n===postN)+'">'+n+'</button>';}).join('')+'</div></div>';
+      return '<button class="item s" data-id="'+it.id+'" aria-pressed="false"><span class="n"><i data-ic="'+it.ic+'"></i>'+it.n+'</span><span class="w">'+it.w+(it.note?'<span class="nt">'+it.note+'</span>':'')+'</span><span class="p"><span data-pr></span><span class="tick">✓</span></span></button>';}).join('');
+    return '<div class="grp" data-g="'+g.id+'"><button class="gh" aria-expanded="'+(!!openG[g.id])+'"><i data-ic="'+g.ic+'"></i>'+g.n+'<span class="ct"></span><i class="chev" data-ic="right"></i></button><div class="list'+(openG[g.id]?'':' hide')+'">'+rows+'</div></div>';}).join('');
+  drawIcons();
+}
+function pickPlan(id){var cp=calc(sel,postN,false,false).plan;
+  if(cp&&cp.id===id){sel={};}else{sel={};planItems(PLAN[id]).forEach(function(x){sel[x]=1;});postN=12;}
+  render();}
+function upsellFor(c){
+  var hasWeb=CATALOG.some(function(i){return i.g==='web'&&sel[i.id];}),hasPosts=sel.posts||(c.plan&&planItems(c.plan).indexOf('posts')>=0);
+  if(!hasWeb&&!(c.plan&&c.plan.id==='full'))return ITEM.booking;
+  if(hasPosts&&!sel.outreach)return ITEM.outreach;
+  return null;}
+var upItem=null;
+function render(){
+  var c=calc(sel,postN,bump,three);window.UNS={calc:calc,sel:sel,state:function(){return {sel:sel,postN:postN,bump:bump,three:three};},last:c,CATALOG:CATALOG,PLANS:PLANS,fmt:fmt};
+  /* plan cards */
+  $$('.plan').forEach(function(el){var p=PLAN[el.dataset.id],pi=planItems(p),obo=sumItems(pi,12),act=c.plan&&c.plan.id===p.id;
+    var pt=sumTyp(pi,12),ps={once:pt.once-p.once,mo:pt.mo-p.mo},ml=el.querySelector('.mkl');
+    var anyP=pi.some(function(id){var a=anchP(ITEM[id],12);return a.once||a.mo;});
+    ml.innerHTML=dealOn&&anyP&&(ps.once>0||ps.mo>0)?'Typical agency price: <s>'+both(pt)+'</s><br><b>You save '+[ps.once>0?fmt(ps.once):'',ps.mo>0?fmt(ps.mo)+' every month':''].filter(Boolean).join(' and ')+' against typical agency prices</b>':'';
+    el.querySelector('.obo').innerHTML='Bought one by one: <s>'+both(obo)+'</s>';
+    el.querySelector('.pr').innerHTML=(p.once?'<span><b>'+fmt(p.once)+'</b> <small>once</small></span>':'')+(p.mo?'<span><b>'+fmt(p.mo)+'</b> <small>per month</small></span>':'');
+    el.classList.toggle('pick',!!p.pick||act);
+    var b=el.querySelector('.btn');b.setAttribute('aria-pressed',!!act);b.textContent=act?'Picked. Tap to clear':'Pick this plan';});
+  /* rows */
+  $$('#groups [data-id]').forEach(function(el){var it=ITEM[el.dataset.id];if(it.free)return;
+    var pr=el.querySelector('[data-pr]');pr.innerHTML=it.tiers?priceHtml(it):priceHtml(it);
+    var on=!!sel[it.id];if(el.tagName==='BUTTON')el.setAttribute('aria-pressed',on);else el.setAttribute('aria-pressed',on);});
+  $$('#groups .size button').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.n===postN);});
+  $$('.grp').forEach(function(g){var n=CATALOG.filter(function(i){return i.g===g.dataset.g&&sel[i.id]&&!i.free;}).length;g.querySelector('.ct').textContent=n?n+' picked':'';});
+  $('#tog3').setAttribute('aria-pressed',three);
+  /* sticky bar */
+  $('#tOnce').textContent=fmt(c.once);$('#tMo').textContent=fmt(c.mo);
+  $('#tUpW').classList.toggle('hide',!c.up);$('#tUp').textContent=fmt(c.up);
+  $('#bumpP').textContent=fmt(ITEM[BUMP_ID].once)+' once';
+  $('#bump').classList.toggle('hide',!!sel[BUMP_ID]);$('#bumpHave').classList.toggle('hide',!sel[BUMP_ID]);
+  $('#bump').setAttribute('aria-pressed',bump);
+  var sv=[];if(c.plan){if(c.save.once>0)sv.push(fmt(c.save.once));if(c.save.mo>0)sv.push(fmt(c.save.mo)+' every month');}
+  var ms=[];if(c.mkSave.once>0)ms.push(fmt(c.mkSave.once));if(c.mkSave.mo>0)ms.push(fmt(c.mkSave.mo)+' every month');
+  $('#barMk').innerHTML=ms.length?'Typical agency price: <s>'+both(c.mk)+'</s>. You save '+ms.join(' and ')+'.':'';
+  $('#qMk').innerHTML=ms.length?'Typical agency price: <s>'+both(c.mk)+'</s>. You save '+ms.join(' and ')+' against typical agency prices.':'';
+  $('#dealChip').classList.toggle('hide',!dealOn);$('#dealNote').classList.toggle('hide',!dealOn);
+  $('#barSave').textContent=sv.length?'You save '+sv.join(' and ')+' with '+c.plan.n:'';
+  /* quote page */
+  $('#qLines').innerHTML=c.lines.length?c.lines.map(function(l){return l.sub?'<div class="ls">'+l.t+'</div>':'<div class="ln'+(l.cr?' cr':'')+'"><span>'+l.t+'</span><span>'+(l.mk?'<s class="mk">'+fmt(l.mk)+'</s> ':'')+fmt(l.u)+'</span></div>';}).join(''):'<div class="ln"><span class="mut">Nothing picked yet.</span><span></span></div>';
+  $('#qOnce').textContent=fmt(c.once);$('#qMo').textContent=fmt(c.mo);
+  $('#qUpW').classList.toggle('hide',!c.up);$('#qUp').textContent=fmt(c.up)+' (you save '+fmt(c.upSave)+')';
+  $('#qSave').textContent=sv.length?'You save '+sv.join(' and ')+' compared with buying each one by one.':'';
+  var hasPosts=sel.posts||(c.plan&&planItems(c.plan).indexOf('posts')>=0);
+  $('#qRisk').textContent=hasPosts?'If you do not approve your first 3 posts, we rewrite them free. We promise no leads, followers or jobs.':'';
+  $('#qFine').textContent=(cur==='USD'?'Prices in US dollars.':'Shown in '+cur+' at 1 USD = '+RATES[cur]+' '+cur+' (sample rate)'+((cur==='PKR'||cur==='INR')?', rounded to the nearest 100':'')+'. Your invoice keeps the rate of the day you say yes.')+' Prices are samples.'+(dealOn?' The New Year deal ends '+DEAL_END+', when we launch.':'');
+  $('#qActs').classList.toggle('hide',yesDone);$('#thx').classList.toggle('hide',!yesDone);
+  var u=yesDone&&!upDone?upsellFor(c):null;upItem=u;
+  $('#up').classList.toggle('hide',!u);
+  if(u){$('#upN').textContent='One more thing: '+u.n+', '+both(itemP(u,postN));$('#upW').textContent=u.w+(u.id==='booking'?' You have no website item yet.':'');$('#upIc').dataset.ic=u.ic;drawIcons();}
+}
+$('#plans').onclick=function(e){var b=e.target.closest('[data-plan]');if(b)pickPlan(b.dataset.plan);};
+$('#groups').onclick=function(e){
+  var gh=e.target.closest('.gh');if(gh){var g=gh.parentNode.dataset.g;openG[g]=!openG[g];gh.setAttribute('aria-expanded',!!openG[g]);gh.nextElementSibling.classList.toggle('hide',!openG[g]);return;}
+  var sz=e.target.closest('.size button');if(sz){postN=+sz.dataset.n;sel.posts=1;render();return;}
+  var tk=e.target.closest('[data-tk]');if(tk){sel.posts=sel.posts?0:1;render();return;}
+  var row=e.target.closest('button.item');if(row){sel[row.dataset.id]=sel[row.dataset.id]?0:1;render();}};
+$('#tog3').onclick=function(){three=!three;render();};
+$('#bump').onclick=function(){bump=!bump;render();};
+$('#yes').onclick=function(e){e.preventDefault();yesDone=true;render();};
+$('#upYes').onclick=function(){if(upItem){sel[upItem.id]=1;}upDone=true;render();};
+$('#upNo').onclick=function(){upDone=true;render();};
+build();
+$$('#tabs button').forEach(function(b){b.onclick=function(){$$('#tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b);});$$('.pane').forEach(function(p){p.classList.toggle('show',p.dataset.p===b.dataset.p);});};});
+function seg(a,b,fn){$(a).onclick=function(){$(a).setAttribute('aria-pressed',true);$(b).setAttribute('aria-pressed',false);fn(true);};$(b).onclick=function(){$(b).setAttribute('aria-pressed',true);$(a).setAttribute('aria-pressed',false);fn(false);};}
+seg('#dOn','#dOff',function(on){dealOn=on;render();});
+seg('#tl','#td',function(l){$('#frame').dataset.t=l?'light':'dark';});
+seg('#sd','#sp',function(d){$('#frame').classList.toggle('phone',!d);});
+seg('#vp','#vq',function(p){if(!p){yesDone=false;upDone=false;render();}$('#page').classList.toggle('hide',!p);$('#quote').classList.toggle('hide',p);window.scrollTo(0,0);});
+$('#toQuote').onclick=function(e){e.preventDefault();$('#vq').click();};
+$$('a[href="#"]').forEach(function(a){if(a.id!=='toQuote'&&a.id!=='yes')a.onclick=function(e){e.preventDefault();};});
+$$('.det').forEach(function(b){b.onclick=function(){var ul=b.nextElementSibling;var h=ul.classList.toggle('hide');b.setAttribute('aria-expanded',!h);b.textContent=h?"What's included":'Hide details';};});
+drawIcons();render();
+</script>
+</body>
+</html>

@@ -134,7 +134,7 @@ test('after the app opens the later screens load in their old order, and the loa
   const b = bootWorld(); await sleep(10);
   b.added.forEach((s) => s.onload()); await sleep(10);
   const later = b.added.slice(10);
-  assert.equal(later.length, 20); assert.match(later[0].src, /api\.js$/); assert.match(later[1].src, /outbox\.js$/); assert.match(later[2].src, /screens_d\.js$/); assert.match(later[3].src, /releases\.js$/); assert.match(later[later.length - 1].src, /analytics\.js$/);
+  assert.equal(later.length, 21); assert.match(later[0].src, /api\.js$/); assert.match(later[1].src, /outbox\.js$/); assert.match(later[2].src, /screens_d\.js$/); assert.match(later[3].src, /releases\.js$/); assert.match(later[later.length - 1].src, /billing\.js$/);
   assert.ok(later.every((s) => s.async === false));
   assert.equal(b.win.UNS_LAZY.pending, true);
   later.forEach((s) => s.onload()); await sleep(5);
@@ -145,9 +145,9 @@ test('while the later screens are on their way the menu does not call them Demo'
   const b = bootWorld(); await sleep(10);
   b.added.forEach((s) => s.onload()); await sleep(10);
   assert.equal(b.win.U.isLive('clients'), true); assert.equal(b.win.U.isLive('posts'), true);
-  assert.equal(b.win.U.isLive('billing'), false, 'screens that are still demo stay demo');
+  assert.equal(b.win.U.isLive('billing'), true, 'Billing is a real screen since 1.9.36'); assert.equal(b.win.U.isLive('contractors'), false, 'screens that are still demo stay demo');
   b.added.slice(10).forEach((s) => s.onload()); await sleep(5);
-  assert.equal(b.win.U.isLive('billing'), false);
+  assert.equal(b.win.U.isLive('contractors'), false);
 });
 test('if a later script cannot load, the screen says so and offers Try again', async () => {
   const b = bootWorld(); await sleep(10);
