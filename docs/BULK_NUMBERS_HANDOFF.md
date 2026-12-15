@@ -25,4 +25,4 @@ DONE and LIVE: 1.9.37 (version 4ca34950, merged ff into main, pushed, deployed, 
 Live data fixed with backups on E:\_private-backups\uns-db-backups: 34 formats (scripts/fix-formats.mjs, dry run by default, --apply writes) and 223 funnel stages. Left: 20 posts (wide picture or GIF) for Tabish to set by hand, 6 posts with no stage.
 Chrome Web Store: item "Save to UNS" 1.2.3 submitted Private, Pending review (ID hkecilapbfgbjpbjdgoaamdjbmjpjnni). Files in docs/web-store.
 NOT VERIFIED: the button on the real LinkedIn Post performance page (row count, post link per row, video/document/article selectors). Tabish to try it, then fix what it shows.
-NOT PUSHED: local edits to docs/web-store/LISTING.md, PASTE-THIS.txt, STATUS.json and this note; commit and push only with Tabish's yes. Billing (billing-136) still wants 1.9.37: it must renumber to 1.9.38.
+All of this is pushed (main d3da5a8 = origin/main). Billing (billing-136) still wants 1.9.37: it must renumber to 1.9.38.
