@@ -38,3 +38,13 @@ test('the listing text keeps the summary within the store limit of 132 character
   assert.ok(m && m[1].length <= 132, 'summary length ' + (m && m[1].length));
   assert.ok(!l.includes('—'));
 });
+
+test('the extension\'s own buttons and settings box follow the UNS rules: periwinkle, radius 10, no shadows or gradients, Plus Jakarta Sans headline', () => {
+  const css = readFileSync(root + 'extension/content.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), opt = readFileSync(root + 'extension/options.html', 'utf8');
+  for (const [n, t] of [['content.css', css], ['options.html', opt]]) {
+    assert.ok(!/box-shadow|text-shadow|gradient|border-radius:\s*999px/i.test(t), n + ': no shadows, gradients or pills');
+    assert.ok(/#4A5BD6/i.test(t) && !/#4f5bd5/i.test(t), n + ': the UNS periwinkle #4A5BD6');
+  }
+  assert.ok(/@font-face/.test(opt) && /plus-jakarta-sans-800\.woff2/.test(opt));
+  assert.ok(E['fonts/plus-jakarta-sans-800.woff2'] && E['fonts/plus-jakarta-sans-800.woff2'].length > 5000, 'the headline font is in the store zip');
+});

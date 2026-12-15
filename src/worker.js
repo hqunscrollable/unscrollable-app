@@ -20,12 +20,14 @@ import { ITEM_MAX_PER_CLIENT, ITEM_MAX_FILES, ITEM_MAX_BYTES, ITEM_COMMENT_MAX, 
 import { REPORT_MAX_BYTES, REPORT_MAX_PER_CLIENT, isPdf, cleanTitle, cleanPeriod, readMeta, reportsForDoor, reportDisposition } from './reports.js';
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem, keepDraft } from './delivery.js';
+import { formatFromFiles, formatFromHint, upgradeType } from './postformat.js';
 import { isFullerText, cleanSave, guessWhose, isSaveKey, idTimes, isTwin } from './savepost.js';
-import { readLiPage, profileSlug, PAGE_MAX } from './linumbers.js';   // 1.9.27
+import { readLiPage, readLiTable, profileSlug, PAGE_MAX } from './linumbers.js';   // 1.9.27
 import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, whatsappLink, SUGGEST_PER_DAY } from './clientspace.js';
 import { cleanInspEdit } from './inspiration.js';
 import { cleanTakeaway, typeResults } from './stats.js';
-import { INTAKE_QUESTIONS, cleanIntakeAnswers, intakeMessage, isIntakeToken } from './auditintake.js';
+import { DEFAULT_REC_TEMPLATE, FEEDBACK_QUESTIONS, cleanFeedbackAnswers, cleanProfileLink, cleanRecTemplate, recRequestMessage, feedbackMessage, feedbackView, isFeedbackToken, publicQuote, reminderMessage } from './auditfeedback.js';
+import { INTAKE_QUESTIONS, AUDITOR_URL, cleanIntakeAnswers, intakeMessage, intakeToDoc, intakeView, isIntakeToken } from './auditintake.js';
 import { cleanAuditDoc, auditMessage, buildAuditPdf, isAuditToken } from './auditdoc.js';
 import { CURRENCIES, PAY_METHODS, EXPENSE_CATS, EXPENSE_PAYERS, fmtMoney, cleanPlan as cleanBillPlan, cleanInvoice, invoiceTotal, cleanPayment, cleanExpense, invoiceStatus, daysLate, monthSummary, splitShares, isInvoiceToken, dueFromPlan, invoiceMessage } from './billing.js';
 import { buildInvoicePdf } from './invoicepdf.js';   // 1.9.36
@@ -49,7 +51,7 @@ const LOCK_AFTER = 10, LOCK_MINUTES = 15;
 const TRY_PER_ID = 5, TRY_MINUTES = 15;            // sign-in tries per address and ID
 const FORGOT_PER_IP_HOUR = 5, RESET_FAILS = 20;    // forgot password per address per hour, wrong reset links per address per 15 minutes
 const PW_TRIES = 5;                                // wrong current passwords per person per 15 minutes (setup, change password, codes, email)
-const PUBLIC_PAGES = new Set(['/app/door.js', '/app/door.css', '/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/intake-link.js', '/app/intake-link.css', '/app/sign.js', '/app/sign.css', '/app/js/feed.js', '/app/js/calview.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
+const PUBLIC_PAGES = new Set(['/app/door.js', '/app/door.css', '/app/login.html', '/app/login.js', '/app/login.css', '/app/reset.html', '/app/reset.js', '/app/forgot.html', '/app/forgot.js', '/app/eye.js', '/app/review.js', '/app/review.css', '/app/intake-link.js', '/app/intake-link.css', '/app/feedback-link.js', '/app/intake-mark-on-brand.svg', '/app/intake-mark-on-white.svg', '/app/sign.js', '/app/sign.css', '/app/js/feed.js', '/app/js/calview.js', '/app/vendor/pdfjs/pdf.min.mjs', '/app/vendor/pdfjs/pdf.worker.min.mjs',
   '/app/sw.js', '/app/favicon.svg', '/app/icon-180.png', '/app/icon-192.png', '/app/icon-512.png', '/app/icon-maskable-512.png', '/app/manifest.webmanifest']);
 const OWNERS = ['Tabish', 'Ali', 'Mehak'];
 
@@ -960,12 +962,12 @@ async function whoseFields(env, b) {
   return { client_id: cid.v || null, for_founder: fo.v || null };
 }
 /** Make a post that is already live. One statement, so two presses can never log it twice. */
-async function insertLogged(env, user, w, { url, date, time, tz, title, body, publishedAt, nudge = false }) {
+async function insertLogged(env, user, w, { url, date, time, tz, title, body, publishedAt, nudge = false, postType = 'text' }) {
   const pid = id('po_'), t = nowIso(), ids = postIdsOf(url);
   const r = await env.DB.batch([
     env.DB.prepare('INSERT INTO posts(id,client_id,for_founder,title,body,status,owner,scheduled_date,post_time,tz,post_type,version,ref_no,url,published_at,numbers_nudged_at,created_by,created_at,updated_at,logged) '
-      + "SELECT ?,?,?,?,?,'published',?,?,?,?,'text',1,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?,?,?,?,1 WHERE NOT EXISTS (SELECT 1 FROM posts WHERE " + ids.map(() => LI_MATCH).join(' OR ') + ')')
-      .bind(pid, w.client_id, w.for_founder, title, body, ownerOf(user), date, time, tz, url, publishedAt, nudge ? null : 'logged', ownerOf(user), t, t, ...ids),
+      + "SELECT ?,?,?,?,?,'published',?,?,?,?,?,1,(SELECT COALESCE(MAX(ref_no),0)+1 FROM posts),?,?,?,?,?,?,1 WHERE NOT EXISTS (SELECT 1 FROM posts WHERE " + ids.map(() => LI_MATCH).join(' OR ') + ')')
+      .bind(pid, w.client_id, w.for_founder, title, body, ownerOf(user), date, time, tz, postType, url, publishedAt, nudge ? null : 'logged', ownerOf(user), t, t, ...ids),
     env.DB.prepare("INSERT INTO post_versions(post_id,n,body,at,by,source) SELECT ?, 1, ?, ?, ?, 'us' WHERE EXISTS (SELECT 1 FROM posts WHERE id = ?)").bind(pid, body, t, ownerOf(user), pid)
   ]);
   return r[0].meta && r[0].meta.changes > 0 ? pid : null;
@@ -1107,6 +1109,7 @@ async function saveRoutes(env, req, api, method) {
   }
   if (api === '/save/linkedin' && method === 'POST') return saveLinkedIn(env, user, req);
   if (api === '/save/numbers' && method === 'POST') return saveNumbers(env, user, req);   // 1.9.27
+  if (api === '/save/numbers-bulk' && method === 'POST') return saveNumbersBulk(env, user, req);   // 1.9.37
   if (api === '/save/inspiration' && method === 'POST') return saveInspiration(env, user, req);
   if ((m = api.match(/^\/save\/inspiration\/([\w]+)\/image$/)) && method === 'POST') return inspImage(env, user, m[1], req);
   if ((m = api.match(/^\/save\/linkedin\/([\w]+)\/image$/)) && method === 'POST') {
@@ -1124,9 +1127,11 @@ async function saveLinkedIn(env, user, req) {
   let w0 = null;   // whose it is, when the button says or the name tells us
   if (('for_founder' in b && b.for_founder) || ('client_id' in b && b.client_id)) { w0 = await whoseFields(env, b); if (w0.err) return bad(w0.err, w0.status || 400); }
   else { const g = guessWhose(x.author, await whoseSources(env), typeof b.author_url === 'string' ? b.author_url : null); if (g) w0 = { client_id: g.client_id || null, for_founder: g.for_founder || null }; }
+  const hint = formatFromHint(b.format);   // 1.9.37: video, document or article, as the button saw it on the page
   const old = await postByLinkedIn(env, x.url, null, { owner: w0 });
   if (old) {
-    const cur = await env.DB.prepare('SELECT id, body, version, client_id, for_founder FROM posts WHERE id = ?').bind(old.id).first();
+    const cur = await env.DB.prepare('SELECT id, body, version, client_id, for_founder, post_type FROM posts WHERE id = ?').bind(old.id).first();
+    if (hint) { const up = upgradeType(cur.post_type, hint); if (up !== (cur.post_type || 'text')) await env.DB.prepare('UPDATE posts SET post_type = ? WHERE id = ? AND post_type IS ?').bind(up, cur.id, cur.post_type).run(); }
     // 1.9.27: an empty text, or the short start the analytics page gave, is replaced by the full text (1.9.28.1: line breaks and flags may differ)
     const have = (cur.body || '').trim();
     if (isFullerText(have, x.text)) await env.DB.batch([
@@ -1138,11 +1143,11 @@ async function saveLinkedIn(env, user, req) {
   }
   const w = w0;
   if (!w) return json({ error: 'Whose post is this? Pick a person or a client.', needs_whose: true }, 400);
-  const made = await makeSaved(env, user, w, x);
+  const made = await makeSaved(env, user, w, x, hint || 'text');
   return json({ id: made.id, created: made.created, whose: w, has_files: false });
 }
 /** A live post from the button: its day and time come from the post id. */
-async function makeSaved(env, user, w, x) {
+async function makeSaved(env, user, w, x, postType = 'text') {
   const at = x.at || nowIso(), zone = DEFAULT_TZ;
   const local = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(at));
   const pt = Object.fromEntries(local.map((p) => [p.type, p.value]));
@@ -1150,7 +1155,7 @@ async function makeSaved(env, user, w, x) {
   const recent = Date.now() - Date.parse(at) < 24 * 3600000;
   const firstLine = (x.text.split('\n').find((l) => l.trim()) || '').trim();
   const title = (firstLine ? firstLine.slice(0, 80) : 'LinkedIn post ' + day);
-  const pid = await insertLogged(env, user, w, { url: x.url, date: day, time, tz: zone, title, body: x.text, publishedAt: at, nudge: recent });
+  const pid = await insertLogged(env, user, w, { url: x.url, date: day, time, tz: zone, title, body: x.text, publishedAt: at, nudge: recent, postType });
   if (!pid) { const o = await postByLinkedIn(env, x.url); return { id: o && o.id, created: false }; }
   await log(env, user.login_id, 'post_saved_from_linkedin', 'post', pid);
   return { id: pid, created: true };
@@ -1185,6 +1190,33 @@ async function saveNumbers(env, user, req) {
   ]);
   await log(env, user.login_id, 'post_stats_page', 'post', cur.id);
   return json({ post_id: cur.id, created, whose: cur.client_id ? { client_id: cur.client_id } : { for_founder: cur.for_founder }, numbers: pg.numbers });
+}
+/** 1.9.37: the whole table of LinkedIn's Post performance page, one row per post, from the button. Each row finds its post by
+    its link. A post that is not in UNS is counted and never made (the table holds no full text); one not live is left alone.
+    Only the numbers the row has are changed, and each saving is a reading, the same as the single page. */
+async function saveNumbersBulk(env, user, req) {
+  const b = await readJson(req);
+  const t = readLiTable(b.head, b.rows); if (t.err) return bad(t.err);
+  const found = new Map(); let notFound = 0;
+  for (const r of t.rows) {
+    const p = await postByLinkedIn(env, r.url);
+    if (!p) { notFound++; continue; }
+    found.set(p.id, r.numbers);   // the same post twice in one table: the last row wins
+  }
+  const ids = [...found.keys()], live = new Set();
+  if (ids.length) for (const x of (await env.DB.prepare('SELECT id, status FROM posts WHERE id IN (' + ids.map(() => '?').join(',') + ')').bind(...ids).all()).results) if (x.status === 'published') live.add(x.id);
+  const at = nowIso(), by = ownerOf(user), stmts = []; let updated = 0, notLive = 0;
+  for (const [pid, n] of found) {
+    if (!live.has(pid)) { notLive++; continue; }
+    const keys = Object.keys(n).filter((k) => n[k] !== null);
+    stmts.push(env.DB.prepare('INSERT INTO post_stats(post_id,' + keys.join(',') + ",source,updated_by,updated_at) VALUES (?," + keys.map(() => '?').join(',') + ",'page',?,?) ON CONFLICT(post_id) DO UPDATE SET "
+      + keys.map((k) => k + '=excluded.' + k).join(', ') + ", source='page', updated_by=excluded.updated_by, updated_at=excluded.updated_at").bind(pid, ...keys.map((k) => n[k]), by, at));
+    stmts.push(readingStmt(env, pid, 'page', by, at, Object.fromEntries(keys.map((k) => [k, n[k]]))));
+    updated++;
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+  if (updated) await log(env, user.login_id, 'post_stats_page_bulk', 'post', String(updated));
+  return json({ ok: true, updated, not_found: notFound, not_live: notLive, bad: t.bad, empty: t.empty });
 }
 /** 1.9.27: one saving of numbers, kept so growth shows. The same numbers as the last reading are not kept twice. */
 function readingStmt(env, pid, source, by, at, numbers) {
@@ -1895,7 +1927,7 @@ async function auditDelete(env, user, aid) {
 // ----- audit intake (1.9.36): a private link for a lead to answer a few questions; the answers wait in Audits
 const INTAKE_FIELDS = 'id, token, lead_id, name, answers, opens, created_by, created_at, submitted_at';
 const intakeUrl = (req, token) => new URL(req.url).origin + '/app/i/' + token;   // always our own address
-function intakeOut(req, row) { let answers = null; if (row.answers) { try { answers = JSON.parse(row.answers); } catch { /* shows as none */ } } const url = intakeUrl(req, row.token); return { id: row.id, lead_id: row.lead_id, name: row.name, answers, url, message: intakeMessage({ name: row.name, url }), opens: row.opens, created_at: row.created_at, submitted_at: row.submitted_at }; }
+function intakeOut(req, row) { let answers = null; if (row.answers) { try { answers = JSON.parse(row.answers); } catch { /* shows as none */ } } const url = intakeUrl(req, row.token); return { id: row.id, lead_id: row.lead_id, name: row.name, answers, view: answers ? intakeView(answers) : [], doc: answers ? intakeToDoc(answers) : null, url, message: intakeMessage({ name: row.name, url }), opens: row.opens, created_at: row.created_at, submitted_at: row.submitted_at }; }
 async function intakesList(env, req) {
   const r = await env.DB.prepare('SELECT ' + INTAKE_FIELDS + ' FROM audit_intakes ORDER BY created_at DESC LIMIT 200').all();
   return json({ intakes: r.results.map((x) => intakeOut(req, x)) });
@@ -1933,7 +1965,7 @@ async function intakePublic(env, req, token) {
   if (!row) return noIndex(bad('Not found.', 404));
   if (req.method === 'GET') {
     await env.DB.prepare('UPDATE audit_intakes SET opens = opens + 1 WHERE id = ?').bind(row.id).run();
-    return noIndex(json({ name: row.name, done: !!row.submitted_at, questions: INTAKE_QUESTIONS.map((q) => ({ key: q.key, label: q.label, type: q.type, required: !!q.required, hint: q.hint || '', choices: q.choices ? q.choices.map((c) => ({ value: c[0], label: c[1] })) : undefined })) }));
+    return noIndex(json({ name: row.name, done: !!row.submitted_at, auditor: AUDITOR_URL, questions: INTAKE_QUESTIONS.map((q) => ({ key: q.key, label: q.label, type: q.type, required: !!q.required, hint: q.hint || '', max: q.max || undefined, other: q.other || undefined, lo: q.lo, hi: q.hi, choices: q.choices ? q.choices.map((c) => ({ value: c[0], label: c[1] })) : undefined })) }));
   }
   if (req.method !== 'POST') return noIndex(bad('Not found.', 404));
   const b = await readJson(req);
@@ -1942,6 +1974,117 @@ async function intakePublic(env, req, token) {
   if (!claim.meta || claim.meta.changes < 1) return noIndex(bad('This form was already filled in. Thank you.', 409));
   await log(env, null, 'audit_intake_answered', 'audit_intake', row.id);
   return noIndex(json({ ok: true }));
+}
+
+// ----- feedback after an audit (1.9.39): a private link for the person we audited; the answers wait in Testimonials
+const FB_FIELDS = 'id, token, lead_id, doc_id, name, answers, score, permission, quote, quote_final, use_state, rec_state, rec_text, rec_at, opens, created_by, created_at, submitted_at';
+const fbUrl = (req, token) => new URL(req.url).origin + '/app/f/' + token;   // always our own address
+const fbKey = (kind, owner) => kind + '_' + String(owner || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30);   // profile_link_tabish, rec_tpl_tabish
+async function fbSetting(env, kind, owner) { const r = await env.DB.prepare('SELECT value FROM app_settings WHERE key = ?').bind(fbKey(kind, owner)).first(); return r ? r.value : ''; }
+const fbSettings = async (env, owner) => ({ profile: await fbSetting(env, 'profile_link', owner), tpl: await fbSetting(env, 'rec_tpl', owner) });
+function fbOut(req, row, st) {
+  let answers = null; if (row.answers) { try { answers = JSON.parse(row.answers); } catch { /* shows as none */ } }
+  const url = fbUrl(req, row.token), answered = !!row.submitted_at, pub = answered ? publicQuote(row) : null;
+  return { id: row.id, lead_id: row.lead_id, doc_id: row.doc_id, name: row.name, answered, score: row.score, permission: row.permission, quote: row.quote || '', quote_final: row.quote_final || '', use_state: row.use_state, rec_state: row.rec_state, rec_text: row.rec_text || '', rec_at: row.rec_at,
+    answers, view: answers ? feedbackView(answers) : [], shareable: pub, opens: row.opens, created_by: row.created_by, created_at: row.created_at, submitted_at: row.submitted_at, url,
+    message: feedbackMessage({ name: row.name, url, profileUrl: st.profile }), rec_request: recRequestMessage({ name: row.name, link: url, template: st.tpl }), reminder: reminderMessage({ name: row.name, url, profileUrl: st.profile, answered, recState: row.rec_state }) };
+}
+async function fbList(env, user, req) {
+  const [r, st] = await Promise.all([env.DB.prepare('SELECT ' + FB_FIELDS + ' FROM audit_feedback ORDER BY created_at DESC LIMIT 300').all(), fbSettings(env, ownerOf(user))]);
+  return json({ feedback: r.results.map((x) => fbOut(req, x, st)), profile_link: st.profile, rec_template: st.tpl, rec_template_default: DEFAULT_REC_TEMPLATE });
+}
+async function fbCreate(env, user, req) {
+  const b = await readJson(req);
+  let name = b.name === undefined || b.name === null ? '' : typeof b.name === 'string' ? b.name.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : null;
+  if (name === null) return bad('That name is not valid.');
+  let leadId = null, docId = null;
+  if (b.lead_id !== undefined && b.lead_id !== null && b.lead_id !== '') {
+    if (typeof b.lead_id !== 'string') return bad('That lead was not found.');
+    const lead = await env.DB.prepare('SELECT id, name FROM leads WHERE id = ?').bind(b.lead_id.slice(0, 40)).first();
+    if (!lead) return bad('That lead was not found.');
+    leadId = lead.id; if (!name) name = String(lead.name || '').slice(0, 80);
+  }
+  if (b.doc_id !== undefined && b.doc_id !== null && b.doc_id !== '') {
+    if (typeof b.doc_id !== 'string') return bad('That audit was not found.');
+    const d = await env.DB.prepare('SELECT id, lead_id, name FROM audit_docs WHERE id = ?').bind(b.doc_id.slice(0, 40)).first();
+    if (!d) return bad('That audit was not found.');
+    docId = d.id; if (!leadId && d.lead_id) leadId = d.lead_id; if (!name) name = String(d.name || '').slice(0, 80);
+  }
+  if (!name) return bad('Add a name, or pick a lead or an audit.');
+  const fid = id('fb_'), token = 'fb_' + randomHex(24);
+  await env.DB.prepare('INSERT INTO audit_feedback(id,token,lead_id,doc_id,name,created_by,created_at) VALUES (?,?,?,?,?,?,?)').bind(fid, token, leadId, docId, name, ownerOf(user), nowIso()).run();
+  if (leadId) await env.DB.prepare('INSERT INTO lead_events(lead_id,kind,detail,by) VALUES (?,?,?,?)').bind(leadId, 'action', 'Feedback link made', user.name).run();
+  await log(env, user.login_id, 'audit_feedback_created', 'audit_feedback', fid, name);
+  const row = await env.DB.prepare('SELECT ' + FB_FIELDS + ' FROM audit_feedback WHERE id = ?').bind(fid).first();
+  return json(fbOut(req, row, await fbSettings(env, ownerOf(user))));
+}
+async function fbPatch(env, user, req, fid) {
+  const row = await env.DB.prepare('SELECT ' + FB_FIELDS + ' FROM audit_feedback WHERE id = ?').bind(fid).first();
+  if (!row) return bad('Not found.', 404);
+  const b = await readJson(req), sets = [], vals = [];
+  if (b.use_state !== undefined) {
+    if (!['new', 'approved', 'hold'].includes(b.use_state)) return bad('That choice is not valid.');
+    if (b.use_state === 'approved' && !(row.submitted_at && publicQuote(row))) return bad('Only a quote the person agreed to share can be approved.', 409);
+    sets.push('use_state = ?'); vals.push(b.use_state);
+  }
+  if (b.quote_final !== undefined) {
+    if (typeof b.quote_final !== 'string') return bad('That text is not valid.');
+    sets.push('quote_final = ?'); vals.push(b.quote_final.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, 600));
+  }
+  if (b.rec_state !== undefined) {
+    if (!['none', 'asked', 'received'].includes(b.rec_state)) return bad('That choice is not valid.');
+    sets.push('rec_state = ?', 'rec_at = ?'); vals.push(b.rec_state, b.rec_state === 'none' ? null : nowIso());
+  }
+  if (b.rec_text !== undefined) {
+    if (typeof b.rec_text !== 'string') return bad('That text is not valid.');
+    sets.push('rec_text = ?'); vals.push(b.rec_text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, 3000));
+  }
+  if (!sets.length) return bad('Nothing to change.');
+  await env.DB.prepare('UPDATE audit_feedback SET ' + sets.join(', ') + ' WHERE id = ?').bind(...vals, fid).run();
+  if (row.lead_id && b.rec_state && b.rec_state !== row.rec_state && b.rec_state !== 'none') await env.DB.prepare('INSERT INTO lead_events(lead_id,kind,detail,by) VALUES (?,?,?,?)').bind(row.lead_id, 'action', b.rec_state === 'asked' ? 'Recommendation asked' : 'Recommendation received', user.name).run();
+  await log(env, user.login_id, 'audit_feedback_edited', 'audit_feedback', fid);
+  const fresh = await env.DB.prepare('SELECT ' + FB_FIELDS + ' FROM audit_feedback WHERE id = ?').bind(fid).first();
+  return json(fbOut(req, fresh, await fbSettings(env, ownerOf(user))));
+}
+async function fbDelete(env, user, fid) {
+  const r = await env.DB.prepare('DELETE FROM audit_feedback WHERE id = ?').bind(fid).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
+  await log(env, user.login_id, 'audit_feedback_deleted', 'audit_feedback', fid);
+  return json({ ok: true });
+}
+async function fbSaveSettings(env, user, req) {
+  const b = await readJson(req), owner = ownerOf(user), save = async (kind, v) => {
+    if (v === '') await env.DB.prepare('DELETE FROM app_settings WHERE key = ?').bind(fbKey(kind, owner)).run();
+    else await env.DB.prepare('INSERT INTO app_settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(fbKey(kind, owner), v).run();
+  };
+  let p, t;
+  if (b.profile_link !== undefined) { p = cleanProfileLink(b.profile_link); if (p === null) return bad('That is not a LinkedIn profile link. It starts with https://www.linkedin.com/in/ (not the editing page).'); }
+  if (b.rec_template !== undefined) { t = cleanRecTemplate(b.rec_template); if (t === null) return bad('That message is not valid.'); }
+  if (p === undefined && t === undefined) return bad('Nothing to change.');
+  if (p !== undefined) await save('profile_link', p);
+  if (t !== undefined) await save('rec_tpl', t);
+  await log(env, user.login_id, 'feedback_settings_saved', 'app_settings', fbKey('profile_link', owner));
+  const st = await fbSettings(env, owner);
+  return json({ ok: true, profile_link: st.profile, rec_template: st.tpl, rec_template_default: DEFAULT_REC_TEMPLATE });
+}
+// The person's side. The long link is the only credential. Wrong or removed links are not found; the answers are never sent back.
+async function fbPublic(env, req, token) {
+  if (!isFeedbackToken(token)) return noIndex(bad('Not found.', 404));
+  const row = await env.DB.prepare('SELECT id, name, created_by, submitted_at FROM audit_feedback WHERE token = ?').bind(token).first();
+  if (!row) return noIndex(bad('Not found.', 404));
+  if (req.method === 'GET') {
+    await env.DB.prepare('UPDATE audit_feedback SET opens = opens + 1 WHERE id = ?').bind(row.id).run();
+    return noIndex(json({ name: row.name, done: !!row.submitted_at, by: row.created_by || '', profile_url: await fbSetting(env, 'profile_link', row.created_by), questions: FEEDBACK_QUESTIONS.map((q) => ({ key: q.key, label: q.label, type: q.type, required: !!q.required, hint: q.hint || '', max: q.max || undefined, other: q.other || undefined, lo: q.lo, hi: q.hi, choices: q.choices ? q.choices.map((c) => ({ value: c[0], label: c[1] })) : undefined })) }));
+  }
+  if (req.method !== 'POST') return noIndex(bad('Not found.', 404));
+  const b = await readJson(req);
+  const c = cleanFeedbackAnswers(b.answers); if (c.err) return noIndex(bad(c.err));
+  const claim = await env.DB.prepare('UPDATE audit_feedback SET answers = ?, score = ?, permission = ?, quote = ?, submitted_at = ? WHERE id = ? AND submitted_at IS NULL').bind(JSON.stringify(c.v), c.v.score, c.v.permission, c.v.quote || '', nowIso(), row.id).run();   // only one request wins
+  if (!claim.meta || claim.meta.changes < 1) return noIndex(bad('This form was already filled in. Thank you.', 409));
+  const lead = await env.DB.prepare('SELECT lead_id FROM audit_feedback WHERE id = ?').bind(row.id).first();
+  if (lead && lead.lead_id) await env.DB.prepare('INSERT INTO lead_events(lead_id,kind,detail,by) VALUES (?,?,?,?)').bind(lead.lead_id, 'action', 'Feedback received (' + c.v.score + ' out of 5)', 'Feedback form').run();
+  await log(env, null, 'audit_feedback_answered', 'audit_feedback', row.id);
+  return noIndex(json({ ok: true, profile_url: await fbSetting(env, 'profile_link', row.created_by) }));
 }
 
 // ----- audit documents (1.9.35): the standard profile audit as a UNS PDF, shared by an unlisted link
@@ -2882,6 +3025,16 @@ function fileResponse(obj, row, download = false) {
   res.headers.set('cache-control', 'private, max-age=600');
   return res;
 }
+/** 1.9.37: after a file is added, the format follows the files (picture, GIF, carousel, PDF). A text or single-picture post only, and only upwards: a format someone chose stays. */
+async function settleFormat(env, pid, version) {
+  try {
+    const cur = await env.DB.prepare('SELECT post_type FROM posts WHERE id = ?').bind(pid).first();
+    if (!cur) return;
+    const files = (await env.DB.prepare('SELECT kind, mime FROM post_files WHERE post_id = ? AND version = ?').bind(pid, version).all()).results;
+    const up = upgradeType(cur.post_type, formatFromFiles(files));
+    if (up !== (cur.post_type || 'text')) await env.DB.prepare('UPDATE posts SET post_type = ? WHERE id = ? AND post_type IS ?').bind(up, pid, cur.post_type).run();
+  } catch { /* the format is a convenience: a failure here never loses the upload */ }
+}
 async function fileUpload(env, user, pid, req) {
   if (+(req.headers.get('content-length') || 0) > MAX_FILE_BYTES) return bad('Files can be up to 15 MB.', 413);
   const post = await env.DB.prepare('SELECT id, status, version FROM posts WHERE id = ?').bind(pid).first();
@@ -2914,6 +3067,7 @@ async function fileUpload(env, user, pid, req) {
     .bind(fid, pid, v, kind, mime, buf.length, name, key, w, h, pid, v, ownerOf(user), t, pid, v, kind, pid, v, pid, v, MAX_IMAGES, pid, pid, v).run();
   if (!ins.meta || ins.meta.changes < 1) { await env.FILES.delete(key); return bad('That file does not fit on this post (one PDF, or up to 20 images).', 409); }
   await log(env, user.login_id, 'post_file_added', 'post', pid, kind + ' ' + name);
+  await settleFormat(env, pid, v);
   const row = await env.DB.prepare('SELECT ' + FILE_COLS + ' FROM post_files WHERE id = ?').bind(fid).first();
   return json(row);
 }
@@ -4420,6 +4574,7 @@ async function route(req, env, ctx) {
     }
     // The audit intake form (1.9.36). No sign-in: the long link is the credential.
     if ((m0 = api.match(/^\/intake-link\/([^/]+)$/))) return intakePublic(env, req, m0[1]);
+    if ((m0 = api.match(/^\/feedback-link\/([^/]+)$/))) return fbPublic(env, req, m0[1]);   // 1.9.39: feedback after an audit
     // The client approval page. No sign-in: the long random link token is the credential.
     if ((m0 = api.match(/^\/review\/([^/]+)\/files\/([^/]+)$/))) {
       if (method === 'GET') return reviewFile(env, req, m0[1], m0[2]);
@@ -4627,6 +4782,17 @@ async function route(req, env, ctx) {
       }
       return bad('Not found.', 404);
     }
+    if (api === '/feedback' || api.startsWith('/feedback/') || api === '/feedback-settings') {   // 1.9.39: founders only, Claude never
+      if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
+      if (api === '/feedback' && method === 'GET') return fbList(env, user, req);
+      if (api === '/feedback' && method === 'POST') return fbCreate(env, user, req);
+      if (api === '/feedback-settings' && method === 'PUT') return fbSaveSettings(env, user, req);
+      if ((m = api.match(/^\/feedback\/([\w]+)$/))) {
+        if (method === 'PATCH') return fbPatch(env, user, req, m[1]);
+        if (method === 'DELETE') return fbDelete(env, user, m[1]);
+      }
+      return bad('Not found.', 404);
+    }
     if (api === '/audit-docs' || api.startsWith('/audit-docs/')) {   // 1.9.35: founders only, Claude never
       if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
       if (api === '/audit-docs' && method === 'GET') return auditDocsList(env, req);
@@ -4737,6 +4903,13 @@ async function route(req, env, ctx) {
     const tk = p.slice('/app/i/'.length);
     if (method !== 'GET' || !isIntakeToken(tk) || !(await env.DB.prepare('SELECT 1 AS x FROM audit_intakes WHERE token = ?').bind(tk).first())) return noIndex(withSec(new Response('Not found', { status: 404 })));
     const res = await env.ASSETS.fetch(new Request(new URL('/app/intake-link.html', url.origin), req));
+    return noIndex(withSec(new Response(res.body, res)));
+  }
+  // Feedback page (1.9.39). Same idea as the intake page: the same page for every link, it only opens for a link that exists.
+  if (p === '/app/f' || p.startsWith('/app/f/')) {
+    const tk = p.slice('/app/f/'.length);
+    if (method !== 'GET' || !isFeedbackToken(tk) || !(await env.DB.prepare('SELECT 1 AS x FROM audit_feedback WHERE token = ?').bind(tk).first())) return noIndex(withSec(new Response('Not found', { status: 404 })));
+    const res = await env.ASSETS.fetch(new Request(new URL('/app/feedback-link.html', url.origin), req));
     return noIndex(withSec(new Response(res.body, res)));
   }
   // Audit PDF link (1.9.35). The long link is the only credential. Bad shapes and removed audits are not found.

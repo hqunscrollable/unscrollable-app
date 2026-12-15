@@ -1,14 +1,108 @@
-/* 1.9.36 The audit intake page for a lead. Builds on review.css (colours, cards). */
-.il-brand{display:flex;align-items:center;gap:10px;margin:4px 2px 16px;font-weight:700}
-.il-brand img{width:32px;height:32px;border-radius:8px}
-.il-q{display:block;margin:0 0 16px}
-.il-q b{display:block;font-size:15px;margin:0 0 4px}
-.il-q .mute{display:block;margin:0 0 6px}
-.il-q input,.il-q textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.il-q textarea{min-height:92px;resize:vertical}
-.il-pick{display:flex;flex-direction:column;gap:8px}
-.il-pick label{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);cursor:pointer}
-.il-pick input{width:auto}
-.il-btn{width:100%;min-height:48px;border:0;border-radius:12px;background:var(--brand);color:var(--brand-ink);font:600 16px inherit;cursor:pointer}
-.il-btn:disabled{opacity:.6}
-.il-err{color:var(--bad);font-size:14px;margin:0 0 12px}
+/* The audit intake page for a lead. UNS design language (brand/uns/rules.md): one accent, periwinkle, carried by ink and white.
+   Plus Jakarta Sans ExtraBold for headlines, Inter for everything else. Depth from border and tint: no shadows, glows or gradients.
+   Radius 6 checkbox, 10 button and input, 14 card. Light ground, and the dark ground when the phone is set to dark.
+   One question per screen, progress, taps. */
+:root{
+  --bg:#F1F3FF; --surface:#FFFFFF; --wash:#F1F3FF; --line:#DDE1EC; --fg:#0F1115; --muted:#555B66;
+  --brand:#4A5BD6; --brand-fg:#FFFFFF; --brand-text:#3A49B8; --tint:#C7CFFF;
+  --fd:'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif; --fb:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0F1115; --surface:#171A21; --wash:#1D212A; --line:#262B36; --fg:#EEF0F8; --muted:#A9B0C0;
+  --brand:#8C9EFF; --brand-fg:#0F1115; --brand-text:#C7CFFF; --tint:#2A3270; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;color:var(--fg);font-family:var(--fb);-webkit-font-smoothing:antialiased}
+body{min-height:100vh;min-height:100dvh;background:var(--bg);
+  padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px));padding-bottom:max(32px,env(safe-area-inset-bottom,0px))}
+.app{max-width:560px;margin:0 auto;display:flex;flex-direction:column;min-height:100dvh}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+[tabindex="-1"]:focus,[tabindex="-1"]:focus-visible{outline:none}
+
+/* header: the brand ground (full periwinkle, white mark) with the step and the progress track */
+.top{position:sticky;top:10px;z-index:5;margin-top:14px;border-radius:14px;padding:16px 20px 18px;background:#4A5BD6;color:#fff}
+.brandrow{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.brandrow .mk{width:22px;height:30px;flex:none}
+.bname{font:800 16px/1 var(--fd);letter-spacing:-.01em}
+.step{margin-left:auto;font:500 13px/1 var(--fb);white-space:nowrap}
+.track{height:6px;background:rgba(255,255,255,.3);border-radius:999px;overflow:hidden}
+.fill{height:100%;background:#fff;border-radius:999px;transition:width .5s ease}
+
+/* cards: border and tint only */
+.stage{display:flex;flex-direction:column;flex:1;margin-top:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;overflow:clip;animation:in .3s ease both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.inner{padding:24px 20px 22px;display:grid;gap:16px}
+.bigmark{width:38px;height:52px}
+.bigmed{width:56px;height:56px;border-radius:999px;display:grid;place-items:center;background:var(--tint);color:var(--brand-text)}
+.bigmed svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-color-scheme:dark){.bigmed{color:#C7CFFF}}
+
+/* type */
+h1,h2{margin:0;font-family:var(--fd);font-weight:800;color:var(--fg);text-wrap:balance;letter-spacing:-.02em}
+h1{font-size:clamp(28px,8vw,36px);line-height:1.1}
+h1 em{font-style:normal;color:var(--brand-text)}
+h2{font-size:24px;line-height:1.2}
+.display{font:800 24px/1.25 var(--fd);letter-spacing:-.02em;margin:0;text-wrap:balance}
+.body{font:400 16px/1.6 var(--fb);margin:0}
+.lead{font:500 18px/1.5 var(--fb);margin:0}
+.sub{font:400 15px/1.55 var(--fb);color:var(--muted);margin:0}
+.part{font:600 12px/1.3 var(--fb);letter-spacing:.1em;text-transform:uppercase;color:var(--brand-text);margin:0}
+.count{font:500 14px/1.4 var(--fb);color:var(--muted);margin:0}
+
+/* answers */
+.opts{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.opt{width:100%;text-align:left;display:flex;gap:14px;align-items:center;min-height:56px;padding:12px 16px;background:var(--surface);color:var(--fg);border:1.5px solid var(--line);border-radius:10px;font:500 15px/1.35 var(--fb);transition:background .15s,border-color .15s,transform .12s}
+.opt:hover{border-color:var(--brand);background:var(--wash)}
+.opt[aria-pressed="true"]{background:var(--brand);color:var(--brand-fg);border-color:var(--brand);animation:pick .28s ease}
+.box{flex:none;width:22px;height:22px;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;background:var(--surface)}
+.opt[aria-pressed="true"] .box{background:var(--brand-fg);border-color:var(--brand-fg)}
+.opt[aria-pressed="true"] .box::after{content:"";width:5px;height:10px;border:solid var(--brand);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px);animation:tick .24s .06s ease-out both}
+.opt:disabled{opacity:.45;cursor:not-allowed}
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.num{aspect-ratio:1;max-height:64px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);font:800 20px/1 var(--fd);transition:background .15s,border-color .15s,transform .12s}
+.num:hover{border-color:var(--brand);background:var(--wash)}
+.num[aria-pressed="true"]{background:var(--brand);color:var(--brand-fg);border-color:var(--brand);animation:pick .28s ease}
+.ends{display:flex;justify-content:space-between;gap:12px;font:500 14px/1.4 var(--fb);color:var(--muted);margin-top:8px}
+@keyframes pick{0%{transform:scale(.97)}60%{transform:scale(1.015)}100%{transform:scale(1)}}
+@keyframes tick{from{opacity:0;transform:rotate(45deg) translate(-1px,-1px) scale(.4)}to{opacity:1;transform:rotate(45deg) translate(-1px,-1px) scale(1)}}
+
+/* fields */
+.fld{display:grid;gap:8px;font:600 12px/1.3 var(--fb);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.fld .in,.other{font:400 16px/1.5 var(--fb);letter-spacing:0;text-transform:none;padding:13px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);width:100%}
+.fld .in:focus,.other:focus{border-color:var(--brand);outline:none}
+textarea.in{min-height:112px;resize:vertical}
+.fld small{font:500 14px/1.4 var(--fb);letter-spacing:0;text-transform:none;color:var(--muted)}
+.fld.err small{color:var(--fg);font-weight:600}
+.fld.err .in{border-style:dashed;border-color:var(--brand)}
+
+/* a short note in our voice, and the auditor card */
+.say{margin:0;padding:14px 16px;background:var(--wash);border:1px solid var(--line);border-radius:10px;font:500 15px/1.5 var(--fb);animation:rise .35s ease both}
+.tool{display:grid;gap:10px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--wash)}
+.tool b{font:800 18px/1.25 var(--fd);letter-spacing:-.01em}
+
+/* buttons */
+.foot{display:flex;gap:12px;align-items:center}
+.inner>.foot{position:sticky;bottom:0;z-index:3;background:var(--surface);margin:0 -20px -22px;padding:12px 20px calc(16px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.btn{font:600 15px/1.2 var(--fb);padding:14px 24px;min-height:52px;border-radius:10px;border:1.5px solid transparent;transition:background .15s,transform .12s;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn:active,.opt:active,.num:active{transform:scale(.98)}
+.primary{flex:1;color:var(--brand-fg);background:var(--brand)}
+.primary:hover{background:var(--brand-text)}
+@media (prefers-color-scheme:dark){.primary:hover{background:#A6B4FF}}
+.primary:disabled{opacity:.45;cursor:not-allowed}
+.ghost{background:var(--surface);color:var(--fg);border-color:var(--line)}
+.skip{background:none;border:0;color:var(--brand-text);text-decoration:underline;font:500 14px/1.3 var(--fb);padding:12px 4px;min-height:44px}
+
+/* motion: small, quick, calm. Only on a fresh screen, never on every tap. */
+.enter .inner>*{animation:rise .38s cubic-bezier(.2,.7,.2,1) both}
+.enter .inner>*:nth-child(2){animation-delay:.04s}.enter .inner>*:nth-child(3){animation-delay:.08s}.enter .inner>*:nth-child(4){animation-delay:.12s}
+.enter .opts li{animation:rise .36s cubic-bezier(.2,.7,.2,1) both}
+.enter .opts li:nth-child(2){animation-delay:.04s}.enter .opts li:nth-child(3){animation-delay:.08s}.enter .opts li:nth-child(4){animation-delay:.12s}
+.enter .opts li:nth-child(5){animation-delay:.16s}.enter .opts li:nth-child(6){animation-delay:.2s}.enter .opts li:nth-child(n+7){animation-delay:.24s}
+.enter .scale .num{animation:rise .36s cubic-bezier(.2,.7,.2,1) both}
+.enter .scale .num:nth-child(2){animation-delay:.03s}.enter .scale .num:nth-child(3){animation-delay:.06s}.enter .scale .num:nth-child(4){animation-delay:.09s}.enter .scale .num:nth-child(5){animation-delay:.12s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.opts.single .box{border-radius:50%}

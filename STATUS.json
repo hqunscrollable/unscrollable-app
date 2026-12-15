@@ -1,10 +1,17 @@
 {
   "updated": "2026-12-15",
-  "live": "1.9.35",
-  "built": "1.9.36",
+  "live": "1.9.40",
+  "built": "1.9.41",
   "next": "Phase 4",
   "pending_on_pc": [
-    "[main] 1.9.36 Billing is BUILT, not deployed. Migration 0043_billing. Back up the database before deploying. To check after deploy: open Billing, set a plan on one client, make the invoice, mark it sent, open its link in a private window, record a payment, and open the client door to see the Your invoices card.",
+    "[main] 1.9.40 is LIVE (15 Dec 2026, version 86e66c4a, no migration, backup uns-app-20261215-pre-1.9.40.sql on E:). To do: press Refresh (sidebar brand row on desktop, header on phone) after a deploy to get the new version without clearing the browser by hand.",
+    "[main] 1.9.39 is LIVE (15 Dec 2026, version b0213871, migration 0044_audit_feedback applied, backup uns-app-20261215-pre-1.9.39.sql on E:). To do: on Testimonials save your profile link, open an audit in Audits, press Make feedback link, copy the LinkedIn request message and the DM. First real test: Muhammad Usman.",
+    "[main] 1.9.38 Billing is LIVE (15 Dec 2026, version 6ccec74f, migration 0043_billing applied, backup uns-app-20261215-pre-1.9.38.sql on E:). Migration 0043_billing. Back up the database before deploying. To check after deploy: open Billing, set a plan on one client, make the invoice, mark it sent, open its link in a private window, record a payment, and open the client door to see the Your invoices card.",
+    "[delivery] 1.9.37 is LIVE (15 Dec 2026, version 4ca34950, no migration, backups pre-formats, pre-stages and pre-1.9.37 on E:). To do: load the button 1.2.3 (chrome://extensions, Load unpacked, D:\\Unscrollable\\unscrollable-app\\extension), paste the key, and try Save all numbers to UNS on linkedin.com/analytics/post-performance/. Send Claude what the bar says.",
+    "[delivery] Chrome Web Store: Save to UNS 1.2.3 is submitted (Private, Pending review, 15 Dec 2026). Watch the email on the Account tab. When approved add Ali and Mehak as testers. Every new version: raise version in extension/manifest.json, run pack-extension (both), upload the store zip, Publish. Files: docs/web-store/ (LISTING.md, PASTE-THIS.txt).",
+    "[delivery] Left for Tabish to set by hand: 20 posts marked Text that have a wide picture or a GIF (Motion infographic, GIF, video cover or link: run node scripts/fix-formats.mjs to list them), and 6 posts with no funnel stage (PO-0041, 0058, 0085 test, 0112, 0165, 0225).",
+    "[main] Save to UNS extension 1.2.2 built (15 Dec 2026), not deployed: the buttons and settings box now follow the UNS brand rules (periwinkle, radius 10, no shadows, Plus Jakarta Sans headline). The download zip in the app is rebuilt, so it needs a deploy; reload the extension in Chrome after. Chrome Web Store package and creatives are in docs/web-store.",
+    "[main] 1.9.36 is LIVE (15 Dec 2026, version 7a53893e, no migration, backup uns-app-20261215-pre-1.9.36.sql on E:). Local commits not pushed yet.",
     "[main] 1.9.35 is LIVE (15 Dec 2026, version 8a6bf256, migrations 0041_audit_docs and 0042_audit_intakes applied, backup uns-app-20261215-0040-pre-1.9.35.sql on E:). To do: make an Audit intake link in Delivery, Audits and send it; reload the extension (1.2.1).",
     "[main] 1.9.34 redeployed 14 Dec 2026 after the rollback. Cause of the unstyled phone page: the service worker never retried a dropped request, and Update now wiped saved files first. Fixed: retries (3), Update now erases nothing. Migration 0040_idem applied. Checked on mobile data by Tabish.",
     "[main] 1.9.32 is LIVE (11 Dec 2026, version 5043e50c, migration 0039_headlines applied, backup uns-app-20261211-1553-pre-1.9.32.sql on E:). Deployed by HQ with Tabish's yes. To do: add your headline in My account, and each client's photo and headline on their client card.",
@@ -41,7 +48,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.36 Billing is built and waiting for your look and your yes to deploy. 1.9.35 is live.",
+  "right_now": "1.9.40 is live (15 Dec 2026, version 86e66c4a): Refresh button. 1.9.39 feedback and Testimonials and 1.9.38 Billing are live. Save to UNS 1.2.3 is pending Web Store review. Next: draft invoice preview fix (Open PDF on a draft says Not found).",
   "blocked_on_tabish": [
     "EIN pending (LLC filed 7 Dec 2026): when it arrives, set it as a Worker variable named COMPANY_EIN (Cloudflare dashboard or wrangler, never in the repo) so it prints on invoices. Then open the bank account, then Stripe or Wise.",
     "Pick mobile look: playful or premium (needed for the screen pass)",
@@ -559,9 +566,20 @@
       "ver": "1.9.35"
     },
     {
-      "name": "Billing (12 currencies incl. PKR, AED, SAR, INR, CAD, AUD, CHF, SGD): monthly plan per client, invoices as a UNS PDF with a private link, payments, expenses, the month in numbers with a third each, overdue list, and a Your invoices card for the client (the demo Billing screen is gone)",
-      "state": "Built",
+      "name": "Audit intake form as one question per screen (multi select, what they are here for, Ladder auditor link at the end)",
+      "state": "Live",
       "ver": "1.9.36"
+    },
+    {
+      "name": "Save all numbers to UNS: one button on LinkedIn Post performance presses Load more by itself and fills the numbers of every live post it finds by link",
+      "state": "Built",
+      "ver": "1.9.37",
+      "note": "Extension 1.2.3 plus POST /save/numbers-bulk (25 rows a request, never makes posts, skips posts not live, each saving is a reading). No migration. Not yet tried on a real LinkedIn account: how many rows the real page holds after Load more, and whether each row carries the post link, are unverified. Needs a deploy and a reinstall of the button. Also: the post format is now worked out by the app (src/postformat.js): picture = Static, 2+ pictures or a PDF = Carousel, a GIF is left for a person (Motion infographic or GIF cannot be told from the file), and the button sends what it saw (video, document, article). Never overwrites a format chosen by hand. Posts already saved as Text are not changed until a file is added or they are saved again from LinkedIn."
+    },
+    {
+      "name": "Billing (12 currencies incl. PKR, AED, SAR, INR, CAD, AUD, CHF, SGD): monthly plan per client, invoices as a UNS PDF with a private link, payments, expenses, the month in numbers with a third each, overdue list, and a Your invoices card for the client (the demo Billing screen is gone)",
+      "state": "Live",
+      "ver": "1.9.38"
     }
   ],
   "risks": [
@@ -576,7 +594,11 @@
     "Trap alerts use the same Resend mailbox as password resets. Capped at 40 a day so they cannot use up the free daily quota."
   ],
   "changelog": [
-    "[main] 1.9.36 (15 Dec 2026): Billing for real. Founders only, Claude never. Monthly plan per client, invoices numbered UNS-0001 on (never reused, a void invoice keeps its number), draft then sent, UNS PDF with an unlisted link (/app/v/<token>, iv_ + 192 bits, noindex, no-store, drafts and void invoices do not open), payments (never more than the balance, even when sent at once), expenses, overdue list, the month in numbers by currency with a three way split that adds up to the cent. Client door: Your invoices card, only that client's sent invoices, PDF fetched with the door header. Migration 0043_billing. Tests: unit 18 + 6 + 8 new, integration billing-api 162 checks. Not in this release: proposals, automatic overdue reminders, Stripe or Wise (wait for the bank account), the EIN on invoices (set COMPANY_EIN as a Worker variable when it arrives).",
+    "[delivery] 1.9.41 built (15 Dec 2026, not deployed): Sidebar redesign. Today, Leads, Tasks, Calendar and Analytics always open; Delivery, Agreements, Business and System fold (one open at a time); one account row with a gear menu (Light or Dark, Vibration, Creator mode, Sign out); icon rail; thin hover-only scrollbar; top strip removed; Unscrollable name with the version under it. Refresh button kept in the sidebar brand row, the phone header and the narrow top bar. Tests written first (unit: fold rules, markup, CSS). lazy-screens test now opens the icon rail. No migration, no server change.",
+    "[main] 1.9.38 (15 Dec 2026): Billing for real. Founders only, Claude never. Monthly plan per client, invoices numbered UNS-0001 on (never reused, a void invoice keeps its number), draft then sent, UNS PDF with an unlisted link (/app/v/<token>, iv_ + 192 bits, noindex, no-store, drafts and void invoices do not open), payments (never more than the balance, even when sent at once), expenses, overdue list, the month in numbers by currency with a three way split that adds up to the cent. Client door: Your invoices card, only that client's sent invoices, PDF fetched with the door header. Migration 0043_billing. Tests: unit 18 + 6 + 8 new, integration billing-api 162 checks. Not in this release: proposals, automatic overdue reminders, Stripe or Wise (wait for the bank account), the EIN on invoices (set COMPANY_EIN as a Worker variable when it arrives).",
+    "[delivery] 15 Dec 2026: 1.9.37 pushed to main and deployed (version 4ca34950). One-off live data fixes with backups: 34 posts' formats (32 static, 2 carousel; a GIF is never guessed) and 223 funnel stages (200 attract, 19 nurture, 4 close). Web Store item submitted.",
+    "[delivery] 1.9.37 built (15 Dec 2026, not deployed): Save all numbers to UNS on the Post performance page. Tests written first (unit: load-more loop, row building, chunking; API: bulk numbers incl. bad input, other roles, huge body). No migration. Billing (branch billing-136) also wanted 1.9.37: whichever merges second renumbers. Also fixes the post format: saved posts were all marked Text; now detected from the files and from the page (tests: test/unit/postformat.test.mjs, test/integration/post-format-api.mjs).",
+    "[main] 1.9.36 (15 Dec 2026): the audit intake page asks one question per screen in the UNS look (Plus Jakarta Sans and Inter, periwinkle, no shadows). 12 questions, mostly taps: intent and goal are multi select with up to 3 picks, Other opens a write-in, a 1 to 5 scale, a saved draft on the phone. The last screen links to the Ladder profile auditor (a plain link, nothing from the answers in the address). Founders see readable labels and Start the audit fills the form. No migration. Tests: 659 unit, intake API break-it pass, 42 real Chrome checks on a phone sized screen.",
     "[main] 1.9.35 (14 Dec 2026): Audits make a branded UNS PDF from the standard sections, with an unlisted link (/app/a/<token>, 192 bits, noindex, no-store) and a short message for the DM. Founders only, Claude never. Migration 0041_audit_docs. Tests: unit 16 new, integration 62 checks. Also: audit intake link (/app/i/<token>, one answer, founders see answers, Start audit pre-fills the form) and extension 1.2.1 places the buttons on their own line.",
     "[main] 1.9.34 redeployed (14 Dec 2026): service worker retries dropped requests on app files and the app page (3 times, 0.5/1.5/3.5 s, 404 never); Update now lets the new worker fetch changed files and erases nothing first. Tests: 615 unit, update-under-dropped-requests test (15 of 15 whole at 40% drops from this release on), full suite.",
     "[main] 1.9.34 (14 Dec 2026): slow-network work, 4 stages on branch slow-network-stage1: smaller first open and files kept by hash, edits wait on the phone and send when the signal returns (migration 0040_idem), saved lists with a saved-copy button and one shared data layer, content tags and 304 on the daily lists, old done tasks left out of /data. 609 unit tests and every integration test pass. Not yet checked on a real phone.",

@@ -4,7 +4,7 @@ Status: DRAFT, not submitted. Nothing here is live. Tabish creates the developer
 
 ## The file to upload
 
-`docs\web-store\save-to-uns-store.zip` (rebuild any time with `node scripts/pack-extension.mjs --store`).
+`docs\web-store\save-to-uns-store.zip` (version 1.2.3; rebuild any time with `node scripts/pack-extension.mjs --store`).
 It is the same extension as the download in the app, with two differences the store wants: `manifest.json` sits at the top of the zip, and the dev-only `http://localhost/*` permission is removed.
 
 Every new version: raise `version` in `extension\manifest.json`, run `node scripts/pack-extension.mjs` (app download) and `node scripts/pack-extension.mjs --store` (store), upload the store zip in the dashboard, Publish. Testers get it automatically within hours to a day.
@@ -36,7 +36,7 @@ Under every post on LinkedIn it adds two small buttons:
 - Save to UNS: saves the post as one of ours or a client's, with its text and images.
 - Inspiration: saves a post we like, from anyone, to the Inspiration board.
 
-On a post's analytics page it can save that post's numbers, and on a profile's Activity page it can save every post you can see.
+On a post's analytics page it can save that post's numbers. On the Post performance page it can save the numbers of every post in the list with one press, and on a profile's Activity page it can save every post you can see.
 
 It only acts when you press a button. It never posts, likes, comments or sends anything on LinkedIn, and it does not read your messages. It sends what you chose to save only to your own Unscrollable app, using a personal button key made in the app (My account, Save to UNS button).
 
@@ -64,9 +64,9 @@ Save a LinkedIn post (text, author, link, images, or its analytics numbers) that
 
 ## Things to do before submitting
 
-1. Deploy the app so https://unscrollable.studio/privacy shows the new "The Save to UNS Chrome extension" section. (Edited in `public\privacy.html`, committed but not deployed.)
-2. Screenshots: at least 1, best 3, size 1280x800 or 640x400. They must not show other people's real posts or private data. Make them from the app's demo data or from Tabish's own posts. I could not capture LinkedIn here (the browser blocks screenshots there), so these still need to be made.
-3. A small promo tile (440x280) is optional for a private listing.
+1. DONE: the privacy page section is live at https://unscrollable.studio/privacy (deployed with 1.9.36, checked 15 Dec 2026).
+2. Screenshots: DONE, in `docs\web-store\screenshots\` (1280x800): `1-settings`, `2-buttons`, `3-privacy`. Built to the UNS brand rules (Plus Jakarta Sans ExtraBold and Inter, periwinkle, ink and wash grounds, flat cards, the UNS mark) from `docs\web-store\creatives\`; rebuild with `node docs/web-store/creatives/render.mjs`. They show the extension's own buttons and settings box, never LinkedIn or other people's posts. Optional: one real screenshot of the buttons under one of Tabish's own posts.
+3. Small promo tile: DONE, `promo-tile-440x280.png` in the same folder (optional for a private listing).
 4. Test the store build once: unzip `save-to-uns-store.zip`, in Chrome open chrome://extensions, turn on Developer mode, Load unpacked, pick the folder. Confirm the buttons show on LinkedIn and Save works.
 
 ## Risks to know

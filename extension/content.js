@@ -153,13 +153,74 @@
     b.addEventListener('click', function (e) { e.preventDefault(); run(); });
     box.appendChild(b);
   }
+  /* ---- 1.9.37: Post performance page: one press fills the numbers of every post in the table. It presses Load more by itself, then sends the rows. ---- */
+  function perfTable() {
+    var ts = Array.prototype.slice.call(document.querySelectorAll('table')).filter(function (t) { return t.querySelector('th') && t.querySelector('tbody tr'); });
+    ts.sort(function (a, b) { return b.querySelectorAll('tbody tr').length - a.querySelectorAll('tbody tr').length; });
+    return ts[0] || null;
+  }
+  function perfRows(table) {
+    var head = Array.prototype.slice.call(table.querySelectorAll('th')).map(function (h) { return (h.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 100); });
+    var rows = [], skipped = 0;
+    Array.prototype.slice.call(table.querySelectorAll('tbody tr')).forEach(function (tr) {
+      var href = null, links = tr.querySelectorAll('a[href]');
+      for (var i = 0; i < links.length && !href; i++) if (X.analyticsPostUrl(links[i].href)) href = links[i].href;
+      var row = X.rowFrom(href, Array.prototype.slice.call(tr.querySelectorAll('td')).map(function (td) { return td.innerText || ''; }));
+      if (row) rows.push(row); else skipped++;
+    });
+    return { head: head, rows: rows, skipped: skipped };
+  }
+  function loadMoreButton() {
+    var bs = Array.prototype.slice.call(document.querySelectorAll('button, [role=button]'));
+    return bs.filter(function (x) { return X.isLoadMore(x.innerText || x.getAttribute('aria-label') || ''); })[0] || null;
+  }
+  function performanceBar(box) {
+    var b = mk('button', 'uns-btn main', 'Save all numbers to UNS'); b.type = 'button';
+    b.title = 'Fill the numbers of every post in this table. It presses Load more by itself first. Posts that are not in UNS are skipped.';
+    function finish(label) { b.disabled = false; b.textContent = label || 'Save all numbers to UNS'; }
+    function send(t) {
+      var parts = X.chunk(t.rows, 25), answers = [], i = 0;
+      if (!parts.length) { finish(); say(box, 'No posts with numbers found in the table.', 'warn'); return; }
+      (function next() {
+        if (i >= parts.length) {
+          var sum = X.addUp(answers); finish('Saved');
+          b.classList.add('done');
+          var bits = [sum.updated + ' posts updated'];
+          if (sum.not_found) bits.push(sum.not_found + ' not in UNS, skipped');
+          if (sum.not_live) bits.push(sum.not_live + ' not live in UNS, skipped');
+          if (sum.bad || sum.empty || t.skipped) bits.push((sum.bad + sum.empty + t.skipped) + ' rows without a link or numbers');
+          if (sum.failed) bits.push(sum.failed + ' groups could not be saved, press again');
+          say(box, bits.join(', ') + '.', sum.failed ? 'warn' : 'good');
+          return;
+        }
+        b.textContent = 'Saving ' + Math.min(i * 25 + 25, t.rows.length) + ' of ' + t.rows.length + '...';
+        chrome.runtime.sendMessage({ type: 'bulknumbers', head: t.head, rows: parts[i] }, function (r) {
+          answers.push(r || { error: 'no answer' }); i++; next();
+        });
+      })();
+    }
+    function run() {
+      var st = { presses: 0, still: 0, last: -1 };
+      b.disabled = true; say(box, 'Loading every post in the table...', '');
+      (function step() {
+        var table = perfTable();
+        if (!table) { finish(); say(box, 'Could not find the posts table on this page. Wait for it to load and press again.', 'bad'); return; }
+        var count = table.querySelectorAll('tbody tr').length, btn = loadMoreButton(), r = X.nextLoad(st, count, !!btn);
+        st = r.st;
+        if (r.press) { b.textContent = 'Loading more... ' + count + ' posts'; btn.click(); setTimeout(step, 1200); return; }
+        send(perfRows(table));
+      })();
+    }
+    b.addEventListener('click', function (e) { e.preventDefault(); run(); });
+    box.appendChild(b);
+  }
   function pageBar() {
     var kind = X.pageKind(location.href);
     if (bar && bar.getAttribute('data-kind') === kind && bar.getAttribute('data-at') === location.pathname) return;
     if (bar) { bar.remove(); bar = null; }
     if (!kind) return;
     bar = mk('div', 'uns-save uns-bar'); bar.setAttribute('data-kind', kind); bar.setAttribute('data-at', location.pathname);
-    if (kind === 'analytics') analyticsBar(bar); else activityBar(bar);
+    if (kind === 'analytics') analyticsBar(bar); else if (kind === 'performance') performanceBar(bar); else activityBar(bar);
     document.body.appendChild(bar);
   }
   var t = null;

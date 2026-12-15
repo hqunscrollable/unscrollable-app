@@ -12,8 +12,8 @@ const chrome = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C
 if (!chromium || !chrome) { console.log('SKIP lazy-screens: no playwright-core or Chrome on this computer'); process.exit(0); }
 
 const LATER = ['build', 'intake', 'clients', 'contracts', 'calview', 'calendar', 'feed', 'fmt', 'clip', 'editorview', 'delivery', 'insview', 'inspire', 'pillars', 'anview', 'analytics'];
-const ROUTES = ['home', 'leads', 'tasks', 'calendar', 'analytics', 'clients', 'posts', 'pillars', 'inspiration', 'contracts', 'inbox', 'templates', 'audits', 'stats', 'intake', 'billing', 'settings', 'account'];
-const LIVE_AFTER = ['clients', 'posts', 'calendar', 'analytics', 'pillars', 'inspiration', 'inbox', 'templates', 'audits', 'stats', 'contracts', 'intake', 'billing'];
+const ROUTES = ['home', 'leads', 'tasks', 'calendar', 'analytics', 'clients', 'posts', 'pillars', 'inspiration', 'contracts', 'inbox', 'templates', 'audits', 'testimonials', 'stats', 'intake', 'billing', 'settings', 'account'];
+const LIVE_AFTER = ['clients', 'posts', 'calendar', 'analytics', 'pillars', 'inspiration', 'inbox', 'templates', 'audits', 'testimonials', 'stats', 'contracts', 'intake', 'billing'];
 
 const sess = await login('tabish');
 const cookie = sess.cookie.split(';')[0], eq = cookie.indexOf('=');

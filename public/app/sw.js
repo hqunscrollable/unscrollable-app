@@ -1,10 +1,10 @@
 /* Unscrollable app shell: app files kept by content hash (a file whose hash is unchanged is never downloaded again),
    saved data and the app page for a bad connection. Hashes come from scripts/build-assets.mjs (npm run deploy runs it). */
-var V = 'uns-shell-1.9.36';  // label
+var V = 'uns-shell-1.9.41';  // label
 /* BUILD:START (written by scripts/build-assets.mjs, do not edit by hand) */
-var BUILD = 'ab19f0ce';
+var BUILD = 'e339c874';
 var FILES = {
-  '/app/app.css': '5dd47f12',
+  '/app/app.css': 'd2d7b12a',
   '/app/early.js': 'c22864ec',
   '/app/eye.js': '27f17778',
   '/app/favicon.svg': '5b81378e',
@@ -14,16 +14,16 @@ var FILES = {
   '/app/js/anview.js': '08a13c53',
   '/app/js/api.js': '1cc754a2',
   '/app/js/billing.js': '8748bfe6',
-  '/app/js/boot.js': '9e4f478c',
+  '/app/js/boot.js': '458ba557',
   '/app/js/build.js': '05469a66',
   '/app/js/calendar.js': '5a8a5ae3',
   '/app/js/calview.js': '582ecc17',
   '/app/js/clients.js': '6e4b55e0',
   '/app/js/clip.js': 'f3724703',
   '/app/js/contracts.js': 'cd835d90',
-  '/app/js/core.js': '785f417f',
+  '/app/js/core.js': '43ef4729',
   '/app/js/creator.js': 'aea06910',
-  '/app/js/delivery.js': 'd36b58f8',
+  '/app/js/delivery.js': '1f24d7bb',
   '/app/js/editorview.js': '1a5fa1ab',
   '/app/js/feed.js': '5d7ce6d2',
   '/app/js/feel.js': 'df0e56d9',
@@ -34,20 +34,22 @@ var FILES = {
   '/app/js/live.js': 'a23a5a8d',
   '/app/js/mobile.js': '7557f075',
   '/app/js/outbox.js': 'bb612258',
-  '/app/js/phone.js': '02940e19',
+  '/app/js/phone.js': '7be48afc',
   '/app/js/pillars.js': '662f5abd',
-  '/app/js/releases.js': '152e59fa',
+  '/app/js/releases.js': '17929994',
   '/app/js/screens_a.js': '53b4be25',
   '/app/js/screens_b.js': '6150ef44',
   '/app/js/screens_c.js': '43e83083',
   '/app/js/screens_d.js': 'd192293c',
-  '/app/js/version.js': '0da04b6b'
+  '/app/js/version.js': 'dc9f65ed',
+  '/app/refresh.js': 'c2bbc20f'
 };
 var CORE = [
   '/app/js/boot.js',
   '/app/app.css',
   '/app/eye.js',
   '/app/early.js',
+  '/app/refresh.js',
   '/app/js/version.js',
   '/app/js/creator.js',
   '/app/js/core.js',
