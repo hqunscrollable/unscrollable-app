@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const BLOCK = /\/\* BUILD:START[\s\S]*?BUILD:END \*\//;
-const ROOT_FILES = ['app.css', 'early.js', 'eye.js', 'favicon.svg', 'icon-180.png', 'icon-192.png'];
-const CORE_BASE = ['/app/js/boot.js', '/app/app.css', '/app/eye.js', '/app/early.js'];   // the icon is not needed to open the app
+const ROOT_FILES = ['app.css', 'early.js', 'eye.js', 'favicon.svg', 'icon-180.png', 'icon-192.png', 'refresh.js'];
+const CORE_BASE = ['/app/js/boot.js', '/app/app.css', '/app/eye.js', '/app/early.js', '/app/refresh.js'];   // the icon is not needed to open the app
 
 const h10 = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, 8);
 

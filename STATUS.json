@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-15",
   "live": "1.9.39",
-  "built": "1.9.39",
+  "built": "1.9.40",
   "next": "Phase 4",
   "pending_on_pc": [
     "[main] 1.9.39 is LIVE (15 Dec 2026, version b0213871, migration 0044_audit_feedback applied, backup uns-app-20261215-pre-1.9.39.sql on E:). To do: on Testimonials save your profile link, open an audit in Audits, press Make feedback link, copy the LinkedIn request message and the DM. First real test: Muhammad Usman.",

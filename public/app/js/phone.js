@@ -9,7 +9,7 @@
   /* header */
   var top = document.createElement('header');
   top.id = 'mtop';
-  top.innerHTML = '<span class="mmark" aria-hidden="true">' + (U.MARK || '') + '</span><b>Unscrollable</b><button type="button" class="mav" data-act="pacct" aria-label="My account">' + esc((ME && ME.name || 'U').charAt(0).toUpperCase()) + '</button>';
+  top.innerHTML = '<span class="mmark" aria-hidden="true">' + (U.MARK || '') + '</span><b>Unscrollable</b><button type="button" class="rfbtn" data-act="refreshapp" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button><button type="button" class="mav" data-act="pacct" aria-label="My account">' + esc((ME && ME.name || 'U').charAt(0).toUpperCase()) + '</button>';
   /* 1.9.13.1: creator mode on the phone. A badge in the header while it is on. */
   var cmb = document.createElement('span'); cmb.className = 'cm-badge'; cmb.setAttribute('role', 'status'); cmb.textContent = 'Creator mode';
   top.insertBefore(cmb, top.querySelector('.mav'));
