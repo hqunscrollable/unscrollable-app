@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.40', date: '15 Dec 2026', title: 'A Refresh button on desktop and phone',
+    what: 'A small circular arrow now sits in the sidebar next to the UNS name on desktop, and on the right of the top bar on the phone.',
+    does: 'Press it to reload the app with the newest files. It also clears the saved copy of the app on this device, so after an update you see the new version without any other steps. It never signs you out. If you have typed something on the page that is not saved, it asks first.',
+    friction: 'No more hard refreshes or reloading the extension page after an update.',
+    where: 'Top of the sidebar on desktop, top bar on the phone.' },
   { v: '1.9.39', date: '15 Dec 2026', title: 'Feedback after an audit, testimonials and LinkedIn recommendations',
     what: 'After you send an audit, there is now a private feedback link, and a short note you paste into the LinkedIn recommendation request so one message asks for both. The person answers five short questions on their phone, one at a time. Their answers, and the line you may share, wait on a new Testimonials screen.',
     does: 'Open Audits, open an audit PDF and press Make feedback link under After the audit. Press Copy LinkedIn request message, then on LinkedIn open your profile, choose Ask for a recommendation, pick the person and paste it into the personalized message box. Press Mark recommendation asked. Copy DM gives the plain version for a normal DM, and Copy reminder a shorter nudge that only asks for what is still missing. Open Testimonials to edit your request message once and save your LinkedIn profile link, then see every answer with its score, approve a quote to use, edit the wording (their original stays saved), copy the quote, mark the recommendation asked or received and paste its text. A quote can only be approved if the person said yes to sharing it, and only with the name they allowed. The lead history shows each step.',
