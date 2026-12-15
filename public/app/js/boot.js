@@ -8,8 +8,8 @@
   /* The rest load right after the app is on screen, in their old order. Until they arrive these screens show a loading card.
      version.js is a few bytes: the version number, so the app knows its own version without the 22 KB release notes. */
   var LATER = ['api.js', 'outbox.js', 'screens_d.js', 'releases.js', 'build.js', 'intake.js', 'clients.js', 'contracts.js', 'calview.js', 'calendar.js', 'feed.js', 'fmt.js', 'clip.js', 'editorview.js', 'delivery.js', 'insview.js', 'inspire.js', 'pillars.js', 'anview.js', 'analytics.js', 'billing.js'];
-  var LAZY_ROUTES = ['clients', 'contracts', 'posts', 'inbox', 'templates', 'audits', 'stats', 'analytics', 'intake', 'calendar', 'build', 'inspiration', 'pillars', 'whatsnew', 'onboarding', 'ndas', 'billing'];
-  var LIVE_LATER = ['clients', 'contracts', 'posts', 'inbox', 'templates', 'audits', 'stats', 'analytics', 'intake', 'calendar', 'inspiration', 'pillars', 'billing'];   /* these become real screens once their files arrive, so the menu must not say Demo meanwhile */
+  var LAZY_ROUTES = ['clients', 'contracts', 'posts', 'inbox', 'templates', 'audits', 'testimonials', 'stats', 'analytics', 'intake', 'calendar', 'build', 'inspiration', 'pillars', 'whatsnew', 'onboarding', 'ndas', 'billing'];
+  var LIVE_LATER = ['clients', 'contracts', 'posts', 'inbox', 'templates', 'audits', 'testimonials', 'stats', 'analytics', 'intake', 'calendar', 'inspiration', 'pillars', 'billing'];   /* these become real screens once their files arrive, so the menu must not say Demo meanwhile */
   var LAZY = window.UNS_LAZY = { pending: true, failed: false, routes: LAZY_ROUTES };
   function fail() { location.replace('/app/login.html'); }
   var started = false, slow = false, WAIT = window.UNS_BOOT_WAIT || 8000;
