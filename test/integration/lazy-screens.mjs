@@ -59,7 +59,7 @@ try {
   }
   ok('every screen opens, and the live ones are the real screens', bad.length === 0, bad.join(', '));
   ok('no script errors on any screen', a.errs.length === 0, a.errs.join(' | '));
-  ok('the menu marks only the still-demo screens as Demo', await a.page.evaluate(() => { const d = (id) => { const e = document.querySelector('#nav [data-id=' + id + ']'); return e ? /Demo/.test(e.textContent) : null; }; return d('clients') === false && d('posts') === false && d('calendar') === false && d('billing') === false && d('contractors') !== false; }));
+  ok('the menu marks only the still-demo screens as Demo', await a.page.evaluate(() => { const rb = document.querySelector('.railbtn'); if (rb && !document.documentElement.classList.contains('rail')) rb.click(); /* sidebar v2: groups fold, the icon rail shows every item */ const d = (id) => { const e = document.querySelector('#nav [data-id=' + id + ']'); return e ? /Demo/.test(e.textContent) : null; }; return d('clients') === false && d('posts') === false && d('calendar') === false && d('billing') === false && d('contractors') !== false; }));
   await a.ctx.close();
 
   // 3. a later file that cannot load: say so, offer Try again, never a blank screen
