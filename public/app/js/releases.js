@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.42', date: '16 Dec 2026', title: 'A simpler Posts tab in Analytics',
+    what: 'The Posts tab now shows three numbers on top, then What worked: your five best posts, the one with the most impressions first, each with its total impressions.',
+    does: 'Each post shows its title, whose it is, its type and date, Hit or Miss if you set one, and how many impressions it got in total. The long tables are behind one button, Show all the detail.',
+    friction: 'You see which post did well straight away, without reading tables of averages.',
+    where: 'Analytics, Posts tab. Only posts with numbers are ranked, so add numbers to a live post to see it there.' },
   { v: '1.9.41', date: '15 Dec 2026', title: 'A calmer menu: groups that fold, one account row, a slim rail',
     what: 'The left menu is tidier. Today, Leads, Tasks, Calendar and Analytics stay on top. The other groups (Delivery, Agreements, Business, System) fold away, and only the group you are in stays open. Under the menu there is one account row with your name and a gear. The gear opens light or dark, vibration, Creator mode and Sign out. The grey strip at the very top is gone, and the menu now says Unscrollable with the version under it.',
     does: 'Press a group name to open it and the others close. Press the small arrow at the top of the menu to shrink it to a slim icon rail, and press it again to bring the names back. The scrollbar is thin and only shows when you point at the menu. The Refresh button stays next to the arrow, and on the phone it stays in the top bar. In the Client door, Back to Back end now floats at the bottom left.',

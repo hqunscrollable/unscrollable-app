@@ -797,3 +797,20 @@ html.creator #mtop .cm-badge{margin:0 8px 0 auto;font-size:11px;padding:2px 8px}
 
 /* 1.9.41 Refresh button sits next to the collapse button in the sidebar brand row */
 .brand .rfbtn+.railbtn{margin-left:2px}
+
+/* 1.9.42 Analytics, Posts tab: What worked as a ranked list, and one Show all button */
+.an-tl{color:var(--muted,#667);font-size:13px;margin:0 0 10px}
+.an-rank{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.an-rk{display:grid;grid-template-columns:32px 1fr auto;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.an-rk.first{border-color:var(--brand,#4a56d6);box-shadow:0 0 0 1px var(--brand,#4a56d6) inset}
+.an-n{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--tint);color:var(--brand-text);font-weight:700}
+.an-rt{font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.an-rs{font-size:12.5px;color:var(--muted,#667);margin-top:3px}
+.an-ri{text-align:right;display:grid;line-height:1.15}
+.an-ri b{font-size:22px}
+.an-ri span{font-size:12px;color:var(--muted,#667)}
+.an-moreb{display:flex;justify-content:center;margin:14px 0}
+.an-rmore{margin-top:10px}
+@media (max-width:560px){.an-rk{grid-template-columns:28px 1fr}.an-ri{grid-column:2;text-align:left;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.an-n{width:28px;height:28px}}
+.an-three .an-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:560px){.an-three .an-k{padding:12px 10px}.an-three .an-k .tn{font-size:20px}.an-three .an-kl{font-size:12px}.an-three .an-ks{font-size:11.5px}}
