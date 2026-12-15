@@ -1,10 +1,12 @@
 {
   "updated": "2026-12-15",
-  "live": "1.9.36",
+  "live": "1.9.37",
   "built": "1.9.37",
   "next": "Phase 4",
   "pending_on_pc": [
-    "[delivery] 1.9.37 Save all numbers is built on branch bulk-numbers, not pushed or deployed. After a deploy, reinstall the Save to UNS button (1.2.3) and try the button on linkedin.com/analytics/post-performance/ with Ali or Tabish.",
+    "[delivery] 1.9.37 is LIVE (15 Dec 2026, version 4ca34950, no migration, backups pre-formats, pre-stages and pre-1.9.37 on E:). To do: load the button 1.2.3 (chrome://extensions, Load unpacked, D:\\Unscrollable\\unscrollable-app\\extension), paste the key, and try Save all numbers to UNS on linkedin.com/analytics/post-performance/. Send Claude what the bar says.",
+    "[delivery] Chrome Web Store: Save to UNS 1.2.3 is submitted (Private, Pending review, 15 Dec 2026). Watch the email on the Account tab. When approved add Ali and Mehak as testers. Every new version: raise version in extension/manifest.json, run pack-extension (both), upload the store zip, Publish. Files: docs/web-store/ (LISTING.md, PASTE-THIS.txt).",
+    "[delivery] Left for Tabish to set by hand: 20 posts marked Text that have a wide picture or a GIF (Motion infographic, GIF, video cover or link: run node scripts/fix-formats.mjs to list them), and 6 posts with no funnel stage (PO-0041, 0058, 0085 test, 0112, 0165, 0225).",
     "[main] Save to UNS extension 1.2.2 built (15 Dec 2026), not deployed: the buttons and settings box now follow the UNS brand rules (periwinkle, radius 10, no shadows, Plus Jakarta Sans headline). The download zip in the app is rebuilt, so it needs a deploy; reload the extension in Chrome after. Chrome Web Store package and creatives are in docs/web-store.",
     "[main] 1.9.36 is LIVE (15 Dec 2026, version 7a53893e, no migration, backup uns-app-20261215-pre-1.9.36.sql on E:). Local commits not pushed yet.",
     "[main] 1.9.35 is LIVE (15 Dec 2026, version 8a6bf256, migrations 0041_audit_docs and 0042_audit_intakes applied, backup uns-app-20261215-0040-pre-1.9.35.sql on E:). To do: make an Audit intake link in Delivery, Audits and send it; reload the extension (1.2.1).",
@@ -43,7 +45,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.36 is live (15 Dec 2026, version 7a53893e): the audit intake form is one question per screen in the UNS look and links to the Ladder auditor. Make an intake link in Delivery, Audits and send it.",
+  "right_now": "1.9.37 is live (15 Dec 2026, version 4ca34950): Save all numbers to UNS (extension 1.2.3) and the app now works out each post's format. Chrome Web Store: Save to UNS 1.2.3 submitted as a Private item, Pending review (account thetaabish..., item ID hkecilapbfgbjpbjdgoaamdjbmjpjnni). Not yet tried on the real LinkedIn page.",
   "blocked_on_tabish": [
     "Pick mobile look: playful or premium (needed for the screen pass)",
     "Watchlist for three founders: restate in one sentence",
@@ -583,6 +585,7 @@
     "Trap alerts use the same Resend mailbox as password resets. Capped at 40 a day so they cannot use up the free daily quota."
   ],
   "changelog": [
+    "[delivery] 15 Dec 2026: 1.9.37 pushed to main and deployed (version 4ca34950). One-off live data fixes with backups: 34 posts' formats (32 static, 2 carousel; a GIF is never guessed) and 223 funnel stages (200 attract, 19 nurture, 4 close). Web Store item submitted.",
     "[delivery] 1.9.37 built (15 Dec 2026, not deployed): Save all numbers to UNS on the Post performance page. Tests written first (unit: load-more loop, row building, chunking; API: bulk numbers incl. bad input, other roles, huge body). No migration. Billing (branch billing-136) also wanted 1.9.37: whichever merges second renumbers. Also fixes the post format: saved posts were all marked Text; now detected from the files and from the page (tests: test/unit/postformat.test.mjs, test/integration/post-format-api.mjs).",
     "[main] 1.9.36 (15 Dec 2026): the audit intake page asks one question per screen in the UNS look (Plus Jakarta Sans and Inter, periwinkle, no shadows). 12 questions, mostly taps: intent and goal are multi select with up to 3 picks, Other opens a write-in, a 1 to 5 scale, a saved draft on the phone. The last screen links to the Ladder profile auditor (a plain link, nothing from the answers in the address). Founders see readable labels and Start the audit fills the form. No migration. Tests: 659 unit, intake API break-it pass, 42 real Chrome checks on a phone sized screen.",
     "[main] 1.9.35 (14 Dec 2026): Audits make a branded UNS PDF from the standard sections, with an unlisted link (/app/a/<token>, 192 bits, noindex, no-store) and a short message for the DM. Founders only, Claude never. Migration 0041_audit_docs. Tests: unit 16 new, integration 62 checks. Also: audit intake link (/app/i/<token>, one answer, founders see answers, Start audit pre-fills the form) and extension 1.2.1 places the buttons on their own line.",

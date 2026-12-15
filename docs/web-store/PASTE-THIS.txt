@@ -1,0 +1,58 @@
+SAVE TO UNS: everything to paste into the Chrome Web Store dashboard (version 1.2.3)
+
+=== STORE LISTING TAB ===
+
+Description:
+Save to UNS is the Unscrollable team's tool for keeping LinkedIn posts in the Unscrollable app.
+
+Under every post on LinkedIn it adds two small buttons:
+- Save to UNS: saves the post as one of ours or a client's, with its text and images.
+- Inspiration: saves a post we like, from anyone, to the Inspiration board.
+
+On a post's analytics page it can save that post's numbers. On the Post performance page it can save the numbers of every post in the list with one press, and on a profile's Activity page it can save every post you can see.
+
+It only acts when you press a button. It never posts, likes, comments or sends anything on LinkedIn, and it does not read your messages. It sends what you chose to save only to your own Unscrollable app, using a personal button key made in the app (My account, Save to UNS button).
+
+This extension is private. It works only with an Unscrollable account.
+
+Category: Productivity
+Language: English
+Store icon: icon-128.png
+Screenshots: 1-settings, 2-buttons, 3-privacy (1280x800)
+Small promo tile: promo-tile-440x280.png
+Global promo video: leave empty
+
+=== PRIVACY TAB ===
+
+Single purpose:
+Save a LinkedIn post (text, author, link, images, or its analytics numbers) that the user chooses to the user's own Unscrollable app account.
+
+Permission: storage
+Keeps the user's personal button key and the app address on the user's own computer, so they do not retype them.
+
+Permission: https://www.linkedin.com/*
+The extension adds its buttons to LinkedIn pages and reads the one post the user presses a button on (text, author, link, images). It reads nothing until a button is pressed.
+
+Permission: https://media.licdn.com/*
+Downloads the images of a post the user chose to save, so the app keeps its own copy.
+
+Permission: https://unscrollable.studio/*
+Sends the saved post to the user's Unscrollable app account.
+
+Remote code: No. All code is in the package.
+
+Does it collect user data? Yes.
+Tick: Website content, Authentication information.
+Tick all three certify boxes (not sold, not used for unrelated purposes, not used for lending).
+
+Privacy policy URL:
+https://unscrollable.studio/privacy
+
+=== ACCOUNT TAB ===
+Add a contact email and click the verify link the store emails you.
+
+=== DISTRIBUTION TAB ===
+Visibility: Private. Do NOT choose Public.
+Trusted testers: the Google emails of Ali, Mehak and Tabish.
+
+Then press Submit for review.

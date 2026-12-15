@@ -19,3 +19,10 @@ Tabish's decision: the button presses "Load more" itself until the table stops g
 Unverified: how many rows the real page holds after Load more; not tried on Ali's account.
 
 Version number: Billing (branch billing-136) also wants 1.9.37 at merge. Whichever merges second takes the next number; check STATUS.json on main first.
+
+## 15 Dec 2026 update [delivery]
+DONE and LIVE: 1.9.37 (version 4ca34950, merged ff into main, pushed, deployed, no migration). Contains Save all numbers to UNS (extension 1.2.3) and post format detection (src/postformat.js: picture = static, 2+ pictures or PDF = carousel, GIF never guessed, hand-set formats never overwritten; the button reports video, document and article hints). npm test 2992 passed.
+Live data fixed with backups on E:\_private-backups\uns-db-backups: 34 formats (scripts/fix-formats.mjs, dry run by default, --apply writes) and 223 funnel stages. Left: 20 posts (wide picture or GIF) for Tabish to set by hand, 6 posts with no stage.
+Chrome Web Store: item "Save to UNS" 1.2.3 submitted Private, Pending review (ID hkecilapbfgbjpbjdgoaamdjbmjpjnni). Files in docs/web-store.
+NOT VERIFIED: the button on the real LinkedIn Post performance page (row count, post link per row, video/document/article selectors). Tabish to try it, then fix what it shows.
+NOT PUSHED: local edits to docs/web-store/LISTING.md, PASTE-THIS.txt, STATUS.json and this note; commit and push only with Tabish's yes. Billing (billing-136) still wants 1.9.37: it must renumber to 1.9.38.

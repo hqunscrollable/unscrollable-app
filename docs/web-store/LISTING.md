@@ -4,7 +4,7 @@ Status: DRAFT, not submitted. Nothing here is live. Tabish creates the developer
 
 ## The file to upload
 
-`docs\web-store\save-to-uns-store.zip` (version 1.2.2; rebuild any time with `node scripts/pack-extension.mjs --store`).
+`docs\web-store\save-to-uns-store.zip` (version 1.2.3; rebuild any time with `node scripts/pack-extension.mjs --store`).
 It is the same extension as the download in the app, with two differences the store wants: `manifest.json` sits at the top of the zip, and the dev-only `http://localhost/*` permission is removed.
 
 Every new version: raise `version` in `extension\manifest.json`, run `node scripts/pack-extension.mjs` (app download) and `node scripts/pack-extension.mjs --store` (store), upload the store zip in the dashboard, Publish. Testers get it automatically within hours to a day.
@@ -36,7 +36,7 @@ Under every post on LinkedIn it adds two small buttons:
 - Save to UNS: saves the post as one of ours or a client's, with its text and images.
 - Inspiration: saves a post we like, from anyone, to the Inspiration board.
 
-On a post's analytics page it can save that post's numbers, and on a profile's Activity page it can save every post you can see.
+On a post's analytics page it can save that post's numbers. On the Post performance page it can save the numbers of every post in the list with one press, and on a profile's Activity page it can save every post you can see.
 
 It only acts when you press a button. It never posts, likes, comments or sends anything on LinkedIn, and it does not read your messages. It sends what you chose to save only to your own Unscrollable app, using a personal button key made in the app (My account, Save to UNS button).
 
