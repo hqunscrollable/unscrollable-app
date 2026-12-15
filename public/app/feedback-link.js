@@ -34,7 +34,7 @@
   }
 
   function start(D) {
-    var Q = D.questions, first = (D.name || '').split(/\s+/)[0], REC = LINKED.test(D.rec_url || '') ? D.rec_url : '';
+    var Q = D.questions, first = (D.name || '').split(/\s+/)[0], PROFILE = LINKED.test(D.profile_url || '') ? D.profile_url : '', BY = (D.by || '').slice(0, 40);
     var PARTS = { score: 'The audit', useful: 'The audit', better: 'Your words', quote: 'Your words', permission: 'Your words' };
     var steps = [{ k: 'welcome' }];
     Q.forEach(function (q) { steps.push({ k: 'q', q: q }); });
@@ -148,11 +148,10 @@
         } else if (!sending && !sent) setTimeout(send, 0);
       } else if (s.k === 'thanks') {
         card.append(el('p', 'lead', 'Thank you. That helps more than you know.'));
-        if (REC) {
-          var box = el('div', 'tool');
-          box.append(el('b', null, 'One more thing, only if you want to'), el('p', 'sub', 'If the audit helped, a short LinkedIn recommendation would mean a lot. It opens on LinkedIn, ready to write in your own words.'));
-          box.append(el('a', 'btn primary', 'Write a LinkedIn recommendation', { href: REC, target: '_blank', rel: 'noopener noreferrer' })); card.append(box);
-        }
+        var box = el('div', 'tool');
+        box.append(el('b', null, 'One more thing, only if you want to'), el('p', 'sub', 'If the audit helped, a short LinkedIn recommendation would mean a lot. ' + (BY ? BY + ' has' : 'I have') + ' sent you a request on LinkedIn, you will see it in your notifications.' + (PROFILE ? ' Or open the profile, tap More, then Recommend.' : '')));
+        if (PROFILE) box.append(el('a', 'btn primary', 'Open ' + (BY ? BY + '\'s' : 'the') + ' LinkedIn profile', { href: PROFILE, target: '_blank', rel: 'noopener noreferrer' }));
+        card.append(box);
       } else {
         var q = s.q;
         card.append(el('p', 'part', PARTS[q.key] || ''), el('h2', null, q.label));

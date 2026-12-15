@@ -19,13 +19,28 @@ const OTHER_MAX = 100;
 
 export const isFeedbackToken = (t) => typeof t === 'string' && /^fb_[0-9a-f]{48}$/.test(t);
 
-/** The recommendation link a founder saves. '' clears it, null means not allowed (only https LinkedIn addresses, no spaces or quotes). */
-export function cleanRecLink(u) {
+/** The profile link a founder saves ('' clears it, null means not allowed). Only https LinkedIn addresses, no spaces or quotes, and never the editing pages (they only work for the profile's owner). */
+export function cleanProfileLink(u) {
   if (u === undefined || u === null || u === '') return '';
   if (typeof u !== 'string') return null;
   const s = u.trim();
   if (!s) return '';
-  return s.length <= 300 && /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/[A-Za-z0-9_\-./%?=&~]*$/.test(s) ? s : null;
+  return s.length <= 300 && !/\/edit(\/|$|\?)/.test(s) && /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/[A-Za-z0-9_\-./%?=&~]*$/.test(s) ? s : null;
+}
+
+/** The note that goes with LinkedIn's recommendation request. {name} is the first name, {link} the feedback link. */
+export const DEFAULT_REC_TEMPLATE = 'Hi {name}, thank you for going through your audit with me. Would you write me a short recommendation here? Two or three lines in your own words is perfect.\n\nAnd if you have a minute, how did the audit feel? Five quick questions: {link}';
+/** A founder's own template, cleaned. '' means use the default, null means not valid. */
+export function cleanRecTemplate(t) {
+  if (t === undefined || t === null) return '';
+  if (typeof t !== 'string') return null;
+  return many(t, 700);
+}
+/** The note for one person, ready to paste into LinkedIn's "Include a personalized message" box. */
+export function recRequestMessage({ name, link, template }) {
+  const t = (typeof template === 'string' && template.trim()) ? template : DEFAULT_REC_TEMPLATE;
+  const first = firstName(name) || 'there';
+  return dash(t.split('{name}').join(first).split('{link}').join(String(link || '')).trim());
 }
 
 /** The person's answers, checked. { v } with only the known keys, or { err } in plain words. */
@@ -78,24 +93,25 @@ export function feedbackView(v) {
   return out;
 }
 
-/** The DM sent after the audit: the form link and, when a recommendation link is saved, the ask. Plain text, no long dashes. */
-export function feedbackMessage({ name, url, recUrl }) {
+/** The plain DM after the audit: the form link and both ways to recommend. Plain text, no long dashes. */
+export function feedbackMessage({ name, url, profileUrl }) {
   const lines = ['Hey ' + (firstName(name) || 'there') + ', thanks for going through your audit with me.', '',
-    'How did you find it? Five short questions, about a minute:', url];
-  if (recUrl) lines.push('', 'And if it helped, I would love a short LinkedIn recommendation. This link opens it ready to write:', recUrl);
+    'How did you find it? Five short questions, about a minute:', url, '',
+    'And if it helped, I would love a short LinkedIn recommendation. I have sent you a request on LinkedIn, you will see it in your notifications.'];
+  if (profileUrl) lines.push('Or open my profile, tap More, then Recommend:', profileUrl);
   lines.push('', 'Honest feedback is the most useful kind.');
   return dash(lines.join('\n'));
 }
 
 /** The nudge for later. Asks only for what is still missing. '' when there is nothing left to ask. */
-export function reminderMessage({ name, url, recUrl, answered, recState }) {
-  const needForm = !answered, needRec = !!recUrl && recState !== 'received';
+export function reminderMessage({ name, url, profileUrl, answered, recState }) {
+  const needForm = !answered, needRec = recState !== 'received';
   if (!needForm && !needRec) return '';
   const lines = ['Hey ' + (firstName(name) || 'there') + ', a quick nudge, no pressure.', ''];
-  if (needForm) lines.push('If you have a minute, your feedback on the audit:', url);
-  if (needRec) lines.push(needForm ? '' : 'If the audit helped, a short LinkedIn recommendation would mean a lot:', needForm ? 'And a short LinkedIn recommendation, if it helped:' : '', recUrl);
-  lines.push('', 'Thank you.');
-  return dash(lines.filter((l, i, a) => !(l === '' && (i === 0 || a[i - 1] === ''))).join('\n'));
+  if (needForm) lines.push('If you have a minute, your feedback on the audit:', url, '');
+  if (needRec) { lines.push((needForm ? 'And a' : 'A') + ' short LinkedIn recommendation would mean a lot, if the audit helped. Check your LinkedIn notifications for my request' + (profileUrl ? ', or open my profile, tap More, then Recommend:' : '.')); if (profileUrl) lines.push(profileUrl); lines.push(''); }
+  lines.push('Thank you.');
+  return dash(lines.join('\n'));
 }
 
 /** What may be shown in public: only with a yes, only the name they allowed, the founders' edit if there is one. Otherwise null. */

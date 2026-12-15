@@ -1090,7 +1090,7 @@
   function loadFB(force) {
     if (D.fbbusy || (!force && D.fbs && Date.now() - D.fbat < 5000)) return;
     D.fbbusy = true;
-    api('GET', '/feedback').then(function (r) { D.fbs = r.feedback || []; D.fbrec = r.rec_link || ''; D.fbat = Date.now(); D.fbbusy = false; U.render(); }).catch(function () { D.fbbusy = false; D.fbat = Date.now(); if (!D.fbs) D.fbs = []; });
+    api('GET', '/feedback').then(function (r) { D.fbs = r.feedback || []; D.fbprof = r.profile_link || ''; D.fbtpl = r.rec_template || ''; D.fbtpldef = r.rec_template_default || ''; D.fbat = Date.now(); D.fbbusy = false; U.render(); }).catch(function () { D.fbbusy = false; D.fbat = Date.now(); if (!D.fbs) D.fbs = []; });
   }
   function fbFor(docId) { return (D.fbs || []).filter(function (x) { return x.doc_id === docId; })[0]; }
   function adFollow(f) {
@@ -1098,11 +1098,11 @@
     var x = fbFor(f.id);
     var h = '<div class="card stack" style="background:var(--tint,transparent)"><div class="eyebrow">After the audit: feedback and a recommendation</div>';
     if (!x) {
-      h += '<div class="sm mut">Make a private feedback link and a second DM to send after the audit. It asks how it went and for a LinkedIn recommendation.</div>'
-        + (D.fbrec ? '' : '<div class="sm mut">No recommendation link saved yet. Add it on the Testimonials screen and the message will include it.</div>')
+      h += '<div class="sm mut">Make a private feedback link. You get the plain DM, and a short note to paste into LinkedIn\'s recommendation request, so one message asks for both.</div>'
+        + (D.fbprof ? '' : '<div class="sm mut">Tip: save your LinkedIn profile link on the Testimonials screen and the DM will include it.</div>')
         + '<div class="row"><button type="button" class="btn sm pri" data-act="dvfbmake"' + (D.saving ? ' disabled' : '') + '>Make feedback link</button></div>';
     } else {
-      h += '<div class="msgbox">' + esc(x.message) + '</div><div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn sm pri" data-act="dvfbcopy" data-id="' + esc(x.id) + '">Copy message</button><button type="button" class="btn sm" data-act="dvfblink" data-id="' + esc(x.id) + '">Copy link</button>'
+      h += '<div class="msgbox">' + esc(x.message) + '</div><div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn sm pri" data-act="dvfbreq" data-id="' + esc(x.id) + '">Copy LinkedIn request message</button><button type="button" class="btn sm" data-act="dvfbcopy" data-id="' + esc(x.id) + '">Copy DM</button><button type="button" class="btn sm" data-act="dvfblink" data-id="' + esc(x.id) + '">Copy link</button>'
         + (x.reminder ? '<button type="button" class="btn sm" data-act="dvfbremind" data-id="' + esc(x.id) + '">Copy reminder</button>' : '') + '<a class="btn sm" href="#testimonials">Open Testimonials</a></div>'
         + '<div class="sm mut">' + (x.answered ? 'Answered, ' + esc(x.score) + ' out of 5.' : 'Not answered yet' + (x.opens ? ' (opened ' + x.opens + (x.opens === 1 ? ' time' : ' times') + ')' : '') + '.') + '</div>';
     }
@@ -1114,6 +1114,7 @@
   };
   function fbById(el) { var i = el.getAttribute('data-id'); return (D.fbs || []).filter(function (x) { return x.id === i; })[0]; }
   U.acts.dvfbcopy = function (el) { var x = fbById(el); if (x) U.copy(x.message, el); };
+  U.acts.dvfbreq = function (el) { var x = fbById(el); if (x) U.copy(x.rec_request, el); };
   U.acts.dvfblink = function (el) { var x = fbById(el); if (x) U.copy(x.url, el); };
   U.acts.dvfbremind = function (el) { var x = fbById(el); if (x && x.reminder) U.copy(x.reminder, el); };
 
@@ -1129,7 +1130,7 @@
       h += (x.quote ? '<blockquote style="margin:0;padding-left:12px;border-left:3px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere">' + esc(x.quote_final || x.quote) + '</blockquote>' : '<div class="sm mut">No line written. They chose to keep it private.</div>')
         + '<div class="sm mut">' + (x.shareable ? 'May be shared as: ' + esc(x.shareable.by) : 'Private. Cannot be shared.') + '</div>';
     } else h += '<div class="sm mut">' + (x.opens ? 'Opened ' + x.opens + (x.opens === 1 ? ' time' : ' times') + ', not answered.' : 'Not opened yet.') + '</div>';
-    h += '<div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn sm" data-act="dvfbopen" data-id="' + esc(x.id) + '">' + (open ? 'Close' : 'Details') + '</button>';
+    h += '<div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn sm pri" data-act="dvfbreq" data-id="' + esc(x.id) + '">Copy LinkedIn request message</button><button type="button" class="btn sm" data-act="dvfbopen" data-id="' + esc(x.id) + '">' + (open ? 'Close' : 'Details') + '</button>';
     if (x.shareable) h += (x.use_state === 'approved' ? '<button type="button" class="btn sm" data-act="dvfbuse" data-id="' + esc(x.id) + '" data-v="hold">Put on hold</button>' : '<button type="button" class="btn sm pri" data-act="dvfbuse" data-id="' + esc(x.id) + '" data-v="approved">Approve to use</button>') + '<button type="button" class="btn sm" data-act="dvfbcopyq" data-id="' + esc(x.id) + '">Copy quote</button>';
     h += (x.rec_state === 'none' ? '<button type="button" class="btn sm" data-act="dvfbrec" data-id="' + esc(x.id) + '" data-v="asked">Mark recommendation asked</button>' : '') + (x.rec_state !== 'received' ? '<button type="button" class="btn sm" data-act="dvfbrec" data-id="' + esc(x.id) + '" data-v="received">Mark recommendation received</button>' : '')
       + (x.reminder ? '<button type="button" class="btn sm" data-act="dvfbremind" data-id="' + esc(x.id) + '">Copy reminder</button>' : '') + '</div>';
@@ -1146,9 +1147,11 @@
     loadFB();
     var xs = D.fbs || [], ready = xs.filter(function (x) { return x.use_state === 'approved' && x.shareable; }).length, got = xs.filter(function (x) { return x.rec_state === 'received'; }).length;
     var h = '<div class="stack">' + head('Testimonials', 'Feedback after an audit, quotes you can use, and LinkedIn recommendations.');
-    h += '<div class="card stack"><h3 style="margin:0">Your LinkedIn recommendation link</h3><div class="sm mut">On LinkedIn, open your profile, choose Request a recommendation, copy the link, and paste it here. It goes in the feedback DM and on the thank-you screen.</div>'
-      + inp('Link', 'fb_rec', D.fbrec || '', 'maxlength="300" inputmode="url" autocomplete="off" placeholder="https://www.linkedin.com/..."')
-      + '<div class="row"><button type="button" class="btn sm pri" data-act="dvfbsavelink"' + (D.saving ? ' disabled' : '') + '>Save link</button>' + (D.fbrec ? pill('Saved', 'good') : '') + '</div></div>';
+    h += '<div class="card stack"><h3 style="margin:0">Asking for a LinkedIn recommendation</h3><div class="sm mut">1. Open an audit PDF in Audits and press Make feedback link. 2. On LinkedIn open your profile, choose Ask for a recommendation, pick the person, and paste the request message below into the personalized message box. It carries the feedback link, so one message asks for both. 3. Come back and press Mark recommendation asked.</div>'
+      + '<label class="f">Your request message (use {name} for their first name and {link} for their feedback link)<textarea id="fb_tpl" rows="6" maxlength="700">' + esc(D.fbtpl || D.fbtpldef || '') + '</textarea></label>'
+      + '<div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn sm pri" data-act="dvfbsavetpl"' + (D.saving ? ' disabled' : '') + '>Save message</button><button type="button" class="btn sm" data-act="dvfbresettpl"' + (D.saving ? ' disabled' : '') + '>Back to the standard message</button>' + (D.fbtpl ? pill('Your wording', 'good') : pill('Standard wording', 'mut')) + '</div>'
+      + inp('Your LinkedIn profile link (goes in the DM, so people can also recommend from your profile: More, then Recommend)', 'fb_prof', D.fbprof || '', 'maxlength="300" inputmode="url" autocomplete="off" placeholder="https://www.linkedin.com/in/..."')
+      + '<div class="row"><button type="button" class="btn sm pri" data-act="dvfbsavelink"' + (D.saving ? ' disabled' : '') + '>Save link</button>' + (D.fbprof ? pill('Saved', 'good') : '') + '</div></div>';
     h += '<div class="card"><div class="row" style="gap:18px;flex-wrap:wrap"><div><div style="font-size:22px;font-weight:700">' + xs.filter(function (x) { return x.answered; }).length + '</div><div class="sm mut">Answers</div></div><div><div style="font-size:22px;font-weight:700">' + ready + '</div><div class="sm mut">Quotes approved</div></div><div><div style="font-size:22px;font-weight:700">' + got + '</div><div class="sm mut">Recommendations</div></div></div></div>';
     h += D.fbs ? (xs.length ? xs.map(fbCard).join('') : '<div class="card"><div class="empty">Nothing yet. Open an audit PDF in Audits and tap Make feedback link.</div></div>') : '<div class="sk" style="height:200px"></div>';
     return h + '</div>';
@@ -1163,10 +1166,13 @@
   U.acts.dvfbsaveq = function (el) { fbPatch(el, { quote_final: val('fb_q') }, 'Wording saved.'); };
   U.acts.dvfbsaver = function (el) { fbPatch(el, { rec_text: val('fb_r') }, 'Saved.'); };
   U.acts.dvfbcopyq = function (el) { var x = fbById(el); if (x && x.shareable) U.copy('"' + x.shareable.text + '" ' + x.shareable.by, el); };
-  U.acts.dvfbsavelink = function () {
+  function fbSave(body, msg) {
     if (D.saving) return; D.saving = true;
-    api('PUT', '/feedback-settings', { rec_link: val('fb_rec').trim() }).then(function (r) { D.saving = false; D.fbrec = r.rec_link || ''; D.fbat = 0; U.toast(r.rec_link ? 'Link saved.' : 'Link cleared.'); loadFB(true); U.render(); }).catch(fail);
-  };
+    api('PUT', '/feedback-settings', body).then(function () { D.saving = false; D.fbat = 0; U.toast(msg); loadFB(true); U.render(); }).catch(fail);
+  }
+  U.acts.dvfbsavelink = function () { fbSave({ profile_link: val('fb_prof').trim() }, 'Link saved.'); };
+  U.acts.dvfbsavetpl = function () { var v = val('fb_tpl').trim(); fbSave({ rec_template: v === (D.fbtpldef || '').trim() ? '' : v }, 'Message saved.'); };
+  U.acts.dvfbresettpl = function () { fbSave({ rec_template: '' }, 'Back to the standard message.'); };
   U.acts.dvfbdel = function (el) {
     var x = fbById(el); if (!x || D.saving) return;
     if (D.fbconfirm !== x.id) { D.fbconfirm = x.id; U.render(); return; }

@@ -26,7 +26,7 @@ import { readLiPage, readLiTable, profileSlug, PAGE_MAX } from './linumbers.js';
 import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, whatsappLink, SUGGEST_PER_DAY } from './clientspace.js';
 import { cleanInspEdit } from './inspiration.js';
 import { cleanTakeaway, typeResults } from './stats.js';
-import { FEEDBACK_QUESTIONS, cleanFeedbackAnswers, cleanRecLink, feedbackMessage, feedbackView, isFeedbackToken, publicQuote, reminderMessage } from './auditfeedback.js';
+import { DEFAULT_REC_TEMPLATE, FEEDBACK_QUESTIONS, cleanFeedbackAnswers, cleanProfileLink, cleanRecTemplate, recRequestMessage, feedbackMessage, feedbackView, isFeedbackToken, publicQuote, reminderMessage } from './auditfeedback.js';
 import { INTAKE_QUESTIONS, AUDITOR_URL, cleanIntakeAnswers, intakeMessage, intakeToDoc, intakeView, isIntakeToken } from './auditintake.js';
 import { cleanAuditDoc, auditMessage, buildAuditPdf, isAuditToken } from './auditdoc.js';
 import { CURRENCIES, PAY_METHODS, EXPENSE_CATS, EXPENSE_PAYERS, fmtMoney, cleanPlan as cleanBillPlan, cleanInvoice, invoiceTotal, cleanPayment, cleanExpense, invoiceStatus, daysLate, monthSummary, splitShares, isInvoiceToken, dueFromPlan, invoiceMessage } from './billing.js';
@@ -1979,18 +1979,19 @@ async function intakePublic(env, req, token) {
 // ----- feedback after an audit (1.9.39): a private link for the person we audited; the answers wait in Testimonials
 const FB_FIELDS = 'id, token, lead_id, doc_id, name, answers, score, permission, quote, quote_final, use_state, rec_state, rec_text, rec_at, opens, created_by, created_at, submitted_at';
 const fbUrl = (req, token) => new URL(req.url).origin + '/app/f/' + token;   // always our own address
-const recKey = (owner) => 'rec_link_' + String(owner || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30);
-async function recLinkOf(env, owner) { const r = await env.DB.prepare('SELECT value FROM app_settings WHERE key = ?').bind(recKey(owner)).first(); return r ? r.value : ''; }
-function fbOut(req, row, recUrl) {
+const fbKey = (kind, owner) => kind + '_' + String(owner || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30);   // profile_link_tabish, rec_tpl_tabish
+async function fbSetting(env, kind, owner) { const r = await env.DB.prepare('SELECT value FROM app_settings WHERE key = ?').bind(fbKey(kind, owner)).first(); return r ? r.value : ''; }
+const fbSettings = async (env, owner) => ({ profile: await fbSetting(env, 'profile_link', owner), tpl: await fbSetting(env, 'rec_tpl', owner) });
+function fbOut(req, row, st) {
   let answers = null; if (row.answers) { try { answers = JSON.parse(row.answers); } catch { /* shows as none */ } }
   const url = fbUrl(req, row.token), answered = !!row.submitted_at, pub = answered ? publicQuote(row) : null;
   return { id: row.id, lead_id: row.lead_id, doc_id: row.doc_id, name: row.name, answered, score: row.score, permission: row.permission, quote: row.quote || '', quote_final: row.quote_final || '', use_state: row.use_state, rec_state: row.rec_state, rec_text: row.rec_text || '', rec_at: row.rec_at,
     answers, view: answers ? feedbackView(answers) : [], shareable: pub, opens: row.opens, created_by: row.created_by, created_at: row.created_at, submitted_at: row.submitted_at, url,
-    message: feedbackMessage({ name: row.name, url, recUrl }), reminder: reminderMessage({ name: row.name, url, recUrl, answered, recState: row.rec_state }) };
+    message: feedbackMessage({ name: row.name, url, profileUrl: st.profile }), rec_request: recRequestMessage({ name: row.name, link: url, template: st.tpl }), reminder: reminderMessage({ name: row.name, url, profileUrl: st.profile, answered, recState: row.rec_state }) };
 }
 async function fbList(env, user, req) {
-  const [r, rec] = await Promise.all([env.DB.prepare('SELECT ' + FB_FIELDS + ' FROM audit_feedback ORDER BY created_at DESC LIMIT 300').all(), recLinkOf(env, ownerOf(user))]);
-  return json({ feedback: r.results.map((x) => fbOut(req, x, rec)), rec_link: rec });
+  const [r, st] = await Promise.all([env.DB.prepare('SELECT ' + FB_FIELDS + ' FROM audit_feedback ORDER BY created_at DESC LIMIT 300').all(), fbSettings(env, ownerOf(user))]);
+  return json({ feedback: r.results.map((x) => fbOut(req, x, st)), profile_link: st.profile, rec_template: st.tpl, rec_template_default: DEFAULT_REC_TEMPLATE });
 }
 async function fbCreate(env, user, req) {
   const b = await readJson(req);
@@ -2015,7 +2016,7 @@ async function fbCreate(env, user, req) {
   if (leadId) await env.DB.prepare('INSERT INTO lead_events(lead_id,kind,detail,by) VALUES (?,?,?,?)').bind(leadId, 'action', 'Feedback link made', user.name).run();
   await log(env, user.login_id, 'audit_feedback_created', 'audit_feedback', fid, name);
   const row = await env.DB.prepare('SELECT ' + FB_FIELDS + ' FROM audit_feedback WHERE id = ?').bind(fid).first();
-  return json(fbOut(req, row, await recLinkOf(env, ownerOf(user))));
+  return json(fbOut(req, row, await fbSettings(env, ownerOf(user))));
 }
 async function fbPatch(env, user, req, fid) {
   const row = await env.DB.prepare('SELECT ' + FB_FIELDS + ' FROM audit_feedback WHERE id = ?').bind(fid).first();
@@ -2043,7 +2044,7 @@ async function fbPatch(env, user, req, fid) {
   if (row.lead_id && b.rec_state && b.rec_state !== row.rec_state && b.rec_state !== 'none') await env.DB.prepare('INSERT INTO lead_events(lead_id,kind,detail,by) VALUES (?,?,?,?)').bind(row.lead_id, 'action', b.rec_state === 'asked' ? 'Recommendation asked' : 'Recommendation received', user.name).run();
   await log(env, user.login_id, 'audit_feedback_edited', 'audit_feedback', fid);
   const fresh = await env.DB.prepare('SELECT ' + FB_FIELDS + ' FROM audit_feedback WHERE id = ?').bind(fid).first();
-  return json(fbOut(req, fresh, await recLinkOf(env, ownerOf(user))));
+  return json(fbOut(req, fresh, await fbSettings(env, ownerOf(user))));
 }
 async function fbDelete(env, user, fid) {
   const r = await env.DB.prepare('DELETE FROM audit_feedback WHERE id = ?').bind(fid).run();
@@ -2051,13 +2052,20 @@ async function fbDelete(env, user, fid) {
   await log(env, user.login_id, 'audit_feedback_deleted', 'audit_feedback', fid);
   return json({ ok: true });
 }
-async function fbSaveRecLink(env, user, req) {
-  const b = await readJson(req), v = cleanRecLink(b.rec_link);
-  if (v === null) return bad('That is not a LinkedIn link. It starts with https://www.linkedin.com/');
-  if (v === '') await env.DB.prepare('DELETE FROM app_settings WHERE key = ?').bind(recKey(ownerOf(user))).run();
-  else await env.DB.prepare('INSERT INTO app_settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(recKey(ownerOf(user)), v).run();
-  await log(env, user.login_id, 'rec_link_saved', 'app_settings', recKey(ownerOf(user)));
-  return json({ ok: true, rec_link: v });
+async function fbSaveSettings(env, user, req) {
+  const b = await readJson(req), owner = ownerOf(user), save = async (kind, v) => {
+    if (v === '') await env.DB.prepare('DELETE FROM app_settings WHERE key = ?').bind(fbKey(kind, owner)).run();
+    else await env.DB.prepare('INSERT INTO app_settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(fbKey(kind, owner), v).run();
+  };
+  let p, t;
+  if (b.profile_link !== undefined) { p = cleanProfileLink(b.profile_link); if (p === null) return bad('That is not a LinkedIn profile link. It starts with https://www.linkedin.com/in/ (not the editing page).'); }
+  if (b.rec_template !== undefined) { t = cleanRecTemplate(b.rec_template); if (t === null) return bad('That message is not valid.'); }
+  if (p === undefined && t === undefined) return bad('Nothing to change.');
+  if (p !== undefined) await save('profile_link', p);
+  if (t !== undefined) await save('rec_tpl', t);
+  await log(env, user.login_id, 'feedback_settings_saved', 'app_settings', fbKey('profile_link', owner));
+  const st = await fbSettings(env, owner);
+  return json({ ok: true, profile_link: st.profile, rec_template: st.tpl, rec_template_default: DEFAULT_REC_TEMPLATE });
 }
 // The person's side. The long link is the only credential. Wrong or removed links are not found; the answers are never sent back.
 async function fbPublic(env, req, token) {
@@ -2066,7 +2074,7 @@ async function fbPublic(env, req, token) {
   if (!row) return noIndex(bad('Not found.', 404));
   if (req.method === 'GET') {
     await env.DB.prepare('UPDATE audit_feedback SET opens = opens + 1 WHERE id = ?').bind(row.id).run();
-    return noIndex(json({ name: row.name, done: !!row.submitted_at, rec_url: await recLinkOf(env, row.created_by), questions: FEEDBACK_QUESTIONS.map((q) => ({ key: q.key, label: q.label, type: q.type, required: !!q.required, hint: q.hint || '', max: q.max || undefined, other: q.other || undefined, lo: q.lo, hi: q.hi, choices: q.choices ? q.choices.map((c) => ({ value: c[0], label: c[1] })) : undefined })) }));
+    return noIndex(json({ name: row.name, done: !!row.submitted_at, by: row.created_by || '', profile_url: await fbSetting(env, 'profile_link', row.created_by), questions: FEEDBACK_QUESTIONS.map((q) => ({ key: q.key, label: q.label, type: q.type, required: !!q.required, hint: q.hint || '', max: q.max || undefined, other: q.other || undefined, lo: q.lo, hi: q.hi, choices: q.choices ? q.choices.map((c) => ({ value: c[0], label: c[1] })) : undefined })) }));
   }
   if (req.method !== 'POST') return noIndex(bad('Not found.', 404));
   const b = await readJson(req);
@@ -2076,7 +2084,7 @@ async function fbPublic(env, req, token) {
   const lead = await env.DB.prepare('SELECT lead_id FROM audit_feedback WHERE id = ?').bind(row.id).first();
   if (lead && lead.lead_id) await env.DB.prepare('INSERT INTO lead_events(lead_id,kind,detail,by) VALUES (?,?,?,?)').bind(lead.lead_id, 'action', 'Feedback received (' + c.v.score + ' out of 5)', 'Feedback form').run();
   await log(env, null, 'audit_feedback_answered', 'audit_feedback', row.id);
-  return noIndex(json({ ok: true, rec_url: await recLinkOf(env, row.created_by) }));
+  return noIndex(json({ ok: true, profile_url: await fbSetting(env, 'profile_link', row.created_by) }));
 }
 
 // ----- audit documents (1.9.35): the standard profile audit as a UNS PDF, shared by an unlisted link
@@ -4778,7 +4786,7 @@ async function route(req, env, ctx) {
       if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
       if (api === '/feedback' && method === 'GET') return fbList(env, user, req);
       if (api === '/feedback' && method === 'POST') return fbCreate(env, user, req);
-      if (api === '/feedback-settings' && method === 'PUT') return fbSaveRecLink(env, user, req);
+      if (api === '/feedback-settings' && method === 'PUT') return fbSaveSettings(env, user, req);
       if ((m = api.match(/^\/feedback\/([\w]+)$/))) {
         if (method === 'PATCH') return fbPatch(env, user, req, m[1]);
         if (method === 'DELETE') return fbDelete(env, user, m[1]);

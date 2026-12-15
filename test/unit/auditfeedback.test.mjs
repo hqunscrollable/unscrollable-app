@@ -1,11 +1,11 @@
 // 1.9.39 Feedback after an audit: the questions, the checks, the DM messages and who may be quoted. Every name here is made up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FEEDBACK_QUESTIONS, isFeedbackToken, cleanFeedbackAnswers, cleanRecLink, feedbackMessage, reminderMessage, feedbackView, publicQuote } from '../../src/auditfeedback.js';
+import { FEEDBACK_QUESTIONS, isFeedbackToken, cleanFeedbackAnswers, cleanProfileLink, cleanRecTemplate, DEFAULT_REC_TEMPLATE, recRequestMessage, feedbackMessage, reminderMessage, feedbackView, publicQuote } from '../../src/auditfeedback.js';
 
 const good = (o = {}) => ({ score: 5, useful: ['video', 'fixes'], better: 'Nothing much', quote: 'Clear and kind, and I knew what to fix first.', permission: 'name', ...o });
 const TK = 'fb_' + 'a1'.repeat(24);
-const REC = 'https://www.linkedin.com/in/tabish/request-recommendation/';
+const REC = 'https://www.linkedin.com/in/tabish-test/';
 
 test('the token shape', () => {
   assert.equal(isFeedbackToken(TK), true);
@@ -49,25 +49,43 @@ test('text is cut, control and bidi characters are removed, html stays as plain 
 test('answers that are not an object are refused', () => {
   for (const a of [null, undefined, 'text', 5, [], [good()]]) assert.ok(cleanFeedbackAnswers(a).err, String(a));
 });
-test('the recommendation link must be a LinkedIn address', () => {
-  assert.equal(cleanRecLink(REC), REC);
-  assert.equal(cleanRecLink('  https://www.linkedin.com/in/x/  '), 'https://www.linkedin.com/in/x/');
-  assert.equal(cleanRecLink(''), '');
-  for (const bad of ['http://www.linkedin.com/in/x', 'https://evil.example/in/x', 'https://linkedin.com.evil.example/in/x', 'javascript:alert(1)', 'https://www.linkedin.com/in/x y', 'https://www.linkedin.com/in/x"onmouseover=1', 'x'.repeat(400), 5, {}]) assert.equal(cleanRecLink(bad), null, String(bad));
+test('the profile link must be a LinkedIn address, and never the editing page that only works for its owner', () => {
+  assert.equal(cleanProfileLink(REC), REC);
+  assert.equal(cleanProfileLink('  https://www.linkedin.com/in/x/  '), 'https://www.linkedin.com/in/x/');
+  assert.equal(cleanProfileLink(''), '');
+  for (const bad of ['http://www.linkedin.com/in/x', 'https://evil.example/in/x', 'https://linkedin.com.evil.example/in/x', 'javascript:alert(1)', 'https://www.linkedin.com/in/x y', 'https://www.linkedin.com/in/x"onmouseover=1', 'https://www.linkedin.com/in/x/edit/forms/recommendation/request/', 'x'.repeat(400), 5, {}]) assert.equal(cleanProfileLink(bad), null, String(bad));
 });
-test('the DM message has the form link and, when set, the recommendation ask', () => {
-  const m = feedbackMessage({ name: 'Dana Example', url: 'https://unscrollable.studio/app/f/' + TK, recUrl: REC });
-  assert.ok(m.startsWith('Hey Dana,')); assert.ok(m.includes('/app/f/' + TK)); assert.ok(m.includes('request-recommendation')); assert.ok(!/[\u2013\u2014]/.test(m));
-  const n = feedbackMessage({ name: '', url: 'https://x/app/f/' + TK, recUrl: '' });
-  assert.ok(n.startsWith('Hey there,')); assert.ok(!/recommendation/i.test(n));
+test('the request message template: cut, cleaned, empty means the default', () => {
+  assert.equal(cleanRecTemplate(''), '');
+  assert.equal(cleanRecTemplate(undefined), '');
+  assert.equal(cleanRecTemplate('Hi {name}, {link}'), 'Hi {name}, {link}');
+  assert.ok(cleanRecTemplate('a\u0000b\u202e' + 'z'.repeat(2000)).length <= 700);
+  assert.ok(!/[\u0000\u202e]/.test(cleanRecTemplate('a\u0000b\u202e')));
+  for (const bad of [5, {}, [], null && 1]) if (bad !== null && bad !== 0) assert.equal(cleanRecTemplate(bad), null, String(bad));
+});
+test('the LinkedIn request message fills in the first name and the feedback link', () => {
+  assert.ok(DEFAULT_REC_TEMPLATE.includes('{name}') && DEFAULT_REC_TEMPLATE.includes('{link}') && DEFAULT_REC_TEMPLATE.length < 500 && !/[\u2013\u2014]/.test(DEFAULT_REC_TEMPLATE));
+  const m = recRequestMessage({ name: 'Dana Example', link: 'https://x/app/f/' + TK, template: '' });
+  assert.ok(m.startsWith('Hi Dana,')); assert.ok(m.includes('/app/f/' + TK)); assert.ok(!m.includes('{'));
+  const c = recRequestMessage({ name: '', link: 'https://x/app/f/' + TK, template: 'Hey {name}! {name} again. {link}' });
+  assert.equal(c, 'Hey there! there again. https://x/app/f/' + TK);
+  assert.ok(!recRequestMessage({ name: 'Dana', link: 'L', template: '{link}{link}' }).includes('{'));
+});
+test('the DM message has the form link and both ways to recommend', () => {
+  const m = feedbackMessage({ name: 'Dana Example', url: 'https://unscrollable.studio/app/f/' + TK, profileUrl: REC });
+  assert.ok(m.startsWith('Hey Dana,')); assert.ok(m.includes('/app/f/' + TK)); assert.ok(m.includes(REC)); assert.ok(/notification/i.test(m)); assert.ok(/More/.test(m) && /Recommend/.test(m)); assert.ok(!/[\u2013\u2014]/.test(m));
+  const n = feedbackMessage({ name: '', url: 'https://x/app/f/' + TK, profileUrl: '' });
+  assert.ok(n.startsWith('Hey there,')); assert.ok(/notification/i.test(n)); assert.ok(!/More/.test(n));
 });
 test('the reminder is shorter and asks only for what is still missing', () => {
-  const a = reminderMessage({ name: 'Dana', url: 'https://x/app/f/' + TK, recUrl: REC, answered: false, recState: 'none' });
-  assert.ok(a.includes('/app/f/' + TK)); assert.ok(a.includes('linkedin.com'));
-  const b = reminderMessage({ name: 'Dana', url: 'https://x/app/f/' + TK, recUrl: REC, answered: true, recState: 'none' });
-  assert.ok(!b.includes('/app/f/')); assert.ok(b.includes('linkedin.com'));
-  assert.equal(reminderMessage({ name: 'Dana', url: 'https://x/app/f/' + TK, recUrl: REC, answered: true, recState: 'received' }), '');
-  for (const s of [a, b]) assert.ok(!/[\u2013\u2014]/.test(s));
+  const a = reminderMessage({ name: 'Dana', url: 'https://x/app/f/' + TK, profileUrl: REC, answered: false, recState: 'none' });
+  assert.ok(a.includes('/app/f/' + TK)); assert.ok(a.includes(REC));
+  const b = reminderMessage({ name: 'Dana', url: 'https://x/app/f/' + TK, profileUrl: REC, answered: true, recState: 'asked' });
+  assert.ok(!b.includes('/app/f/')); assert.ok(b.includes(REC));
+  const d = reminderMessage({ name: 'Dana', url: 'https://x/app/f/' + TK, profileUrl: '', answered: true, recState: 'asked' });
+  assert.ok(/recommendation/i.test(d) && !d.includes('/app/f/'));
+  assert.equal(reminderMessage({ name: 'Dana', url: 'https://x/app/f/' + TK, profileUrl: REC, answered: true, recState: 'received' }), '');
+  for (const s of [a, b, d]) assert.ok(!/[\u2013\u2014]/.test(s));
 });
 test('the founders view shows readable labels', () => {
   const v = feedbackView(cleanFeedbackAnswers(good({ useful: ['other'], useful_other: 'The tone' })).v);
