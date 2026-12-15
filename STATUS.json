@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-15",
   "live": "1.9.38",
-  "built": "1.9.38",
+  "built": "1.9.39",
   "next": "Phase 4",
   "pending_on_pc": [
     "[main] 1.9.38 Billing is LIVE (15 Dec 2026, version 6ccec74f, migration 0043_billing applied, backup uns-app-20261215-pre-1.9.38.sql on E:). Migration 0043_billing. Back up the database before deploying. To check after deploy: open Billing, set a plan on one client, make the invoice, mark it sent, open its link in a private window, record a payment, and open the client door to see the Your invoices card.",

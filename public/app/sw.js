@@ -1,8 +1,8 @@
 /* Unscrollable app shell: app files kept by content hash (a file whose hash is unchanged is never downloaded again),
    saved data and the app page for a bad connection. Hashes come from scripts/build-assets.mjs (npm run deploy runs it). */
-var V = 'uns-shell-1.9.38';  // label
+var V = 'uns-shell-1.9.39';  // label
 /* BUILD:START (written by scripts/build-assets.mjs, do not edit by hand) */
-var BUILD = '9a22191e';
+var BUILD = '7d810b87';
 var FILES = {
   '/app/app.css': 'c43834eb',
   '/app/early.js': 'c22864ec',
@@ -14,16 +14,16 @@ var FILES = {
   '/app/js/anview.js': '08a13c53',
   '/app/js/api.js': '1cc754a2',
   '/app/js/billing.js': '8748bfe6',
-  '/app/js/boot.js': '9e4f478c',
+  '/app/js/boot.js': '458ba557',
   '/app/js/build.js': '05469a66',
   '/app/js/calendar.js': '5a8a5ae3',
   '/app/js/calview.js': '582ecc17',
   '/app/js/clients.js': '6e4b55e0',
   '/app/js/clip.js': 'd69ec284',
   '/app/js/contracts.js': 'cd835d90',
-  '/app/js/core.js': '146a7572',
+  '/app/js/core.js': '11c742ed',
   '/app/js/creator.js': 'aea06910',
-  '/app/js/delivery.js': '7a52f579',
+  '/app/js/delivery.js': '1f24d7bb',
   '/app/js/editorview.js': '1a5fa1ab',
   '/app/js/feed.js': '5d7ce6d2',
   '/app/js/feel.js': 'df0e56d9',
@@ -36,12 +36,12 @@ var FILES = {
   '/app/js/outbox.js': 'bb612258',
   '/app/js/phone.js': 'fa33749f',
   '/app/js/pillars.js': '662f5abd',
-  '/app/js/releases.js': 'ad09a1b9',
+  '/app/js/releases.js': '6e85a986',
   '/app/js/screens_a.js': '53b4be25',
   '/app/js/screens_b.js': '6150ef44',
   '/app/js/screens_c.js': 'a2e7fc2b',
   '/app/js/screens_d.js': 'd192293c',
-  '/app/js/version.js': '50d05c19'
+  '/app/js/version.js': '50662ef9'
 };
 var CORE = [
   '/app/js/boot.js',
