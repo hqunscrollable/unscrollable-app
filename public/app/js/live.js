@@ -140,7 +140,7 @@
   U.oav = oav;
   U.whoHtml = function () {
     return '<div class="row" style="gap:10px;align-items:center;flex-wrap:nowrap">' + av('user', { id: ME.id, name: ME.name, avatar_v: ME.avatar_v }, true)
-      + '<div style="min-width:0"><div style="color:#F3F5FA;font-weight:600;overflow-wrap:anywhere">' + esc(ME.name) + '</div><div>Signed in' + (ME.is_dev ? ', admin' : '') + '</div></div></div>';
+      + '<div style="min-width:0"><div style="color:#F3F5FA;font-weight:600;overflow-wrap:anywhere">' + esc(ME.name) + '</div><div>' + (ME.is_dev ? 'Admin' : 'Signed in') + '</div></div></div>';
   };
 
   function leadCard(l, opt) {
