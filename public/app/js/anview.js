@@ -23,5 +23,16 @@
     return 0;
   }
   function fill(v, target) { return n(target) ? Math.min(100, Math.round(n(v) / target * 100)) : 0; }
-  window.UNSAnView = { PILLS: PILLS, pick: pick, badge: badge, splitNumbers: splitNumbers, fill: fill };
+  /* 1.9.42: the posts that did best, by total impressions. Posts without a real number are left out; a tie goes to the newer post. */
+  function topPosts(posts, limit) {
+    var xs = (Array.isArray(posts) ? posts : []).filter(function (p) { return p && typeof p === 'object' && p.numbers && typeof p.numbers.impressions === 'number' && isFinite(p.numbers.impressions); });
+    xs.sort(function (a, b) { return b.numbers.impressions - a.numbers.impressions || String(b.published_at || '').localeCompare(String(a.published_at || '')); });
+    return typeof limit === 'number' ? xs.slice(0, Math.max(0, limit)) : xs;
+  }
+  /* One plain line about the best post type, or nothing when no type has an engagement number yet. */
+  function typeLine(rows) {
+    var r = (Array.isArray(rows) ? rows : []).filter(function (x) { return x && x.engagement_rate != null && x.label; })[0];
+    return r ? 'Best type so far: ' + r.label : '';
+  }
+  window.UNSAnView = { PILLS: PILLS, pick: pick, badge: badge, splitNumbers: splitNumbers, fill: fill, topPosts: topPosts, typeLine: typeLine };
 })();

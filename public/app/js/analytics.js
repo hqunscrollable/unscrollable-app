@@ -137,28 +137,33 @@
       var R = d.results, P = d.posts, h = '';
       if (R) {
         var t = R.totals, s = V.splitNumbers(R.posts);
-        h += kpis([kpi('Impressions', fmtN(t.impressions), 'From ' + num(t.posts) + ' post' + (t.posts === 1 ? '' : 's') + ' with numbers', ''), kpi('Engagement', t.engagement_rate == null ? 'none yet' : t.engagement_rate + '%', 'Reactions, comments and reposts per impression', t.engagement_rate == null ? '' : 'good'),
-          kpi('Reactions', fmtN(t.reactions), fmtN(t.comments) + ' comments, ' + fmtN(t.reposts) + ' reposts', ''), kpi('Profile views / DMs', fmtN(t.profile_views) + ' / ' + fmtN(t.dms), 'What turns into leads', '')]);
+        h += '<div class="an-three">' + kpis([kpi('Impressions', fmtN(t.impressions), 'Total', ''), kpi('Engagement', t.engagement_rate == null ? 'none yet' : t.engagement_rate + '%', 'Per impression', t.engagement_rate == null ? '' : 'good'),
+          kpi('With numbers', fmtN(t.posts), s.missing.length ? num(s.missing.length) + (s.missing.length === 1 ? ' needs' : ' need') + ' numbers' : 'All counted', s.missing.length ? 'warn' : 'good')]) + '</div>';
+        h += panel('What worked', 'Your posts with numbers, the one with the most impressions first. Impressions are the total for that post. Add numbers to a post and it joins the list.', worked(R, s));
         if (s.missing.length) h += panel(s.missing.length + (s.missing.length === 1 ? ' live post needs' : ' live posts need') + ' numbers', 'Type them in, or open the post to upload the LinkedIn export file. Clients see their own numbers on the client door.',
           table([['Post'], ['Whose'], ['Type'], ['']], s.missing.slice(0, 50).map(function (p) { return postRow(p, false); })), 'an-todo');
-        var rows = R.by_type || [];
-        if (rows.length) {
-          var best = rows[0] && rows[0].engagement_rate != null ? rows[0].type : null;
-          h += panel('What worked, by post type', 'Averages for posts with numbers, best engagement first. Hit and Miss come from the takeaway on each post.',
-            table([['Type'], ['Posts', 1], ['Impressions', 1], ['Reactions', 1], ['Comments', 1], ['Saves', 1], ['Engagement', 1], ['Hit / Miss', 1]], rows.map(function (r) {
-              return '<tr' + (r.type === best ? ' class="best"' : '') + '>' + td('Type', '<b>' + esc(r.label) + '</b>' + (r.type === best ? ' ' + U.pill('Best', 'good') : ''), 0, 'an-main') + td('Posts', num(r.posts) + (r.with_numbers < r.posts ? '<span class="an-ks an-wn">' + num(r.with_numbers) + ' with numbers</span>' : ''), 1)
-                + td('Impressions', fmtN(r.avg_impressions), 1) + td('Reactions', fmtN(r.avg_reactions), 1) + td('Comments', fmtN(r.avg_comments), 1) + td('Saves', fmtN(r.avg_saves), 1)
-                + td('Engagement', r.engagement_rate == null ? '–' : '<b>' + r.engagement_rate + '%</b>', 1) + td('Hit / Miss', num(r.hits) + ' / ' + num(r.misses), 1) + '</tr>';
-            })));
+        h += '<div class="an-moreb"><button type="button" class="btn" data-act="anmore" aria-expanded="' + !!N.more + '">' + (N.more ? 'Show less' : 'Show all the detail') + '</button></div>';
+        if (N.more) {
+          var rows = R.by_type || [];
+          if (rows.length) {
+            var best = rows[0] && rows[0].engagement_rate != null ? rows[0].type : null;
+            h += panel('What worked, by post type', 'Averages for posts with numbers, best engagement first. Hit and Miss come from the takeaway on each post.',
+              table([['Type'], ['Posts', 1], ['Impressions', 1], ['Reactions', 1], ['Comments', 1], ['Saves', 1], ['Engagement', 1], ['Hit / Miss', 1]], rows.map(function (r) {
+                return '<tr' + (r.type === best ? ' class="best"' : '') + '>' + td('Type', '<b>' + esc(r.label) + '</b>' + (r.type === best ? ' ' + U.pill('Best', 'good') : ''), 0, 'an-main') + td('Posts', num(r.posts) + (r.with_numbers < r.posts ? '<span class="an-ks an-wn">' + num(r.with_numbers) + ' with numbers</span>' : ''), 1)
+                  + td('Impressions', fmtN(r.avg_impressions), 1) + td('Reactions', fmtN(r.avg_reactions), 1) + td('Comments', fmtN(r.avg_comments), 1) + td('Saves', fmtN(r.avg_saves), 1)
+                  + td('Engagement', r.engagement_rate == null ? '–' : '<b>' + r.engagement_rate + '%</b>', 1) + td('Hit / Miss', num(r.hits) + ' / ' + num(r.misses), 1) + '</tr>';
+              })));
+          }
+          if (s.done.length) h += panel('Every post with numbers', 'Newest first. Edit fixes a typed number. File opens the post to upload the LinkedIn export.',
+            table([['Post'], ['Takeaway']].concat(KEYS.map(function (k) { return [k[1], 1]; }), [['']]), s.done.slice(0, 100).map(function (p) { return postRow(p, true); })));
         }
-        if (s.done.length) h += panel('Every post with numbers', 'Newest first. Edit fixes a typed number. File opens the post to upload the LinkedIn export.',
-          table([['Post'], ['Takeaway']].concat(KEYS.map(function (k) { return [k[1], 1]; }), [['']]), s.done.slice(0, 100).map(function (p) { return postRow(p, true); })));
-        else if (!R.posts.length) h += '<div class="card empty">No live posts yet. When a post is marked Published in Posts, it shows here for its numbers.</div>';
       }
-      var pmax = Math.max.apply(null, Object.keys(P.by_status).map(function (k) { return num(P.by_status[k]); }).concat([1]));
-      h += panel('Where the posts are', 'Every post by its step. Past their date means a date has gone by and the post is not published.',
-        '<div class="an-two">' + bars(Object.keys(P.by_status).map(function (k) { return [k.charAt(0).toUpperCase() + k.slice(1), P.by_status[k], String(num(P.by_status[k]))]; }), pmax)
-        + kpis([kpi('Past their date', num(P.late), '', P.late ? 'bad' : ''), kpi('Due in 7 days', num(P.due_7d), '', ''), kpi('No date', num(P.unscheduled), '', P.unscheduled ? 'warn' : ''), kpi('Published, 30 days', num(P.published_30d), '', 'good')]) + '</div>');
+      if (N.more || !R) {
+        var pmax = Math.max.apply(null, Object.keys(P.by_status).map(function (k) { return num(P.by_status[k]); }).concat([1]));
+        h += panel('Where the posts are', 'Every post by its step. Past their date means a date has gone by and the post is not published.',
+          '<div class="an-two">' + bars(Object.keys(P.by_status).map(function (k) { return [k.charAt(0).toUpperCase() + k.slice(1), P.by_status[k], String(num(P.by_status[k]))]; }), pmax)
+          + kpis([kpi('Past their date', num(P.late), '', P.late ? 'bad' : ''), kpi('Due in 7 days', num(P.due_7d), '', ''), kpi('No date', num(P.unscheduled), '', P.unscheduled ? 'warn' : ''), kpi('Published, 30 days', num(P.published_30d), '', 'good')]) + '</div>');
+      }
       return h;
     },
     leads: function (d) {
@@ -194,6 +199,23 @@
   /* ---------- post results rows (1.9.0, rebuilt 1.9.19) ---------- */
   var KEYS = [['impressions', 'Impressions'], ['reactions', 'Reactions'], ['comments', 'Comments'], ['reposts', 'Reposts'], ['saves', 'Saves'], ['profile_views', 'Profile views'], ['dms', 'DMs']];
   var fmtN = function (v) { return v == null ? '–' : Number(v).toLocaleString('en-US'); };
+  var DAYMON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var dayLabel = function (v) { var x = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(v || '')); return x && DAYMON[+x[2] - 1] ? (+x[3]) + ' ' + DAYMON[+x[2] - 1] : ''; };
+  /* What worked: the best posts, each with its total impressions. Everything from the server goes through esc. */
+  function worked(R, s) {
+    var top = V.topPosts(R.posts, 5);
+    if (!top.length) return '<div class="empty">No numbers yet. Add numbers to a live post and your best posts show here.</div>';
+    var line = V.typeLine(R.by_type), h = (line ? '<div class="an-tl">' + esc(line) + '</div>' : '') + '<ol class="an-rank">';
+    top.forEach(function (p, i) {
+      var nb = p.numbers, er = num(nb.impressions) > 0 ? Math.round((num(nb.reactions) + num(nb.comments) + num(nb.reposts)) / nb.impressions * 1000) / 10 : null;
+      h += '<li class="an-rk' + (i === 0 ? ' first' : '') + '"><span class="an-n tn" aria-hidden="true">' + (i + 1) + '</span><div class="an-rm"><div class="an-rt priv">' + esc(p.label || p.ref || 'Post') + '</div>'
+        + '<div class="an-rs"><span class="priv">' + esc(p.who) + '</span>' + (TYPE_NAME[p.type] ? ' · ' + esc(TYPE_NAME[p.type]) : '') + (dayLabel(p.published_at) ? ' · ' + esc(dayLabel(p.published_at)) : '') + (p.verdict && VERDICT[p.verdict] ? ' ' + U.pill(VERDICT[p.verdict][0], VERDICT[p.verdict][1]) : '')
+        + (p.url ? ' <a href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer">open</a>' : '') + '</div></div>'
+        + '<div class="an-ri"><b class="tn">' + fmtN(nb.impressions) + '</b><span>impressions</span>' + (er == null ? '' : '<span class="an-re tn">' + er + '% engaged</span>') + '</div></li>';
+    });
+    return h + '</ol>' + (R.posts && s.done.length > top.length ? '<div class="sm mut an-rmore">Showing the best ' + top.length + ' of ' + s.done.length + ' posts with numbers.</div>' : '');
+  }
+  U.acts.anmore = function () { N.more = !N.more; U.render(); };
   var TYPE_NAME = { text: 'Single text', link: 'Text with link', static: 'Static visual', motion: 'Motion infographic', gif: 'GIF', video: 'Video', carousel: 'Carousel' };
   var VERDICT = { hit: ['Hit', 'good'], ok: ['OK', ''], miss: ['Miss', 'warn'] };
   function postRow(p, full) {

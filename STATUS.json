@@ -1,10 +1,11 @@
 {
   "updated": "2026-12-16",
   "live": "1.9.41",
-  "built": "1.9.41",
+  "built": "1.9.42",
   "next": "Phase 4",
   "pending_on_pc": [
     "[main] 1.9.41 is LIVE (16 Dec 2026, version b03324bb, no migration, backup uns-app-20261216-pre-1.9.41.sql on E:). To do: hard reload once to get the new sidebar.",
+    "[main] 1.9.42 Simpler Analytics Posts tab (What worked is a ranked list with total impressions per post) is BUILT on branch analytics-141 (16 Dec 2026), started from main 80f040c (1.9.41), not merged, not deployed. No migration, no server change.",
     "[main] 1.9.40 is LIVE (15 Dec 2026, version 86e66c4a, no migration, backup uns-app-20261215-pre-1.9.40.sql on E:). To do: press Refresh (sidebar brand row on desktop, header on phone) after a deploy to get the new version without clearing the browser by hand.",
     "[main] 1.9.39 is LIVE (15 Dec 2026, version b0213871, migration 0044_audit_feedback applied, backup uns-app-20261215-pre-1.9.39.sql on E:). To do: on Testimonials save your profile link, open an audit in Audits, press Make feedback link, copy the LinkedIn request message and the DM. First real test: Muhammad Usman.",
     "[main] 1.9.38 Billing is LIVE (15 Dec 2026, version 6ccec74f, migration 0043_billing applied, backup uns-app-20261215-pre-1.9.38.sql on E:). Migration 0043_billing. Back up the database before deploying. To check after deploy: open Billing, set a plan on one client, make the invoice, mark it sent, open its link in a private window, record a payment, and open the client door to see the Your invoices card.",
