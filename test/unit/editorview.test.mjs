@@ -70,8 +70,8 @@ test('the filter row stays on one line and scrolls on a phone, with counts', () 
   const css = rd('public/app/app.css'), d = rd('public/app/js/delivery.js');
   assert.ok(/\.tabs\{[^}]*flex-wrap:nowrap[^}]*overflow-x:auto/.test(css), 'tabs never wrap, they scroll');
   assert.ok(/E\.listOrder\(/.test(d) && /E\.rowLine\(/.test(d), 'the list uses the new rules');
-  // 1.9.18: the Posts filters are five tiles in one row at every width (counts from E.postsSummary): no wrapping, no sideways scroll
-  assert.ok(/\.pb-tiles\{display:grid;grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/.test(css), 'five tiles in one row');
+  // 1.9.44: the five big tiles became a slim status row (counts from E.postsSummary) that stays on one line and scrolls sideways on a phone
+  assert.ok(/\.pb-chips\{[^}]*overflow-x:auto/.test(css) && !/\.pb-tiles\{/.test(css), 'a slim status row that scrolls, no tiles');
 });
 
 // ---- 1.9.32: the post screen in tabs, with one main button and the rest behind the ... menu

@@ -78,6 +78,43 @@
   }
   /* live posts fold to three per person, so the work to do stays in view */
   function liveShown(n, filter, open) { return filter === 'live' || open ? n : Math.min(3, n); }
+  /* ---- 1.9.44: the Posts screen in tabs with avatars. One tab per person: the client, then each of us. ---- */
+  function ownerKey(p) { return p && p.client_id ? 'c:' + p.client_id : p && p.for_founder ? 'f:' + p.for_founder : ''; }
+  function firstWord(n) { return String(n || '').trim().split(/\s+/)[0] || ''; }
+  function postsOf(xs, key) {
+    var a = (Array.isArray(xs) ? xs : []).filter(Boolean);
+    return key === 'all' ? a : a.filter(function (p) { return ownerKey(p) === key; });
+  }
+  function peopleTabs(xs, clients, founders) {
+    var defs = [{ k: 'all', kind: 'all', name: 'Everyone', short: 'All' }];
+    (Array.isArray(clients) ? clients : []).forEach(function (c) { if (c && c.id) defs.push({ k: 'c:' + c.id, kind: 'client', name: String(c.name || 'Client'), short: firstWord(c.name) || 'Client' }); });
+    (Array.isArray(founders) ? founders : []).forEach(function (n) { if (n) defs.push({ k: 'f:' + n, kind: 'founder', name: String(n), short: firstWord(n) || String(n) }); });
+    return defs.map(function (d) {
+      var c = { all: 0, us: 0, client: 0, ready: 0, live: 0 };
+      postsOf(xs, d.k).forEach(function (p) { c.all++; c[bucket(p)]++; });
+      d.all = c.all; d.us = c.us; d.client = c.client; d.ready = c.ready; d.live = c.live; d.badge = c.us;
+      return d;
+    });
+  }
+  function whoOk(tabs, key) {
+    var ok = false; (tabs || []).forEach(function (t) { if (t && t.k === key) ok = true; });
+    return ok ? key : 'all';
+  }
+  /* a steady colour for each of us (the three founders fixed, anyone new by their name) so a person looks the same everywhere */
+  var FCLS = { Tabish: 0, Mehak: 1, Ali: 2 };
+  function avatar(t) {
+    t = t || {};
+    if (t.kind === 'all') return { ini: 'All', cls: 'av all' };
+    var name = String(t.name || '').trim(), ch = Array.from(name)[0];
+    var ini = ch ? ch.toUpperCase() : '?';
+    if (t.kind === 'client') return { ini: ini, cls: 'av client' };
+    var i = Object.prototype.hasOwnProperty.call(FCLS, name) ? FCLS[name] : 3 + (Array.from(name).reduce(function (n, c) { return n + c.charCodeAt(0); }, 0) % 2);
+    return { ini: ini, cls: 'av f' + i };
+  }
+  function personLine(t) {
+    if (!t || t.kind === 'all') return '';
+    return t.name + ' · ' + (t.kind === 'client' ? 'Client' : 'Our own posts') + ' · ' + t.all + (t.all === 1 ? ' post' : ' posts');
+  }
   /* 1.9.31: one colour per status (draft orange, changes pink, waiting lilac, ready and live green, late coral). Same rule as src/feedback.js statusTone. */
   function tone(p, today) {
     var s = p && p.status;
@@ -133,5 +170,5 @@
   }
   var NOTES = { saving: 'Saving…', saved: 'Saved', retry: 'Not saved, retrying', offline: 'Not saved, no connection. It saves when you are back online.', waiting: 'Saved on this phone. Sends when the signal is back.' };
   function saveNote(k) { return NOTES[k] || ''; }
-  window.UNSEditor = { tabs: tabs, firstTab: firstTab, tabOk: tabOk, primary: primary, menu: menu, saveNote: saveNote, tone: tone, sections: sections, summary: summary, listOrder: listOrder, rowLine: rowLine, groupLine: groupLine, dateChip: dateChip, postsSummary: postsSummary, focusLine: focusLine, liveShown: liveShown, bucket: bucket };
+  window.UNSEditor = { tabs: tabs, firstTab: firstTab, tabOk: tabOk, primary: primary, menu: menu, saveNote: saveNote, tone: tone, sections: sections, summary: summary, listOrder: listOrder, rowLine: rowLine, groupLine: groupLine, dateChip: dateChip, postsSummary: postsSummary, focusLine: focusLine, liveShown: liveShown, bucket: bucket, ownerKey: ownerKey, postsOf: postsOf, peopleTabs: peopleTabs, whoOk: whoOk, avatar: avatar, personLine: personLine };
 })();

@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.44', date: '18 Dec 2026', title: 'Posts in tabs, with a face for each person',
+    what: 'The Posts screen is calmer. Across the top there is one tab for each person: Everyone, the client, then each of us, each with an avatar and a small number when something needs us. Under the tabs is one slim row to pick Needs us, Waiting, Approved, Live or All. Below that is one list.',
+    does: 'Press a person and you only see their posts, with the counts, the top line and Coming up all for that person. On Everyone, each row has a small avatar at the end so you can see whose it is. The five big tiles are gone, and so are the stacked cards, one per person. On a phone the tabs and the status row slide sideways, and Add numbers from LinkedIn files is a small upload button next to New post.',
+    friction: 'You no longer scroll past one person to reach the next. One tap on a face shows just their posts.',
+    where: 'Posts, at the top of the screen.' },
   { v: '1.9.43', date: '18 Dec 2026', title: 'A link for one item, and a tidier Refresh button',
     what: 'The message you send a client to say an approval item is ready now carries a link for that one item. She opens it on any phone with no sign-in, reads it, comments on any part, and approves it or asks for changes. The Refresh button in the menu no longer sits on top of the name.',
     does: 'Tell the client it is ready (on the item, after you send it) makes a fresh link each time you open it. A link opens only that item, lasts 14 days, and stops working if you delete the item or switch off her client link. Making a new whole-space client link does not switch item links off. In the menu, the name now gets the space that is left and the Refresh and arrow buttons are a little smaller.',

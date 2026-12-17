@@ -79,7 +79,7 @@
   /* preview size: phone first (most people read LinkedIn on a phone), remembered on this device (1.9.1.2) */
   var VIEWKEY = 'uns_postview';
   function store() { try { return window.localStorage; } catch (e) { return null; } }
-  D.filter = 'all'; D.view = window.UNSFeed ? window.UNSFeed.loadSize(store(), VIEWKEY, 'phone') : 'phone'; D.approving = false; D.cmp = null;
+  D.filter = 'all'; D.who = 'all'; D.view = window.UNSFeed ? window.UNSFeed.loadSize(store(), VIEWKEY, 'phone') : 'phone'; D.approving = false; D.cmp = null;
   function refOf(p) { return p.ref || 'PO-????'; }
   function ownerName(p) { return p.client_id ? (clientName(p.client_id) || 'Client') : (p.for_founder || ''); }
   function ownerVal(p) { return p.client_id ? 'c:' + p.client_id : p.for_founder ? 'f:' + p.for_founder : ''; }
@@ -121,37 +121,48 @@
       if (po0) { D.pendingOpen = null; openPost(po0); loadVersions(po0.id); } else if (D.at >= D.pendingAt) D.pendingOpen = null;
     }
     if (D.post) { h += postCard(); setTimeout(mountPreview, 0); }
-    var all = D.data.posts, t = today(), E = window.UNSEditor, S0 = E.postsSummary(all, t);
-    var focus = esc(E.focusLine(S0)).replace(/^([^.]*\.)/, '<b>$1</b>');
+    /* 1.9.44: one tab per person (the client, then each of us). The counts, the focus line, Coming up and the list all follow the chosen tab. */
+    var all = D.data.posts, t = today(), E = window.UNSEditor;
+    var tabs = E.peopleTabs(all, D.data.clients, PEOPLE); D.who = E.whoOk(tabs, D.who);
+    var tabBy = {}; tabs.forEach(function (x) { tabBy[x.k] = x; });
+    var tab = tabBy[D.who], mine = E.postsOf(all, D.who), S0 = E.postsSummary(mine, t);
+    var focus = esc(E.focusLine(S0)).replace(/^([^.]*\.)/, '<b>$1</b>'), lastKind = '';
+    var upIc = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>';
+    var people = '<div class="pb-people" role="group" aria-label="Whose posts">' + tabs.map(function (x) {
+      var av = E.avatar(x), gl = '';
+      if ((x.kind === 'client' || x.kind === 'founder') && x.kind !== lastKind) { gl = '<span class="pb-gl" aria-hidden="true">' + (x.kind === 'client' ? 'Clients' : 'Founders') + '</span>'; }
+      lastKind = x.kind;
+      var role = x.kind === 'client' ? 'client' : x.kind === 'founder' ? 'founder' : 'everyone';
+      return gl + '<button type="button" class="pb-tab" data-act="dvpwho" data-k="' + esc(x.k) + '" aria-pressed="' + (D.who === x.k) + '" aria-label="' + esc(x.short + ', ' + role + ', ' + x.all + (x.all === 1 ? ' post' : ' posts') + (x.badge ? ', ' + x.badge + ' needs us' : '')) + '">'
+        + '<span class="avw"><span class="' + av.cls + '" aria-hidden="true">' + esc(av.ini) + '</span>' + (x.badge ? '<b class="bdg" aria-hidden="true">' + x.badge + '</b>' : '') + '</span>'
+        + '<span class="tx"><span class="nm priv">' + esc(x.short) + '</span><span class="sb">' + role + '</span><span class="ct">' + x.all + (x.all === 1 ? ' post' : ' posts') + '</span></span></button>';
+    }).join('') + '</div>';
+    var chips = '<div class="pb-chips" role="group" aria-label="Show">' + TILES.map(function (f) {
+      return '<button type="button" class="pb-chip t-' + f[0] + (S0[f[0]] ? '' : ' zero') + '" data-act="dvpfilter" data-v="' + f[0] + '" aria-pressed="' + (D.filter === f[0]) + '"><span class="lg">' + esc(f[1]) + '</span><span class="shrt">' + esc(f[2]) + '</span><b class="tn">' + S0[f[0]] + '</b></button>';
+    }).join('') + '</div>';
     h += '<section class="pb-hero' + (D.post ? ' slim' : '') + '">'
-      + (D.post ? '' : '<div class="pb-top"><div class="pb-tt"><h1>Posts</h1><p class="pb-focus">' + focus + '</p><div class="sub pb-how">A client or one of us gives a draft. We edit it, send it for approval, and publish it. Our own posts skip approval.</div></div><div class="row">' + (ME.role === 'contractor' ? '' : '<button type="button" class="btn" data-act="dvbulkpick" title="Pick one or more Post analytics files you exported from LinkedIn. Each one fills the numbers of its post." ' + (D.bulk ? 'disabled' : '') + '>' + (D.bulk ? esc(D.bulk) : 'Add numbers from LinkedIn files') + '</button><input id="dv_bulk_files" type="file" multiple accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>') + '<button type="button" class="btn pri" data-act="dvpnew">New post</button></div></div>')
-      + '<div class="pb-tiles" role="group" aria-label="Show">' + TILES.map(function (f) {
-        return '<button type="button" class="pb-tile t-' + f[0] + (S0[f[0]] ? '' : ' zero') + '" data-act="dvpfilter" data-v="' + f[0] + '" aria-pressed="' + (D.filter === f[0]) + '"><b class="tn">' + S0[f[0]] + '</b><span class="lg">' + esc(f[1]) + '</span><span class="shrt">' + esc(f[2]) + '</span></button>';
-      }).join('') + '</div></section>';
-    var xs = all.filter(inFilter), list;
+      + (D.post ? '' : '<div class="pb-top"><div class="pb-tt"><h1>Posts</h1><p class="pb-focus">' + focus + '</p></div><div class="row pb-act">' + (ME.role === 'contractor' ? '' : '<button type="button" class="btn pb-bulk" data-act="dvbulkpick" aria-label="' + esc(D.bulk || 'Add numbers from LinkedIn files') + '" title="Pick one or more Post analytics files you exported from LinkedIn. Each one fills the numbers of its post." ' + (D.bulk ? 'disabled' : '') + '>' + upIc + '<span class="lbl">' + (D.bulk ? esc(D.bulk) : 'Add numbers from LinkedIn files') + '</span></button><input id="dv_bulk_files" type="file" multiple accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>') + '<button type="button" class="btn pri" data-act="dvpnew">New post</button></div></div>')
+      + people + chips + (D.who === 'all' ? '' : '<div class="pb-who priv">' + esc(E.personLine(tab)) + '</div>') + '</section>';
+    var xs = mine.filter(inFilter), list;
     if (!all.length && !D.post) list = '<div class="card empty">No posts yet. Choose New post, pick whose post it is, and paste their draft.</div>';
-    else if (!xs.length) list = '<div class="card empty">Nothing here. Try another filter.</div>';
+    else if (!xs.length) list = '<div class="card empty">' + (D.who === 'all' ? 'Nothing here. Try another filter.' : 'Nothing here for ' + esc(tab.short) + '. Try another filter or tab.') + '</div>';
     else {
-      var groups = [], seen = {};
-      xs.forEach(function (p) { var k = ownerVal(p); if (!seen[k]) { seen[k] = { k: k, name: ownerName(p), own: !p.client_id, items: [] }; groups.push(seen[k]); } seen[k].items.push(p); });
-      groups.sort(function (a, b) { return (a.own - b.own) || a.name.localeCompare(b.name); });
-      list = groups.map(function (g) {
-        var items = E.listOrder(g.items), work = items.filter(function (p) { return p.status !== 'published'; }), live = items.filter(function (p) { return p.status === 'published'; });
-        var shown = E.liveShown(live.length, D.filter, !!D.liveOpen[g.k]);
-        var row = function (p) {
-          var isLive = p.status === 'published', late = !isLive && p.scheduled_date && p.scheduled_date < t, c = E.dateChip(p);
-          return '<button type="button" class="dv-row' + (isLive ? ' live' : ' work tn-' + E.tone(p, t) + (late ? ' late' : '')) + '" data-act="dvpopen" data-id="' + esc(p.id) + '"><span class="dv-chip"><b>' + esc(c.d) + '</b><small>' + esc(c.m) + '</small></span>'
-            + '<span class="mn"><span class="t priv">' + esc(p.title) + '</span><span class="d">' + (isLive ? '<span class="dv-livedot" aria-hidden="true"></span>' : '') + esc(E.rowLine(p, g.name)).replace(/^Live/, '<b>Live</b>') + '<span class="dv-ref"> · ' + esc(refOf(p)) + '</span></span>' + (p.feedback ? '<span class="dv-rfb"><b class="priv">' + esc(p.feedback.via === 'logged' ? 'Changes asked' : p.feedback.who.split(' ')[0] + ' asked:') + '</b> <span class="priv">' + esc(p.feedback.note || 'No note written down.') + '</span></span>' : '') + '</span>'
-            + (isLive ? '' : '<span class="dv-pills">' + (late ? pill('Past its date', 'bad') : '') + stPill(p, true) + '</span>') + '</button>';
-        };
-        return '<section class="card dv-grp"><div class="dv-gh"><span class="dv-av' + (g.own ? ' own' : '') + '" aria-hidden="true">' + esc((g.name || '?').charAt(0).toUpperCase()) + '</span><div class="gm"><h3 class="priv">' + esc(g.name) + '</h3><div class="sm mut">' + (g.own ? 'Our own posts' : 'Client') + '</div></div>'
-          + '<div class="dv-gc">' + (work.length ? pill(work.length + ' to do', '') : '') + (live.length ? pill(live.length + ' live', 'good') : '') + '</div></div>'
-          + (work.length && live.length ? '<div class="dv-sep">To do</div>' : '') + work.map(row).join('')
-          + (live.length ? (work.length ? '<div class="dv-sep">Live</div>' : '') + live.slice(0, shown).map(row).join('')
-            + (live.length > shown ? '<button type="button" class="btn sm pb-more" data-act="dvplivemore" data-k="' + esc(g.k) + '">Show ' + (live.length - shown) + ' more live</button>'
-              : (D.liveOpen[g.k] && live.length > 3 && D.filter !== 'live' ? '<button type="button" class="btn sm pb-more" data-act="dvplivemore" data-k="' + esc(g.k) + '">Show fewer</button>' : '')) : '')
-          + '</section>';
-      }).join('');
+      var items = E.listOrder(xs), work = items.filter(function (p) { return p.status !== 'published'; }), live = items.filter(function (p) { return p.status === 'published'; });
+      var shown = E.liveShown(live.length, D.filter, !!D.liveOpen[D.who]);
+      var row = function (p) {
+        var isLive = p.status === 'published', late = !isLive && p.scheduled_date && p.scheduled_date < t, c = E.dateChip(p);
+        var ow = D.who === 'all' ? tabBy[E.ownerKey(p)] : null, oav = ow ? E.avatar(ow) : null;
+        return '<button type="button" class="dv-row' + (isLive ? ' live' : ' work tn-' + E.tone(p, t) + (late ? ' late' : '')) + (ow ? ' hasav' : '') + '" data-act="dvpopen" data-id="' + esc(p.id) + '"><span class="dv-chip"><b>' + esc(c.d) + '</b><small>' + esc(c.m) + '</small></span>'
+          + '<span class="mn"><span class="t priv">' + esc(p.title) + '</span><span class="d">' + (isLive ? '<span class="dv-livedot" aria-hidden="true"></span>' : '') + esc(E.rowLine(p, ownerName(p))).replace(/^Live/, '<b>Live</b>') + '<span class="dv-ref"> · ' + esc(refOf(p)) + '</span></span>' + (p.feedback ? '<span class="dv-rfb"><b class="priv">' + esc(p.feedback.via === 'logged' ? 'Changes asked' : p.feedback.who.split(' ')[0] + ' asked:') + '</b> <span class="priv">' + esc(p.feedback.note || 'No note written down.') + '</span></span>' : '') + '</span>'
+          + (isLive ? '' : '<span class="dv-pills">' + (late ? pill('Past its date', 'bad') : '') + stPill(p, true) + '</span>')
+          + (ow ? '<span class="' + oav.cls + ' sm oav" role="img" aria-label="' + esc('For ' + ow.name) + '" title="' + esc(ow.name) + '">' + esc(oav.ini) + '</span>' : '') + '</button>';
+      };
+      list = '<section class="card pb-lst">'
+        + (work.length && live.length ? '<div class="dv-sep">To do</div>' : '') + work.map(row).join('')
+        + (live.length ? (work.length ? '<div class="dv-sep">Live</div>' : '') + live.slice(0, shown).map(row).join('')
+          + (live.length > shown ? '<button type="button" class="btn sm pb-more" data-act="dvplivemore" data-k="' + esc(D.who) + '">Show ' + (live.length - shown) + ' more live</button>'
+            : (D.liveOpen[D.who] && live.length > 3 && D.filter !== 'live' ? '<button type="button" class="btn sm pb-more" data-act="dvplivemore" data-k="' + esc(D.who) + '">Show fewer</button>' : '')) : '')
+        + '</section>';
     }
     var up = S0.upcoming.slice(0, 6);
     var side = '<aside class="pb-side" aria-label="At a glance"><section class="card pb-card"><div class="pb-ch"><h3>Coming up</h3><span class="eyebrow">Next 7 days</span></div>'
@@ -166,6 +177,13 @@
     return h + '<div class="pb-body"><div class="pb-list stack">' + list + '</div>' + side + '</div></div>';
   };
   U.acts.dvplivemore = function (el) { var k = el.getAttribute('data-k'); D.liveOpen[k] = !D.liveOpen[k]; U.render(); };
+  /* 1.9.44: pressing a tab or a status keeps the sideways scroll of its row, and brings the chosen one into view on a phone */
+  function keepRow(el, sel, fn) {
+    var row = el.closest ? el.closest(sel) : null, sl = row ? row.scrollLeft : 0;
+    fn(); U.render();
+    setTimeout(function () { var r = document.querySelector(sel); if (!r) return; r.scrollLeft = sl; var s = r.querySelector('[aria-pressed="true"]'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, 0);
+  }
+  U.acts.dvpwho = function (el) { keepRow(el, '.pb-people', function () { D.who = el.getAttribute('data-k') || 'all'; }); };
 
   function diffHtml(ops) {
     return '<div class="msgbox">' + ops.map(function (o) { return o.t === 'same' ? esc(o.s) : '<span style="background:' + (o.t === 'add' ? 'var(--ok-bg,#d7f2df)' : 'var(--bad-bg,#fbd9d9)') + ';' + (o.t === 'del' ? 'text-decoration:line-through' : '') + '">' + esc(o.s) + '</span>'; }).join('') + '</div><div class="sm mut" style="margin-top:4px">Green was added. Struck through red was removed.</div>';
@@ -575,7 +593,7 @@
   U.acts.dvfpick = function () { var i = document.getElementById('p_files'); if (i) i.click(); };
   U.acts.dvfdel = function (el) { if (!D.post) return; var id = D.post.id; api('DELETE', '/posts/' + id + '/files/' + el.getAttribute('data-id')).then(function () { return loadVersions(id); }).then(function () { U.toast('Removed.'); }).catch(fail); };
   U.acts.dvfmove = function (el) { if (!D.post) return; var id = D.post.id; api('PATCH', '/posts/' + id + '/files/' + el.getAttribute('data-id'), { position: +el.getAttribute('data-to') }).then(function () { return loadVersions(id); }).catch(fail); };
-  U.acts.dvpfilter = function (el) { D.filter = el.getAttribute('data-v'); U.render(); };
+  U.acts.dvpfilter = function (el) { keepRow(el, '.pb-chips', function () { D.filter = el.getAttribute('data-v'); }); };
   U.acts.dvpview = function (el) { if (!window.UNSFeed) return; D.view = window.UNSFeed.pickSize(el.getAttribute('data-v'), D.view); window.UNSFeed.saveSize(store(), VIEWKEY, D.view); U.render(); };
   U.acts.dvpnew = function () { D.post = { id: null, title: '', body: '', sel: '', owner: ME.name || 'Tabish', scheduled_date: '', post_time: '', tz: '', first_comment: '', post_type: 'text', status: 'draft', version: 1, src: 'client' }; D.cmp = null; D.approving = false; U.render(); window.scrollTo(0, 0); };
   /* 1.9.7: other screens (Calendar, Analytics) open a post here: U.openPost(id) */
