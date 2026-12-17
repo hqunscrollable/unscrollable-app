@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.45', date: '18 Dec 2026', title: 'Analytics, in four plain questions',
+    what: 'Analytics is rebuilt around four questions: Outreach (are people replying), Content (are our posts working), Work (are we on top of it) and Clients (is anyone waiting on us). Each question is a row of cards you swipe sideways on a phone, with dots under it. A grid on a computer.',
+    does: 'Pick Everyone, one of us or one client, and 7, 30 or 90 days. A client tab shows only the post numbers of that client. Every card shows one big number, whether it is up or down against the same length of time just before, and a word for how it is going: Going up, Steady, Slipping, or for things we owe someone, All clear, Watch, Needs us. A short Needs us now list sits at the top. Tap a card for a bigger chart, one plain sentence, the split by person and a button to the screen where you fix it. The old tables are still there behind Show the detail tables.',
+    friction: 'You see what needs us in one glance, and whether this week was better than last week, without reading tables.',
+    where: 'Analytics, in the Daily menu.' },
   { v: '1.9.44', date: '18 Dec 2026', title: 'Posts in tabs, with a face for each person',
     what: 'The Posts screen is calmer. Across the top there is one tab for each person: Everyone, the client, then each of us, each with an avatar and a small number when something needs us. Under the tabs is one slim row to pick Needs us, Waiting, Approved, Live or All. Below that is one list.',
     does: 'Press a person and you only see their posts, with the counts, the top line and Coming up all for that person. On Everyone, each row has a small avatar at the end so you can see whose it is. The five big tiles are gone, and so are the stacked cards, one per person. On a phone the tabs and the status row slide sideways, and Add numbers from LinkedIn files is a small upload button next to New post.',

@@ -6,7 +6,7 @@
   var live0 = U.isLive; U.isLive = function (k) { return k === 'analytics' || live0(k); };
   var PEOPLE = ['Tabish', 'Ali', 'Mehak'];
   var STAGE_LAB = { sent: 'Connection sent', accepted: 'Accepted', comment: 'First comment', dm: 'DM sent', guide: 'Guide sent', audit: 'Audit', booked: 'Call booked', away: 'Away' };
-  var N = { cache: {}, busy: {}, err: null, owner: 'All' };
+  var N = { cache: {}, busy: {}, err: null, owner: 'All', clients: [] };
 
   var css = document.createElement('style');
   css.textContent = '.nm-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.nm-t{background:var(--surface-2);border-radius:var(--radius-control);padding:10px 14px;min-width:0;text-align:left;border:0;color:inherit;font:inherit}'
@@ -19,16 +19,21 @@
   document.head.appendChild(css);
 
   function api(path) { return U.api('GET', path); }
-  document.addEventListener('uns-fresh', function (e) { var m = /^\/analytics\?owner=(.*)$/.exec(e.detail.path); if (m && e.detail.data) { N.cache[decodeURIComponent(m[1])] = { d: e.detail.data, at: Date.now() }; N.err = null; U.render(); } });
+  document.addEventListener('uns-fresh', function (e) { var m = /^\/analytics\?owner=(.*)$/.exec(e.detail.path); if (m && e.detail.data) { N.cache[decodeURIComponent(m[1])] = { d: e.detail.data, at: Date.now() }; N.err = null; remember(e.detail.data); U.render(); keepPeople(); } });
   /* One fetch per person, kept for 15 seconds, so moving between screens does not hammer the server. */
   function need(owner) {
     var c = N.cache[owner];
     if ((c && Date.now() - c.at < 15000) || N.busy[owner]) return c ? c.d : null;
     N.busy[owner] = true;
-    api('/analytics?owner=' + encodeURIComponent(owner)).then(function (d) { N.cache[owner] = { d: d, at: Date.now() }; N.err = null; N.busy[owner] = false; U.render(); })
+    var cid = V.clientOf(owner);
+    api(cid ? '/analytics?client=' + encodeURIComponent(cid) : '/analytics?owner=' + encodeURIComponent(owner)).then(function (d) { N.cache[owner] = { d: d, at: Date.now() }; N.err = null; N.busy[owner] = false; remember(d); U.render(); keepPeople(); })
       .catch(function (e) { N.busy[owner] = false; N.cache[owner] = N.cache[owner] || { d: null, at: Date.now() }; N.cache[owner].at = Date.now(); N.err = e.message === 'auth' ? null : e.message; U.render(); });
     return c ? c.d : null;
   }
+  /* The client tabs come with the team numbers, and are kept for as long as the screen is open. */
+  /* The row of people slides sideways on a phone: keep where it was, and bring the chosen person into view, after every redraw. */
+  function keepPeople() { setTimeout(function () { var r = document.querySelector('.an-people'); if (!r) return; r.scrollLeft = N.pscroll || 0; var s = r.querySelector('[aria-pressed="true"]'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, 0); }
+  function remember(d) { var xs = V.clientTabs(d); if (xs.length || (d && Array.isArray(d.client_list))) N.clients = xs; }
   var num = function (v) { return typeof v === 'number' && isFinite(v) ? v : 0; };
   var pc = function (v) { return v == null ? 'none yet' : num(v) + '%'; };
   function tile(label, big, sub, cls, go) {
@@ -90,8 +95,9 @@
 
   /* ---------- the Analytics screen (1.9.19): the person switch, six pills, one block at a time ---------- */
   var V = window.UNSAnView;
-  var PILL_KEY = 'uns_anpill';
-  N.pill = V.pick((function () { try { return window.localStorage.getItem(PILL_KEY); } catch (e) { return null; } })());
+  var RANGE_KEY = 'uns_anrange';
+  N.range = V.pickRange((function () { try { return window.localStorage.getItem(RANGE_KEY); } catch (e) { return null; } })());
+  N.open = null; N.tables = null;
   function kpi(label, big, sub, tone) { return '<div class="an-k' + (tone ? ' t-' + tone : '') + '"><b class="tn">' + esc(big) + '</b><span class="an-kl">' + esc(label) + '</span>' + (sub ? '<span class="an-ks">' + esc(sub) + '</span>' : '') + '</div>'; }
   function kpis(xs) { return '<div class="an-kpis">' + xs.join('') + '</div>'; }
   function panel(title, why, body, cls) {
@@ -104,22 +110,77 @@
     return '<div class="an-tw"><table class="an-tb"><thead><tr>' + cols.map(function (c) { return '<th' + (c[1] ? ' class="n"' : '') + '>' + esc(c[0]) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
   }
   var td = function (label, html, n, cls) { return '<td data-l="' + esc(label) + '"' + ((n || cls) ? ' class="' + (n ? 'n ' : '') + (cls || '') + '"' : '') + '>' + html + '</td>'; };
-  function head() {
-    var seg = ['All'].concat(PEOPLE).map(function (p) { return '<button type="button" data-act="anwho" data-id="' + esc(p) + '" aria-pressed="' + (N.owner === p) + '">' + esc(p === 'All' ? 'Everyone' : p) + '</button>'; }).join('');
-    return '<div class="an-head"><div><h1>Analytics</h1><div class="sub">Live counts from the app. Nothing here is example data.</div></div><div class="seg an-who" role="group" aria-label="Whose numbers">' + seg + '</div></div>';
+  /* ---------- 1.9.45 the Analytics screen: four questions, slider cards, one card opens its detail ---------- */
+  var FOUNDER_AV = { Tabish: 'f0', Mehak: 'f1', Ali: 'f2' };
+  function avatar(name) { return name === 'All' ? '<span class="av all" aria-hidden="true">All</span>' : '<span class="av sm ' + (FOUNDER_AV[name] || 'f3') + '" aria-hidden="true">' + esc(String(name).charAt(0)) + '</span>'; }
+  function clientAv(name) { return '<span class="av client sm" aria-hidden="true">' + esc(String(name).charAt(0).toUpperCase()) + '</span>'; }
+  function head(sub) {
+    var seg = ['All'].concat(PEOPLE).map(function (p) { return '<button type="button" class="an-pp" data-act="anwho" data-id="' + esc(p) + '" aria-pressed="' + (N.owner === p) + '">' + avatar(p) + '<span>' + esc(p === 'All' ? 'Everyone' : p) + '</span></button>'; }).join('')
+      + N.clients.map(function (c) { return '<button type="button" class="an-pp" data-act="anwho" data-id="c:' + esc(c.id) + '" aria-pressed="' + (N.owner === 'c:' + c.id) + '">' + clientAv(c.name) + '<span>' + esc(c.name) + '</span></button>'; }).join('');
+    return '<div class="an-head"><div><h1>Analytics</h1><div class="sub">' + esc(sub) + '</div></div></div><div class="an-ctl"><div class="an-people" role="group" aria-label="Whose numbers">' + seg + '</div>' + rangeSeg() + '</div>';
   }
-  function pills(d) {
-    return '<div class="an-pills" role="tablist" aria-label="Show">' + V.PILLS.map(function (p) {
-      var b = d ? V.badge(p[0], d) : 0, on = N.pill === p[0];
-      return '<button type="button" role="tab" class="an-pill" data-act="anpill" data-id="' + p[0] + '" aria-selected="' + on + '">' + esc(p[1]) + (b ? '<span class="an-b tn" aria-label="' + b + ' need us">' + b + '</span>' : '') + '</button>';
-    }).join('') + '</div>';
+  function rangeSeg() {
+    return '<div class="seg an-range" role="group" aria-label="Time range">' + V.RANGES.map(function (r) { return '<button type="button" data-act="anrange" data-id="' + r + '" aria-pressed="' + (N.range === r) + '">' + r + ' days</button>'; }).join('') + '</div>';
+  }
+  function chartHtml(bs, big) {
+    if (!bs || !bs.length) return '';
+    return '<span class="ac-bars' + (big ? ' big' : '') + '" aria-hidden="true">' + bs.map(function (b) { return '<i' + (b.last ? ' class="last"' : '') + ' style="height:' + b.h + '%"></i>'; }).join('') + '</span>';
+  }
+  function cardHtml(c) {
+    var t = c.tone;
+    return '<button type="button" class="ac" data-act="ancard" data-id="' + esc(c.id) + '" aria-label="' + esc(c.label + ', ' + c.big + ', ' + t.word + '. Open the details.') + '">'
+      + '<span class="ac-t"><span class="ac-l">' + esc(c.label) + '</span><span class="ac-v t-' + esc(t.tone) + '">' + esc(t.word) + '</span></span>'
+      + '<span class="ac-big tn">' + esc(c.big) + '</span><span class="ac-d k-' + esc(t.key) + '">' + esc(c.delta) + '</span>' + chartHtml(c.bars, false) + '</button>';
+  }
+  function areaHtml(a, d) {
+    var cs = V.cardsFor(a.id, d, N.range);
+    return '<section class="an-area" aria-label="' + esc(a.name) + '"><div class="an-ah"><h2>' + esc(a.name) + '</h2><span class="q">' + esc(a.q) + '</span></div>'
+      + '<div class="an-sl" role="region" tabindex="0" aria-label="' + esc(a.name) + ' cards. Scroll sideways for more.">' + cs.map(cardHtml).join('') + '</div>'
+      + '<div class="an-dots" aria-hidden="true">' + cs.map(function (c, i) { return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join('') + '</div></section>';
+  }
+  function needsHtml(d) {
+    var ns = V.needs(d), h = '<section class="card an-need" aria-label="Needs us now"><div class="an-ph"><h2>Needs us now</h2><span class="sm mut">Right now, not by date</span></div>';
+    if (!ns.length) return h + '<div class="an-ok">Nothing is waiting on us. Nice.</div></section>';
+    return h + '<ul class="an-nl">' + ns.map(function (x) { var t = V.snapTone(x.n);
+      return '<li><button type="button" data-act="ancard" data-id="' + esc(x.id) + '"><b class="an-nn t-' + esc(t.key) + ' tn">' + esc(String(x.n)) + '</b><span>' + esc(x.text) + '</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></li>'; }).join('') + '</ul></section>';
+  }
+  function whoName() { var c = V.clientOf(N.owner); if (!c) return N.owner === 'All' ? 'Everyone' : N.owner; for (var i = 0; i < N.clients.length; i++) if (N.clients[i].id === c) return N.clients[i].name; return 'This client'; }
+  function headline(d) {
+    var k = V.needs(d).length;
+    if (V.clientOf(N.owner)) return k ? whoName() + ': ' + k + (k === 1 ? ' thing needs us.' : ' things need us.') : whoName() + ' is all clear.';
+    if (N.owner === 'All') return k ? k + (k === 1 ? ' thing needs us. The rest is on track.' : ' things need us. The rest is on track.') : 'Nothing is waiting on us.';
+    return k ? N.owner + ' has ' + k + (k === 1 ? ' thing' : ' things') + ' to look at.' : N.owner + ' is all clear.';
+  }
+  var TABLES = { outreach: ['leads'], content: ['posts'], work: ['today', 'tasks'], clients: ['clients'], other: ['other'] };
+  function areaOf(id) { for (var i = 0; i < V.AREAS.length; i++) if (V.AREAS[i].ids.indexOf(id) >= 0) return V.AREAS[i]; return null; }
+  function detailHtml(d, id) {
+    var h = '<div class="stack an"><button type="button" class="back" data-act="anback">\u2039 Analytics</button>';
+    var a = areaOf(id), c = (V.cardsFor(a ? a.id : 'x', d, N.range).filter(function (x) { return x.id === id; })[0]);
+    if (id === 'other') return h + '<h1>More numbers</h1><div class="sub">Inbox, audits, templates and the calendar load. Right now, not by date.</div><div class="an-block">' + BLOCKS.other(d) + '</div></div>';
+    if (!a || !c) return h + '<div class="card empty">That number is not here any more.</div></div>';
+    var isC = !!V.clientOf(N.owner), who = whoName(), series = V.CARDS[id].kind === 'snap' ? null : ((((d.periods || {}).ranges || {})[String(N.range)] || {})[id] || {}).s, bs = V.bars(series);
+    h += '<div class="an-dh"><div class="an-dk">' + esc(a.name) + ' \u00B7 ' + esc(who) + '</div><h1>' + esc(c.label) + '</h1>'
+      + '<div class="an-db"><span class="ac-big tn">' + esc(c.big) + '</span><span class="ac-v t-' + esc(c.tone.tone) + '">' + esc(c.tone.word) + '</span></div>'
+      + '<div class="ac-d k-' + esc(c.tone.key) + '">' + esc(c.delta) + '</div><p class="an-wh">' + esc(c.what) + '</p></div>';
+    if (bs.length) h += '<section class="card an-ch"><div class="an-ph"><h2>Day by day, last ' + N.range + ' days</h2></div>' + chartHtml(bs, true) + '<div class="an-ax"><span>' + N.range + ' days ago</span><span>Today</span></div></section>';
+    var bp = N.owner === 'All' ? V.byPerson(id, d, N.range) : null;   /* never on a client tab */
+    if (bp) h += '<section class="card an-bp"><div class="an-ph"><h2>By person</h2></div>' + bp.map(function (p) {
+      return '<div class="an-pr2">' + avatar(p.name) + '<span class="nm">' + esc(p.name) + '</span><span class="tr"><i style="width:' + p.w + '%"></i></span><b class="tn">' + esc(p.v) + '</b></div>'; }).join('') + '</section>';
+    h += '<button type="button" class="btn pri" data-act="tgo" data-id="' + esc(a.go) + '">' + esc(a.goLabel) + '</button>';
+    var noTables = isC && a.id !== 'content', show = noTables ? false : N.tables == null ? id === 'nonum' : N.tables;
+    if (!noTables) h += '<button type="button" class="btn" data-act="antables" aria-expanded="' + !!show + '">' + (show ? 'Hide the detail tables' : 'Show the detail tables') + '</button>';
+    if (show) h += '<div class="an-block">' + (TABLES[a.id] || []).map(function (k) { return BLOCKS[k](d); }).join('') + '</div>';
+    return h + '</div>';
   }
   U.screens.analytics = function () {
-    var d = need(N.owner), h = '<div class="stack an">' + head();
+    var d = need(N.owner), h = '<div class="stack an">';
+    if (N.open) { if (d && !d.empty) return detailHtml(d, N.open) ; N.open = null; }
+    h += head(d && !d.empty ? headline(d) : 'Live counts from the app. Nothing here is example data.');
     if (N.err) h += '<div class="banner warn">Could not load the numbers. ' + esc(N.err) + ' <button type="button" class="btn sm" data-act="anretry">Try again</button></div>';
     if (!d) return h + (N.err ? '' : '<div class="sk" style="height:320px"></div>') + '</div>';
-    if (d.empty) return h + '<div class="card empty">Nothing to count yet' + (N.owner === 'All' ? '' : ' for ' + esc(N.owner)) + '. Add a lead or a task and the numbers appear here.</div></div>';
-    h += pills(d) + '<div class="an-block" role="tabpanel">' + (BLOCKS[N.pill] || BLOCKS.today)(d) + '</div>';
+    if (d.empty) return h + '<div class="card empty">Nothing to count yet' + (N.owner === 'All' ? '' : ' for ' + esc(whoName())) + (V.clientOf(N.owner) ? '. Once a post for this client goes live, its numbers appear here.' : '. Add a lead or a task and the numbers appear here.') + '</div></div>';
+    h += '<div class="an-cmp">Compared with the ' + N.range + ' days before.</div>' + needsHtml(d) + V.areasFor(!!V.clientOf(N.owner)).map(function (a) { return areaHtml(a, d); }).join('');
+    if (!V.clientOf(N.owner)) h += '<div class="an-moreb"><button type="button" class="btn" data-act="ancard" data-id="other">More numbers: inbox, audits, calendar load</button></div>';
     return h + '</div>';
   };
   var BLOCKS = {
@@ -229,7 +290,21 @@
       + '<div class="an-acts"><button type="button" class="btn pri sm" data-act="anstatsave" data-id="' + esc(p.id) + '">Save</button><button type="button" class="btn sm" data-act="anstat" data-id="">Cancel</button></div></div></td></tr>';
     return h;
   }
-  U.acts.anpill = function (el) { N.pill = V.pick(el.getAttribute('data-id')); N.statOpen = null; try { window.localStorage.setItem(PILL_KEY, N.pill); } catch (e) {} U.render(); };
+  U.acts.anrange = function (el) { N.range = V.pickRange(el.getAttribute('data-id')); try { window.localStorage.setItem(RANGE_KEY, String(N.range)); } catch (e) {} U.render(); keepPeople(); };
+  function toTop() { var m = document.getElementById('main'); if (m) m.scrollTop = 0; try { window.scrollTo(0, 0); } catch (e) {} }
+  U.acts.ancard = function (el) { var id = el.getAttribute('data-id'); if (id !== 'other' && !Object.prototype.hasOwnProperty.call(V.CARDS, id)) return; N.open = id; N.tables = null; N.statOpen = null; U.render(); toTop(); };
+  U.acts.anback = function () { N.open = null; N.tables = null; N.statOpen = null; U.render(); toTop(); keepPeople(); };
+  U.acts.antables = function () { var show = N.tables == null ? N.open === 'nonum' : N.tables; N.tables = !show; U.render(); };
+  /* The dots under a slider follow how far it is scrolled. Scroll does not bubble, so one listener on the page catches it. */
+  document.addEventListener('scroll', function (e) {
+    var t = e.target; if (t && t.classList && t.classList.contains('an-people')) { N.pscroll = t.scrollLeft; return; }
+    if (!t || !t.classList || !t.classList.contains('an-sl')) return;
+    var a = t.children[0], b = t.children[1], dots = t.nextElementSibling ? t.nextElementSibling.children : [];
+    if (!a || !dots.length) return;
+    var step = b ? b.offsetLeft - a.offsetLeft : a.offsetWidth, i = Math.round(t.scrollLeft / (step || 1));
+    if (t.scrollLeft + t.clientWidth >= t.scrollWidth - 2) i = dots.length - 1;
+    for (var k = 0; k < dots.length; k++) dots[k].className = k === i ? 'on' : '';
+  }, true);
   U.acts.anstat = function (el) { N.statOpen = el.getAttribute('data-id') || null; U.render(); var f = document.getElementById('ps_impressions'); if (f) f.focus(); };
   U.acts.anstatsave = function (el) {
     if (N.saving) return;
@@ -242,7 +317,7 @@
       .catch(function (e) { N.saving = false; U.toast('<b>Not saved.</b> ' + esc(e.message)); });
   };
   U.acts.anopen = function (el) { if (U.openPost) U.openPost(el.getAttribute('data-id')); };   /* 1.9.7: the LinkedIn file is read on the post itself */
-  U.acts.anwho = function (el) { var p = el.getAttribute('data-id'); N.owner = p === 'All' || PEOPLE.indexOf(p) >= 0 ? p : 'All'; U.render(); };
+  U.acts.anwho = function (el) { var p = el.getAttribute('data-id'), c = V.clientOf(p); N.owner = p === 'All' || PEOPLE.indexOf(p) >= 0 || (c && N.clients.some(function (x) { return x.id === c; })) ? p : 'All'; N.open = null; N.tables = null; U.render(); keepPeople(); };
   U.acts.anretry = function () { N.err = null; N.cache = {}; U.render(); };
 })();
 /* 1.9.0: the old Stats screen now lives inside Analytics. An old #stats bookmark opens Analytics. */

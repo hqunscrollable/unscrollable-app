@@ -13,7 +13,7 @@ import { MAX_FILE_BYTES, MAX_IMAGES, sniffType, kindOf, cleanFileName, dimHint, 
 import { LINK_HOURS, MAX_COMMENTS, isLinkToken, linkExpiry, linkState, cleanQuote, cleanName } from './review.js';
 import { isSignToken, signLinkExpiry, signerState, signerStatus, cleanSignerName, cleanSignerEmail, readSignature, maskEmail, isCode, codeSendCheck, MAX_SIGNERS, MAX_PDF_BYTES, CODE_MINUTES, CODE_TRIES } from './sign.js';
 import { pdfInfo, appendCertificate } from './pdfsign.js';
-import { computeAnalytics, mondayOf, FOUNDERS } from './analytics.js';
+import { computeAnalytics, computePeriods, mondayOf, FOUNDERS } from './analytics.js';
 import { cleanStats, statTotals, teamToday, STAT_KEYS } from './stats.js';
 import { isDoorToken, redactPath, postLabel, doorView, numbersOf, itemDoorUrl, itemDoorOpen, itemLinkReusable, itemLinkExpiry, ITEM_LINKS_LIVE } from './door.js';
 import { ITEM_MAX_PER_CLIENT, ITEM_MAX_FILES, ITEM_MAX_BYTES, ITEM_COMMENT_MAX, ALWAYS_TOLD, cleanItemTitle, cleanParts, cleanText, partsFromJson, filesInParts, afterEdit, canAnswer, cleanPart, alertTo, itemsForDoor, itemForDoor, itemMessage, itemMailSubject } from './items.js';
@@ -866,6 +866,8 @@ async function calendarDelete(env, user, eid) {
 // ---------- analytics (1.8.1) ----------
 // Read only. The numbers come from the live tables through src/analytics.js (unit tested). Founders only; Claude tokens are not allowed.
 async function analyticsAll(env, url) {
+  const rawClient = url.searchParams.get('client');
+  if (rawClient != null) return analyticsClient(env, rawClient);   // 1.9.45: one client's post numbers
   const raw = url.searchParams.get('owner');
   const owner = raw == null || raw === '' || raw === 'All' ? 'All' : FOUNDERS.includes(raw) ? raw : null;
   if (!owner) return bad('Bad owner.');
@@ -886,7 +888,7 @@ async function analyticsAll(env, url) {
   const [pr, cn, wc, tg] = await Promise.all([
     env.DB.prepare("SELECT p.id, p.ref_no, p.title, p.body, p.owner, p.for_founder, p.client_id, p.published_at, p.url, p.post_type, p.verdict, p.takeaway, s.impressions, s.reactions, s.comments, s.reposts, s.saves, s.profile_views, s.dms, s.updated_at AS stats_at FROM posts p LEFT JOIN post_stats s ON s.post_id = p.id WHERE p.status = 'published' ORDER BY p.published_at DESC LIMIT 500").all(),
     env.DB.prepare('SELECT id, name FROM clients').all(),
-    env.DB.prepare('SELECT day, by FROM watch_comments WHERE day >= ?').bind(addDay(today, -6)).all(),
+    env.DB.prepare('SELECT day, by FROM watch_comments WHERE day >= ? LIMIT 20000').bind(addDay(today, -180)).all(),   // 1.9.45: 180 days, for the time ranges; teamToday still reads only the last 7
     env.DB.prepare("SELECT value FROM app_settings WHERE key = 'watch_target'").first()
   ]);
   const cname = new Map(cn.results.map((c) => [c.id, c.name]));
@@ -895,7 +897,31 @@ async function analyticsAll(env, url) {
   const posts = mineP.map((x) => ({ id: x.id, ref: refLabel(x.ref_no), title: x.title, label: postLabel(x.body), who: whoOf(x), client: !!x.client_id, published_at: x.published_at, url: x.url, numbers: x.stats_at ? numbersOf(x) : null, type: newType(x.post_type), verdict: x.verdict || null, takeaway: x.takeaway || null, stats_at: x.stats_at || null }));
   out.results = { totals: statTotals(posts.filter((x) => x.numbers).map((x) => x.numbers)), posts,
     by_type: typeResults(mineP.map((x) => ({ post_type: x.post_type, verdict: x.verdict, ...(x.stats_at ? { impressions: x.impressions, reactions: x.reactions, comments: x.comments, reposts: x.reposts, saves: x.saves } : {}) }))) };   // 1.9.8: what worked
+  // 1.9.45: every number again by time (7, 30 and 90 days, and the same time just before), counted from the day it happened
+  out.periods = computePeriods({ today, owner, leads: ld.results, leadEvents: le.results, tasks: tk.results,
+    posts: pr.results.map((x) => ({ okey: x.client_id ? x.owner : (x.for_founder || x.owner), published_at: x.published_at, has_numbers: !!x.stats_at, impressions: x.impressions, reactions: x.reactions, comments: x.comments, reposts: x.reposts })), comments: wc.results });
   out.team = teamToday({ comments: wc.results, owners: FOUNDERS, today, target: +(tg && tg.value) || 25 });
+  out.client_list = cn.results.slice(0, 100).map((c) => ({ id: c.id, name: c.name }));   // 1.9.45: the client tabs
+  return json(out);
+}
+/** 1.9.45: the Content numbers for one client (the client tab). Only that client's published posts, nothing about leads, tasks or the founders. */
+async function analyticsClient(env, raw) {
+  if (!/^[\w]{1,64}$/.test(raw)) return bad('Bad client.');
+  const cl = await env.DB.prepare('SELECT id, name FROM clients WHERE id = ?').bind(raw).first();
+  if (!cl) return bad('Not found.', 404);
+  const today = todayStr();
+  const [po, pr] = await Promise.all([
+    env.DB.prepare('SELECT id, owner, status, scheduled_date, published_at, client_id FROM posts WHERE client_id = ?').bind(cl.id).all(),
+    env.DB.prepare("SELECT p.id, p.ref_no, p.title, p.body, p.owner, p.client_id, p.published_at, p.url, p.post_type, p.verdict, p.takeaway, s.impressions, s.reactions, s.comments, s.reposts, s.saves, s.profile_views, s.dms, s.updated_at AS stats_at FROM posts p LEFT JOIN post_stats s ON s.post_id = p.id WHERE p.status = 'published' AND p.client_id = ? ORDER BY p.published_at DESC LIMIT 500").bind(cl.id).all()
+  ]);
+  const out = computeAnalytics({ today, owner: 'All', leads: [], leadEvents: [], tasks: [], clients: [], events: [], posts: po.results, inbox: [], audits: [], templates: [] });
+  const posts = pr.results.map((x) => ({ id: x.id, ref: refLabel(x.ref_no), title: x.title, label: postLabel(x.body), who: cl.name, client: true, published_at: x.published_at, url: x.url, numbers: x.stats_at ? numbersOf(x) : null, type: newType(x.post_type), verdict: x.verdict || null, takeaway: x.takeaway || null, stats_at: x.stats_at || null }));
+  out.results = { totals: statTotals(posts.filter((x) => x.numbers).map((x) => x.numbers)), posts,
+    by_type: typeResults(pr.results.map((x) => ({ post_type: x.post_type, verdict: x.verdict, ...(x.stats_at ? { impressions: x.impressions, reactions: x.reactions, comments: x.comments, reposts: x.reposts, saves: x.saves } : {}) }))) };
+  out.periods = computePeriods({ today, owner: 'All', leads: [], leadEvents: [], tasks: [], comments: [],
+    posts: pr.results.map((x) => ({ okey: x.owner, published_at: x.published_at, has_numbers: !!x.stats_at, impressions: x.impressions, reactions: x.reactions, comments: x.comments, reposts: x.reposts })) });
+  delete out.periods.by;
+  out.client = { id: cl.id, name: cl.name };
   return json(out);
 }
 async function postStatsSave(env, user, pid, req) {

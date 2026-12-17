@@ -1,9 +1,10 @@
 {
   "updated": "2026-12-18",
   "live": "1.9.42",
-  "built": "1.9.44",
+  "built": "1.9.45",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] 1.9.45 is BUILT, not deployed, on top of 1.9.44 and 1.9.43 (branch analytics-145 starts from posts-tabs-144 which starts from item-link-143, so deploy in that order or all together). No migration (the new time ranges are counted from dates already stored). After deploy: hard reload, press Refresh, open Analytics, press each person, 7, 30 and 90 days, swipe each row, open a card and the detail tables, check it on a phone.",
     "[main] 1.9.44 is BUILT, not deployed, on top of 1.9.43 (branch posts-tabs-144 starts from item-link-143, so deploy them together or 1.9.43 first). No migration. After deploy: hard reload, press Refresh, open Posts, press each person tab and each status, check it on a phone.",
     "[main] 1.9.43 is BUILT, not deployed. Needs migration 0045_item_links.sql, a backup first, then hard reload and press Refresh. To do after deploy: on Katarzyna's card open a sent item, press Tell the client it is ready, open the link in a private window on a phone and check it shows that item only.",
     "[main] 1.9.41 is LIVE (16 Dec 2026, version b03324bb, no migration, backup uns-app-20261216-pre-1.9.41.sql on E:). To do: hard reload once to get the new sidebar.",
@@ -52,7 +53,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.44 is built, not deployed: the Posts screen in tabs with avatars (one tab per person, a slim status row, one list). It sits on top of 1.9.43 (a link for one approval item), also built and not deployed. 1.9.42 is live (16 Dec 2026, version 08c890ee). Next: Analytics rubric and slider cards, then draft invoice preview fix.",
+  "right_now": "1.9.45 is built, not deployed: Analytics in four plain questions with slider cards and 7, 30 and 90 day ranges. It sits on top of 1.9.44 (Posts in tabs) and 1.9.43 (a link for one approval item), both built and not deployed. 1.9.42 is live (16 Dec 2026, version 08c890ee). Next: draft invoice preview fix.",
   "blocked_on_tabish": [
     "EIN pending (LLC filed 7 Dec 2026): when it arrives, set it as a Worker variable named COMPANY_EIN (Cloudflare dashboard or wrangler, never in the repo) so it prints on invoices. Then open the bank account, then Stripe or Wise.",
     "Pick mobile look: playful or premium (needed for the screen pass)",
@@ -596,6 +597,12 @@
       "state": "Built",
       "ver": "1.9.44",
       "note": "No migration. Branch posts-tabs-144 on top of item-link-143. Phone and computer checked in the local preview."
+    },
+    {
+      "name": "Analytics in four questions with slider cards and 7, 30, 90 day ranges",
+      "state": "Built",
+      "ver": "1.9.45",
+      "note": "No migration. Branch analytics-145. Server counts each number for this time and the same length before, from dates already stored (src/analytics.js computePeriods). Rules in anview.js (verdict words, chart bars, needs us now). Old tables kept behind Show the detail tables. Phone and computer checked in the local preview. Client tabs added: /analytics?client=<id> returns only that client's post numbers (founders only), and the Everyone answer carries client_list (id and name)."
     }
   ],
   "risks": [
@@ -610,6 +617,7 @@
     "Trap alerts use the same Resend mailbox as password resets. Capped at 40 a day so they cannot use up the free daily quota."
   ],
   "changelog": [
+    "[main] 1.9.45 built (18 Dec 2026, not deployed): Analytics in four plain questions. Outreach, Content, Work, Clients, each a row of slider cards on a phone (grid on a computer). Pick Everyone, one founder or one client, and 7, 30 or 90 days (a client tab shows only that client's Content numbers, from the new /analytics?client= answer). Each card: one big number, up or down against the same length of time just before, a verdict word (Going up, Steady, Slipping; All clear, Watch, Needs us; Too early to say under 10 events), and a small chart. Needs us now list on top. A card opens a detail with a bigger chart, one plain sentence, split by person and a button to the screen to fix it; the old tables sit behind Show the detail tables; inbox, audits and calendar load under More numbers. Server: /analytics now also returns periods (counted from lead sent and stage dates, task done dates, post published dates and numbers, watchlist comments), no migration, one new field only. Tested: unit (periods 11, rules 15), integration (analytics-api), break-it pass with bad owners, token, origin and injected text.",
     "[main] 1.9.44 built (18 Dec 2026, not deployed): Posts in tabs with avatars. One tab per person (Everyone, each client, each founder) with an avatar and a needs-us badge, a slim status row (Needs us, Waiting, Approved, Live, All) in place of the five tiles, and one list in place of one card per person. Counts, the top line and Coming up follow the chosen tab. Rules in editorview.js (peopleTabs, postsOf, whoOk, avatar, personLine), 14 new unit tests. No migration. Sits on 1.9.43.",
     "[main] 1.9.43 built (18 Dec 2026, not deployed): A link for one approval item. The Tell the client it is ready message (WhatsApp, copy, email) now carries a link made for that one item (/app/c/#cd_..<item id>): no sign-in, shows that item alone, she can comment on a part and approve or ask for changes. Lasts 14 days, up to 10 live per item, hash only stored, goes with the item when it is deleted, and cannot reach posts, files, invoices, reports, LinkedIn connect or any other item. Making a new whole-space client link does not switch item links off, and switching off the client link does. Refresh button in the menu brand row no longer overlaps the name. Tests first: unit (link shape, expiry, who may open), integration (items-share-api, 40 new checks). Migration 0045_item_links.sql (two columns on client_doors).",
     "[delivery] 1.9.41 built (15 Dec 2026, not deployed): Sidebar redesign. Today, Leads, Tasks, Calendar and Analytics always open; Delivery, Agreements, Business and System fold (one open at a time); one account row with a gear menu (Light or Dark, Vibration, Creator mode, Sign out); icon rail; thin hover-only scrollbar; top strip removed; Unscrollable name with the version under it. Refresh button kept in the sidebar brand row, the phone header and the narrow top bar. Tests written first (unit: fold rules, markup, CSS). lazy-screens test now opens the icon rail. No migration, no server change.",

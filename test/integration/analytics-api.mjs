@@ -61,6 +61,59 @@ ok('everyone total includes Ali\'s four', all.leads.total >= now.leads.total);
 // a moved-on lead shows a time in stage (sent -> accepted happened today, so 0 days, but the average exists)
 ok('days in Connection sent is a number once one lead has left it', typeof now.leads.days_in_stage.sent === 'number', now.leads.days_in_stage);
 
+// ---- 1.9.45: the same numbers by time (7, 30 and 90 days, and the same length just before)
+const P0 = base.periods, P1 = now.periods, KEYS = ['sent', 'acc', 'dm', 'call', 'imp', 'eng', 'pub', 'best', 'ont', 'cm'];
+ok('periods: 7, 30 and 90 days, each with all ten numbers (v now, p before, n behind, s chart)', P1 && ['7', '30', '90'].every(k => KEYS.every(m => P1.ranges[k][m] && 'v' in P1.ranges[k][m] && 'p' in P1.ranges[k][m] && typeof P1.ranges[k][m].n === 'number' && Array.isArray(P1.ranges[k][m].s))), P1 && Object.keys(P1));
+ok('periods: the four requests sent today count in every range, and not in the time before', ['7', '30', '90'].every(k => P1.ranges[k].sent.v - P0.ranges[k].sent.v === 4 && P1.ranges[k].sent.p === P0.ranges[k].sent.p), [P0 && P0.ranges['7'].sent, P1 && P1.ranges['7'].sent]);
+ok('periods: the chart has 7, 10 and 12 steps and adds up to the number', [['7', 7], ['30', 10], ['90', 12]].every(([k, n]) => P1.ranges[k].sent.s.length === n && P1.ranges[k].sent.s.reduce((a, b) => a + b, 0) === P1.ranges[k].sent.v));
+ok('periods: the call l3 booked counts once', P1.ranges['30'].call.v - P0.ranges['30'].call.v === 1, [P0.ranges['30'].call, P1.ranges['30'].call]);
+ok('periods: the task Ali finished on time counts in the on-time rate', P1.ranges['30'].ont.n - P0.ranges['30'].ont.n === 1, [P0.ranges['30'].ont, P1.ranges['30'].ont]);
+ok('periods: one person has no split by person, the team has all three founders', P1.by === undefined && Object.keys((await A()).j.periods.by).join() === 'Tabish,Ali,Mehak');
+const teamP = (await A()).j.periods;
+ok('periods: the founders add up to the team for requests sent', ['7', '30', '90'].every(k => ['Tabish', 'Ali', 'Mehak'].reduce((a, o) => a + teamP.by[o][k].sent.v, 0) <= teamP.ranges[k].sent.v && teamP.by.Ali[k].sent.v >= 4));
+ok('periods: every figure is a number or null, never NaN', (function walk(o) { return Object.values(o).every(v => v === null || (typeof v === 'number' ? Number.isFinite(v) : (typeof v === 'object' ? walk(v) : typeof v === 'string'))); })(teamP));
+
+// ---- 1.9.45: one client's numbers (the client tab)
+const cEvil = '<img src=x onerror=alert(1)>EVILCLIENT';
+const cA = (await call(tab, 'POST', '/clients', { name: 'An Client ' + Date.now(), owner: 'Ali' })).j.id;
+const cB = (await call(tab, 'POST', '/clients', { name: cEvil, owner: 'Tabish' })).j.id;
+ok('two test clients created', !!cA && !!cB);
+const mkPost = async (cid, title, imp) => {
+  const id = (await call(tab, 'POST', '/posts', { title, body: title + ' body', client_id: cid })).j.id;
+  await call(tab, 'PATCH', '/posts/' + id, { status: 'review' });   // a client post goes review, approved, then live
+  await call(tab, 'POST', '/posts/' + id + '/approve', { note: 'said yes on the call' });
+  const pp = await call(tab, 'PATCH', '/posts/' + id, { status: 'published', url: 'https://www.linkedin.com/feed/update/urn:li:share:71' + String(Date.now()).slice(-12) + String(Math.floor(Math.random() * 90000 + 10000)) + '/' });   // a LinkedIn share id has 19 digits
+  ok('seed post "' + title.slice(0, 24) + '" is published', pp.s === 200, pp.j);
+  if (imp) { const ps = await call(tab, 'PUT', '/posts/' + id + '/stats', { impressions: imp, reactions: 5, comments: 1, reposts: 0 }); ok('seed numbers saved', ps.s === 200, ps.j); }
+  return id;
+};
+const pA1 = await mkPost(cA, 'Client A post with numbers', 1000), pA2 = await mkPost(cA, 'Client A post without numbers', 0), pB1 = await mkPost(cB, 'Client B post', 7777);
+let cr = await A('?client=' + cA);
+ok('client tab: 200, the client named, and only its own posts', cr.s === 200 && cr.j.client && cr.j.client.id === cA && cr.j.results.posts.length === 2 && cr.j.results.posts.every(p => p.client === true), cr.s);
+ok('client tab: totals count only its post with numbers (1000)', cr.j.results.totals.impressions === 1000 && cr.j.results.totals.posts === 1, cr.j.results && cr.j.results.totals);
+ok('client tab: the other client post and every founder post are left out', !JSON.stringify(cr.j).includes(pB1) && !JSON.stringify(cr.j.results.posts).includes('7777'));
+ok('client tab: the post without numbers is the one that needs numbers', cr.j.results.posts.filter(p => !p.numbers).length === 1 && cr.j.results.posts.find(p => !p.numbers).id === pA2);
+ok('client tab: time ranges for posts only, the Content numbers add up', cr.j.periods && ['7', '30', '90'].every(k => cr.j.periods.ranges[k].pub.v >= 2 && cr.j.periods.ranges[k].imp.v === 1000) && cr.j.periods.by === undefined, cr.j.periods && cr.j.periods.ranges['30']);
+ok('client tab: nothing about leads, tasks or the team comes along', !cr.j.leads || cr.j.leads.total === 0, cr.j.leads && cr.j.leads.total);
+ok('client tab: the answer is not cached', /no-store/.test(cr.h.get('cache-control') || ''));
+const all2 = (await A()).j;
+ok('everyone: the client list carries only id and name, for each client', Array.isArray(all2.client_list) && all2.client_list.some(c => c.id === cA) && all2.client_list.every(c => Object.keys(c).sort().join() === 'id,name'), all2.client_list && all2.client_list.slice(0, 2));
+ok('a client post counts for its founder owner on the team numbers, as before', all2.periods.ranges['30'].pub.v >= 3);
+for (const q of ['?client=nope', '?client=' + cA + 'x', '?client=../etc/passwd', "?client=x'%20OR%201=1--", '?client=%3Cscript%3E', '?client=' + 'a'.repeat(500), '?client=%00', '?client=', '?client[]=' + cA, '?client=' + cA + '&owner=Ali', '?client=' + cA + '&client=' + cB]) {
+  r = await A(q); ok('odd client "' + q.slice(0, 30) + '" gives 200, 400 or 404, never 500', [200, 400, 404].includes(r.s), r.s);
+  if (r.s === 200) ok('  ...and it is either one real client or the ordinary answer for everyone (an unknown name is ignored)', r.j.client ? [cA, cB].includes(r.j.client.id) : r.j.owner === 'All', r.j.client || r.j.owner);
+}
+r = await A('?client=' + cA, ''); ok('client tab: signed out is 401', r.s === 401, r.s);
+r = await A('?client=' + cA, con.cookie); ok('client tab: contractor role is 403', r.s === 403, r.s);
+const tk2 = (await call(tab, 'POST', '/admin/claude-token', { minutes: 30, write: true })).j.token;
+r = await A('?client=' + cA, '', { authorization: 'Bearer ' + tk2 }); ok('client tab: Claude token is 403', r.s === 403, r.s);
+await call(tab, 'POST', '/admin/claude-token/revoke');
+const cr2 = await A('?client=' + cB);
+ok('client tab: a client name with HTML is data only (the screen escapes it), the answer stays JSON with nosniff', cr2.s === 200 && /application\/json/.test(cr2.h.get('content-type')) && cr2.h.get('x-content-type-options') === 'nosniff');
+const many2 = await Promise.all(Array.from({ length: 20 }, () => A('?client=' + cA)));
+ok('client tab: 20 at once all answer the same', many2.every(x => x.s === 200 && x.j.results.totals.impressions === 1000), many2.map(x => x.s));
+ok('client tab: answer stays small', JSON.stringify(cr.j).length < 12000, JSON.stringify(cr.j).length);
+
 // ---- the abuse list
 r = await A('', ''); ok('signed out is 401', r.s === 401, r.s);
 r = await A('', 'uns_app=' + 'b'.repeat(64)); ok('made-up session cookie is 401', r.s === 401, r.s);
@@ -87,11 +140,13 @@ const evil = '<img src=x onerror=alert(1)>EVIL';
 await call(tab, 'POST', '/leads', { name: evil + Date.now(), company: evil, owner: 'Ali', stage: 'sent', why_fit: evil });
 await call(tab, 'POST', '/tasks', { title: evil + Date.now(), owner: 'Ali' });
 r = await call(tab, 'GET', '/analytics');
-const text = JSON.stringify(r.j);
+const { client_list: _cl, ...rest } = r.j;
+rest.results = { ...rest.results, posts: rest.results.posts.filter((p) => p.who !== cEvil) };   // a post shows its client's name, as it always did: the client test above made one with HTML in its name   // 1.9.45: client_list holds client names on purpose (the tabs), the screen escapes them
+const text = JSON.stringify(rest);
 ok('stored HTML and names never appear in the analytics answer', !/EVIL|<img|script/i.test(text), text.slice(0, 200));
 ok('no emails, hashes or notes leak', !/@|hash|password|notes|email/i.test(text.replace(/"no_date"/g, '')), text.slice(0, 200));
 ok('answer is JSON with nosniff', /application\/json/.test(r.h.get('content-type')) && r.h.get('x-content-type-options') === 'nosniff');
-ok('answer stays small', text.length < 6000, text.length);
+ok('answer stays small', text.length < 16000, text.length);   // 1.9.45: the time ranges and the split by person add a few thousand
 
 // replays and doubles: 25 at once, all answer the same way
 const many = await Promise.all(Array.from({ length: 25 }, () => A('?owner=Ali')));

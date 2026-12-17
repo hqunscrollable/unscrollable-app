@@ -210,3 +210,87 @@ export function computeAnalytics(input = {}) {
     templates: { total: templates.length, approved: templates.filter((t) => t.status === 'approved').length, draft: templates.filter((t) => t.status !== 'approved').length }
   };
 }
+
+// ---------- 1.9.45: the same numbers by time ----------
+// For each of 7, 30 and 90 days: this time, the same length of time straight before it, how many events are behind it,
+// and a small chart. Every figure is counted from the date the thing happened. Rows in, plain numbers out, no database.
+export const PERIOD_RANGES = [7, 30, 90];
+export const PERIOD_BUCKETS = { 7: 7, 30: 10, 90: 12 };
+const KINDS = { sent: 'count', acc: 'rate', dm: 'count', call: 'count', imp: 'sum', eng: 'rate', pub: 'count', best: 'max', ont: 'rate', cm: 'count' };
+const nn = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+
+/** The first day a lead moved up to this funnel level or beyond, from its stage moves. */
+function firstDay(lead, events, test) {
+  for (const m of moves(lead, events)) if (test(m)) return new Date(m.t).toISOString().slice(0, 10);
+  return null;
+}
+
+function agg(evs, kind, from, to) {
+  let a = 0, b = 0, n = 0, mx = null;
+  for (const e of evs) {
+    if (e.day < from || e.day > to) continue;
+    a += e.a; b += e.b || 0; n++;
+    if (mx == null || e.a > mx) mx = e.a;
+  }
+  if (kind === 'rate') return { v: b > 0 ? r1((a / b) * 100) : null, n };
+  if (kind === 'max') return { v: mx, n };
+  return { v: a, n };
+}
+
+function metricsFor(ev, today, days, withSeries) {
+  const from = addDays(today, -(days - 1)), pto = addDays(today, -days), pfrom = addDays(today, -(2 * days - 1)), nb = PERIOD_BUCKETS[days];
+  const out = {};
+  for (const k of Object.keys(KINDS)) {
+    const kind = KINDS[k], cur = agg(ev[k], kind, from, today), prev = agg(ev[k], kind, pfrom, pto);
+    const m = { v: cur.v, p: prev.v, n: cur.n + prev.n };
+    if (withSeries) {
+      const buckets = Array.from({ length: nb }, () => []);
+      for (const e of ev[k]) if (e.day >= from && e.day <= today) buckets[Math.min(nb - 1, Math.floor((daysBetween(e.day, from) * nb) / days))].push(e);
+      m.s = buckets.map((bs) => agg(bs, kind, '0000-00-00', '9999-99-99').v);
+    }
+    out[k] = m;
+  }
+  return out;
+}
+
+/** input: { today, owner, leads, leadEvents, tasks, posts: [{ okey, published_at, has_numbers, impressions, reactions, comments, reposts }], comments: [{ day, by }] } */
+export function computePeriods(input) {
+  const inp = input && typeof input === 'object' ? input : {};
+  const today = isRealDate(inp.today) ? inp.today : new Date().toISOString().slice(0, 10);
+  const owner = FOUNDERS.includes(inp.owner) ? inp.owner : 'All';
+  const build = (who) => {
+    const mine = (o) => who === 'All' || o === who;
+    const leads = rows(inp.leads).filter((l) => mine(l.owner));
+    const ids = new Set(leads.map((l) => l.id));
+    const lev = rows(inp.leadEvents).filter((e) => ids.has(e.lead_id));
+    const ev = Object.fromEntries(Object.keys(KINDS).map((k) => [k, []]));
+    for (const l of leads) {
+      const sd = dayOf(l.sent_at);
+      if (sd) { ev.sent.push({ day: sd, a: 1 }); ev.acc.push({ day: sd, a: everAccepted(l, lev) ? 1 : 0, b: 1 }); }
+      const dm = firstDay(l, lev, (m) => (LEVEL[m.to] ?? -1) >= 1), bk = firstDay(l, lev, (m) => m.to === 'booked');
+      if (dm) ev.dm.push({ day: dm, a: 1 });
+      if (bk) ev.call.push({ day: bk, a: 1 });
+    }
+    for (const x of rows(inp.posts)) {
+      if (!mine(x.okey)) continue;
+      const d = dayOf(x.published_at); if (!d) continue;
+      ev.pub.push({ day: d, a: 1 });
+      const imp = nn(x.impressions);
+      if (x.has_numbers && imp != null) {
+        ev.imp.push({ day: d, a: imp }); ev.best.push({ day: d, a: imp });
+        ev.eng.push({ day: d, a: (nn(x.reactions) || 0) + (nn(x.comments) || 0) + (nn(x.reposts) || 0), b: imp });
+      }
+    }
+    for (const k of rows(inp.tasks)) {
+      if (!(who === 'All' || k.owner === who || k.owner === 'Everyone') || k.status !== 'done') continue;
+      const dd = dayOf(k.done_at), due = isRealDate(k.due) ? k.due : null;
+      if (dd && due) ev.ont.push({ day: dd, a: dd <= due ? 1 : 0, b: 1 });
+    }
+    for (const c of rows(inp.comments)) { const d = isRealDate(c.day) ? c.day : null; if (d && mine(c.by)) ev.cm.push({ day: d, a: 1 }); }
+    return ev;
+  };
+  const ranges = (who, series) => { const ev = build(who); return Object.fromEntries(PERIOD_RANGES.map((d) => [String(d), metricsFor(ev, today, d, series)])); };
+  const out = { owner, today, ranges: ranges(owner, true) };
+  if (owner === 'All') out.by = Object.fromEntries(FOUNDERS.map((o) => [o, ranges(o, false)]));
+  return out;
+}
