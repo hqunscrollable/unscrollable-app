@@ -5,6 +5,8 @@
   var token = String(location.hash || '').slice(1), openAfter = '';
   /* 1.9.13: #post=<id> opens one post (an approval link opened while she is signed in) */
   var pm = /^post=(po_[0-9a-f]{6,32})$/.exec(token); if (pm) { openAfter = pm[1]; token = ''; }
+  /* 1.9.43: #<code>.<item id> is a link for ONE approval item. It needs no sign-in and shows that item alone (read, comment, approve). */
+  var itemOnly = '', im = /^(cd_[0-9a-f]{64})\.(ci_[0-9a-f]{12})$/.exec(token); if (im) { token = im[1]; itemOnly = im[2]; }
   /* LinkedIn (1.9.3): LinkedIn sends the client back to /app/c/#li=<word>, without the door code.
      So before leaving we keep the code in this tab only (sessionStorage), and put it back here. */
   var liBack = '';
@@ -502,7 +504,7 @@
       el('div', { 'class': 'dlist' }, list.map(function (x) { return row({ label: x.title, ref: I_STATE[x.status] || x.status, sub: x.parts === 1 ? '1 part' : x.parts + ' parts' }, x.status === 'pending' ? 'Review' : 'Open', function () { openItem(x.id); }); }))]);
   }
   function openItem(id) { iOpen = ''; iPart = null; return api('GET', '/items/' + encodeURIComponent(id)).then(function (x) { I = x; window.scrollTo(0, 0); itemPage(); }).catch(fail); }
-  function itemBack() { I = null; iOpen = ''; iPart = null; load(); }
+  function itemBack() { I = null; iOpen = ''; iPart = null; if (itemOnly) { openItem(itemOnly); return; } load(); }
   function itemFile(f, holder) {
     var key = I.id + '/' + f.id;
     var show = function (u) {
@@ -545,7 +547,7 @@
   function itemPage() {
     app.textContent = ''; app.className = '';
     var multi = I.parts.length > 1, st = I.status;
-    app.appendChild(el('div', { 'class': 'backbar' }, [el('button', { type: 'button', 'class': 'back', text: '< Back to your space', on: { click: itemBack } })]));
+    if (!itemOnly) app.appendChild(el('div', { 'class': 'backbar' }, [el('button', { type: 'button', 'class': 'back', text: '< Back to your space', on: { click: itemBack } })]));
     app.appendChild(el('section', { 'class': 'card hero' + (st === 'approved' ? ' state-approved' : '') }, [el('span', { 'class': 'tag' + (st === 'approved' ? ' mint' : st === 'changes' ? ' pink' : ''), text: I_STATE[st] || st }),
       el('h1', { text: I.title }),
       el('p', { 'class': 'lead', text: st === 'pending' ? multi ? 'Read every part, then approve all of it or tell us what to change. To comment on one part, use the button under it.' : 'Read it, then approve it or tell us what to change.'
@@ -582,10 +584,10 @@
     app.className = '';
     if (e.status === 401 && !token) { app.textContent = ''; app.appendChild(el('div', { 'class': 'card hero' }, [el('h1', { text: 'Sign in to your space' }), el('p', { 'class': 'mute', text: 'Sign in once on this phone and you stay signed in.' }), el('p', {}, [el('a', { href: '/app/login.html', 'class': 'btnlink', text: 'Sign in' })])])); return; }
     if (e.status === 429) message('Too many tries', e.message);
-    else if (e.status === 404) message('This link is not valid', 'Check that you copied the whole link, or ask us to send it again.');
+    else if (e.status === 404) message('This link is not valid', itemOnly ? 'It may have run out (links last 14 days) or it was switched off. Ask us and we will send you a new one.' : 'Check that you copied the whole link, or ask us to send it again.');
     else message('We could not load this', e.message || 'Try again in a moment.');
   }
   function load() { return api('GET', '').then(function (d) { D = d; home(); if (openAfter) { var id = openAfter; openAfter = ''; try { history.replaceState(null, '', location.pathname); } catch (e) { /* old browser */ } openPost(id); } }).catch(fail); }
   /* no link: her own sign-in (1.9.13). With neither, the server says to sign in. */
-  load();
+  if (itemOnly) openItem(itemOnly); else load();
 })();

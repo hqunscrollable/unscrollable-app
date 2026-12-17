@@ -782,7 +782,8 @@ html.creator #mtop .cm-badge{margin:0 8px 0 auto;font-size:11px;padding:2px 8px}
 .proto{display:none}
 :root[data-door="client"] .proto{display:block;position:fixed;top:auto;left:12px;bottom:12px;z-index:60;padding:0;border:0;background:none;min-height:0}
 :root[data-door="client"] .proto .grp:first-child{display:none}
-.brand .bt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.brand .bt{display:flex;flex-direction:column;line-height:1.15;min-width:0;flex:1 1 0}
+.brand .bt .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;letter-spacing:.02em}
 .brand #verTxt{font-size:11px;font-weight:500;color:#6f7787;letter-spacing:0}
 @media (min-width:861px){html.rail .brand .bt{align-items:center}html.rail .brand #verTxt{font-size:10px}}
 /* 1.9.40 Refresh button: quiet, in the sidebar brand row and the phone top bar */
@@ -814,3 +815,10 @@ html.creator #mtop .cm-badge{margin:0 8px 0 auto;font-size:11px;padding:2px 8px}
 @media (max-width:560px){.an-rk{grid-template-columns:28px 1fr}.an-ri{grid-column:2;text-align:left;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.an-n{width:28px;height:28px}}
 .an-three .an-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media (max-width:560px){.an-three .an-k{padding:12px 10px}.an-three .an-k .tn{font-size:20px}.an-three .an-kl{font-size:12px}.an-three .an-ks{font-size:11.5px}}
+
+/* 1.9.43 Refresh button no longer sits on the name: the name block takes the space left, the buttons are a little smaller, a long name is cut with dots */
+.brand{gap:6px}
+.brand .rfbtn{width:28px;height:28px;margin-left:0;border-radius:8px}
+.brand .rfbtn svg{width:16px;height:16px}
+.brand .railbtn{margin-left:0}
+.brand .rfbtn+.railbtn{margin-left:0}

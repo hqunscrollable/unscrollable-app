@@ -5,6 +5,30 @@ import { STAT_KEYS, statTotals } from './stats.js';
 
 export const isDoorToken = (t) => typeof t === 'string' && /^cd_[0-9a-f]{64}$/.test(t);
 
+// 1.9.43: a link for ONE approval item, so a client who is not signed in on her phone can still open it. It is a door row with an item_id.
+// It opens that item (read, comment, approve) and nothing else. It lasts 14 days. The secret sits after the # so it is never in a page address.
+export const ITEM_LINK_DAYS = 14, ITEM_LINKS_LIVE = 10;
+export const itemDoorUrl = (origin, token, itemId) => String(origin) + '/app/c/#' + token + '.' + itemId;
+export function parseItemDoor(h) {
+  const m = typeof h === 'string' ? /^(cd_[0-9a-f]{64})\.(ci_[0-9a-f]{12})$/.exec(h) : null;
+  return m ? { token: m[1], item: m[2] } : null;
+}
+export const itemLinkExpiry = (nowMs) => new Date(nowMs + ITEM_LINK_DAYS * 864e5).toISOString();
+/** Can an item link already made be shown again (so a message sent earlier keeps the same link)? Only with a sealed copy and more than a day left. */
+export function itemLinkReusable({ door, nowMs }) {
+  if (!door || !door.item_id || door.revoked || !door.token_enc) return false;
+  const end = Date.parse(door.expires_at || '');
+  return Number.isFinite(end) && end - nowMs > 864e5;
+}
+/** May this door row serve this request? itemId is set only by the three item pages (read, file, answer). */
+export function itemDoorOpen({ door, itemId, nowMs }) {
+  if (!door) return false;
+  if (!door.item_id) return true;   // her whole-space link (and any row from before 1.9.43)
+  if (door.revoked || !itemId || door.item_id !== itemId) return false;
+  const end = Date.parse(door.expires_at || '');
+  return Number.isFinite(end) && end > nowMs;
+}
+
 /** Link tokens must never reach a log line. */
 export const redactPath = (p) => String(p == null ? '' : p).replace(/\b(pl|cd)_[0-9a-f]{64}\b/g, '$1_[hidden]');
 

@@ -1,9 +1,10 @@
 {
-  "updated": "2026-12-16",
+  "updated": "2026-12-18",
   "live": "1.9.42",
-  "built": "1.9.42",
+  "built": "1.9.43",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] 1.9.43 is BUILT, not deployed. Needs migration 0045_item_links.sql, a backup first, then hard reload and press Refresh. To do after deploy: on Katarzyna's card open a sent item, press Tell the client it is ready, open the link in a private window on a phone and check it shows that item only.",
     "[main] 1.9.41 is LIVE (16 Dec 2026, version b03324bb, no migration, backup uns-app-20261216-pre-1.9.41.sql on E:). To do: hard reload once to get the new sidebar.",
     "[main] 1.9.42 is LIVE (16 Dec 2026, version 08c890ee, no migration, backup uns-app-20261216-pre-1.9.42.sql on E:). To do: hard reload, open Analytics, check the ranked top 5 and Show all the detail.",
     "[main] 1.9.40 is LIVE (15 Dec 2026, version 86e66c4a, no migration, backup uns-app-20261215-pre-1.9.40.sql on E:). To do: press Refresh (sidebar brand row on desktop, header on phone) after a deploy to get the new version without clearing the browser by hand.",
@@ -50,7 +51,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.42 is live (16 Dec 2026, version 08c890ee): simpler Analytics Posts tab. 1.9.41 sidebar redesign, 1.9.40 Refresh button, 1.9.39 feedback and 1.9.38 Billing are live. Save to UNS 1.2.3 is pending Web Store review. Next: draft invoice preview fix.",
+  "right_now": "1.9.43 is built, not deployed: a link for one approval item (the Tell the client it is ready message now opens that item with no sign-in) and a tidier Refresh button in the menu. 1.9.42 is live (16 Dec 2026, version 08c890ee). Next: draft invoice preview fix.",
   "blocked_on_tabish": [
     "EIN pending (LLC filed 7 Dec 2026): when it arrives, set it as a Worker variable named COMPANY_EIN (Cloudflare dashboard or wrangler, never in the repo) so it prints on invoices. Then open the bank account, then Stripe or Wise.",
     "Pick mobile look: playful or premium (needed for the screen pass)",
@@ -582,6 +583,12 @@
       "name": "Billing (12 currencies incl. PKR, AED, SAR, INR, CAD, AUD, CHF, SGD): monthly plan per client, invoices as a UNS PDF with a private link, payments, expenses, the month in numbers with a third each, overdue list, and a Your invoices card for the client (the demo Billing screen is gone)",
       "state": "Live",
       "ver": "1.9.38"
+    },
+    {
+      "name": "A link for one approval item: the Tell the client it is ready message opens that item with no sign-in",
+      "state": "Built",
+      "ver": "1.9.43",
+      "note": "Migration 0045 (item_id and expires_at on client_doors). Link /app/c/#cd_<64 hex>.<item id>, 14 days, 10 live per item, hash only. Not yet tried on a real phone."
     }
   ],
   "risks": [
@@ -596,6 +603,7 @@
     "Trap alerts use the same Resend mailbox as password resets. Capped at 40 a day so they cannot use up the free daily quota."
   ],
   "changelog": [
+    "[main] 1.9.43 built (18 Dec 2026, not deployed): A link for one approval item. The Tell the client it is ready message (WhatsApp, copy, email) now carries a link made for that one item (/app/c/#cd_..<item id>): no sign-in, shows that item alone, she can comment on a part and approve or ask for changes. Lasts 14 days, up to 10 live per item, hash only stored, goes with the item when it is deleted, and cannot reach posts, files, invoices, reports, LinkedIn connect or any other item. Making a new whole-space client link does not switch item links off, and switching off the client link does. Refresh button in the menu brand row no longer overlaps the name. Tests first: unit (link shape, expiry, who may open), integration (items-share-api, 40 new checks). Migration 0045_item_links.sql (two columns on client_doors).",
     "[delivery] 1.9.41 built (15 Dec 2026, not deployed): Sidebar redesign. Today, Leads, Tasks, Calendar and Analytics always open; Delivery, Agreements, Business and System fold (one open at a time); one account row with a gear menu (Light or Dark, Vibration, Creator mode, Sign out); icon rail; thin hover-only scrollbar; top strip removed; Unscrollable name with the version under it. Refresh button kept in the sidebar brand row, the phone header and the narrow top bar. Tests written first (unit: fold rules, markup, CSS). lazy-screens test now opens the icon rail. No migration, no server change.",
     "[main] 1.9.38 (15 Dec 2026): Billing for real. Founders only, Claude never. Monthly plan per client, invoices numbered UNS-0001 on (never reused, a void invoice keeps its number), draft then sent, UNS PDF with an unlisted link (/app/v/<token>, iv_ + 192 bits, noindex, no-store, drafts and void invoices do not open), payments (never more than the balance, even when sent at once), expenses, overdue list, the month in numbers by currency with a three way split that adds up to the cent. Client door: Your invoices card, only that client's sent invoices, PDF fetched with the door header. Migration 0043_billing. Tests: unit 18 + 6 + 8 new, integration billing-api 162 checks. Not in this release: proposals, automatic overdue reminders, Stripe or Wise (wait for the bank account), the EIN on invoices (set COMPANY_EIN as a Worker variable when it arrives).",
     "[delivery] 15 Dec 2026: 1.9.37 pushed to main and deployed (version 4ca34950). One-off live data fixes with backups: 34 posts' formats (32 static, 2 carousel; a GIF is never guessed) and 223 funnel stages (200 attract, 19 nurture, 4 close). Web Store item submitted.",

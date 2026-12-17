@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.43', date: '18 Dec 2026', title: 'A link for one item, and a tidier Refresh button',
+    what: 'The message you send a client to say an approval item is ready now carries a link for that one item. She opens it on any phone with no sign-in, reads it, comments on any part, and approves it or asks for changes. The Refresh button in the menu no longer sits on top of the name.',
+    does: 'Tell the client it is ready (on the item, after you send it) makes a fresh link each time you open it. A link opens only that item, lasts 14 days, and stops working if you delete the item or switch off her client link. Making a new whole-space client link does not switch item links off. In the menu, the name now gets the space that is left and the Refresh and arrow buttons are a little smaller.',
+    friction: 'A client who has no sign-in on her phone can still approve in one tap from WhatsApp or email.',
+    where: 'Clients, her card, the item, Tell the client it is ready. The Refresh button is at the top of the left menu.' },
   { v: '1.9.42', date: '16 Dec 2026', title: 'A simpler Posts tab in Analytics',
     what: 'The Posts tab now shows three numbers on top, then What worked: your five best posts, the one with the most impressions first, each with its total impressions.',
     does: 'Each post shows its title, whose it is, its type and date, Hit or Miss if you set one, and how many impressions it got in total. The long tables are behind one button, Show all the detail.',

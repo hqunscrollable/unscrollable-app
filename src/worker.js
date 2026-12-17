@@ -15,7 +15,7 @@ import { isSignToken, signLinkExpiry, signerState, signerStatus, cleanSignerName
 import { pdfInfo, appendCertificate } from './pdfsign.js';
 import { computeAnalytics, mondayOf, FOUNDERS } from './analytics.js';
 import { cleanStats, statTotals, teamToday, STAT_KEYS } from './stats.js';
-import { isDoorToken, redactPath, postLabel, doorView, numbersOf } from './door.js';
+import { isDoorToken, redactPath, postLabel, doorView, numbersOf, itemDoorUrl, itemDoorOpen, itemLinkReusable, itemLinkExpiry, ITEM_LINKS_LIVE } from './door.js';
 import { ITEM_MAX_PER_CLIENT, ITEM_MAX_FILES, ITEM_MAX_BYTES, ITEM_COMMENT_MAX, ALWAYS_TOLD, cleanItemTitle, cleanParts, cleanText, partsFromJson, filesInParts, afterEdit, canAnswer, cleanPart, alertTo, itemsForDoor, itemForDoor, itemMessage, itemMailSubject } from './items.js';
 import { REPORT_MAX_BYTES, REPORT_MAX_PER_CLIENT, isPdf, cleanTitle, cleanPeriod, readMeta, reportsForDoor, reportDisposition } from './reports.js';
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
@@ -685,7 +685,7 @@ async function clientsAll(env) {
     env.DB.prepare('SELECT client_id, at, kind, detail, by FROM client_events ORDER BY id DESC LIMIT 300').all(),
     env.DB.prepare('SELECT id, title, owner, status, due, client_id FROM tasks WHERE client_id IS NOT NULL ORDER BY done_at IS NOT NULL, due IS NULL, due').all()
   ]);
-  const dr = (await env.DB.prepare('SELECT client_id, revoked, created_at, opened, last_opened_at FROM client_doors ORDER BY created_at DESC LIMIT 2000').all()).results;
+  const dr = (await env.DB.prepare('SELECT client_id, revoked, created_at, opened, last_opened_at FROM client_doors WHERE item_id IS NULL ORDER BY created_at DESC LIMIT 2000').all()).results;
   const door = new Map();
   for (const d of dr) if (!door.has(d.client_id) || (!d.revoked && door.get(d.client_id).revoked)) door.set(d.client_id, d);
   const doorOf = (cid) => { const d = door.get(cid); return d ? { active: !d.revoked, created_at: d.created_at, opened: d.opened, last_opened_at: d.last_opened_at } : null; };
@@ -2523,7 +2523,8 @@ async function reviewComment(env, ctx, req, token) {
 // ---------- the client door (1.9.0) ----------
 // One private link per client, no sign-in. The page keeps the token after the # (never sent in a page request) and sends it in the x-door header.
 // Every query below is tied to the door's client_id, so one client can never reach another client's posts, files or dates.
-async function doorLoad(env, req) {
+// itemId is given only by the three approval-item pages. A link made for one item opens that item and nothing else (1.9.43).
+async function doorLoad(env, req, itemId) {
   const tk = req.headers.get('x-door') || '';
   if (!tk) {   // 1.9.13: no link: her own sign-in, tied to her client
     const u = await sessionUser(env, req);
@@ -2535,6 +2536,7 @@ async function doorLoad(env, req) {
   if (!isDoorToken(tk)) return { res: await reviewFail(env, req) };
   const d = await env.DB.prepare('SELECT * FROM client_doors WHERE token_hash = ? AND revoked = 0').bind(await sha256hex(tk)).first();
   if (!d) return { res: await reviewFail(env, req) };
+  if (!itemDoorOpen({ door: d, itemId, nowMs: Date.now() })) return { res: noIndex(bad('This link is not valid.', 404)) };
   const client = await env.DB.prepare('SELECT id, name, company, owner, next_checkin, pilot_end FROM clients WHERE id = ?').bind(d.client_id).first();
   if (!client) return { res: noIndex(bad('This link is not valid.', 404)) };
   return { door: d, client };
@@ -2625,7 +2627,7 @@ async function doorCreate(env, user, cid, origin) {
   if (!c) return bad('Not found.', 404);
   const token = 'cd_' + randomHex(32);
   await env.DB.batch([
-    env.DB.prepare('UPDATE client_doors SET revoked = 1 WHERE client_id = ? AND revoked = 0').bind(cid),
+    env.DB.prepare('UPDATE client_doors SET revoked = 1 WHERE client_id = ? AND revoked = 0 AND item_id IS NULL').bind(cid),
     env.DB.prepare('INSERT INTO client_doors(id,token_hash,client_id,created_by,created_at) VALUES (?,?,?,?,?)').bind(id('door_'), await sha256hex(token), cid, ownerOf(user), nowIso())
   ]);
   await log(env, user.login_id, 'client_door_created', 'client', cid, c.name);
@@ -2815,23 +2817,39 @@ async function itemSend(env, user, cid, iid, req) {
   return json(teamItem(await itemRow(env, cid, iid)));
 }
 /** 1.9.33: the words and links to tell the client an item is ready. Only for an item that has been sent. The link is always our own sign-in page. */
-async function itemShareInfo(env, req, cid, iid) {
+async function itemShareInfo(env, req, cid, iid, user) {
   const row = await itemRow(env, cid, iid);
   if (!row) return { err: bad('Not found.', 404) };
   if (row.status === 'draft') return { err: bad('Send it to the client first, then tell them it is ready.', 409) };
   const c = await env.DB.prepare('SELECT name FROM clients WHERE id = ?').bind(cid).first();
   const u = await env.DB.prepare("SELECT email FROM users WHERE role = 'client' AND client_id = ? AND active = 1").bind(cid).first();
-  const url = new URL(req.url).origin + '/app/';
+  // 1.9.43: a link made for this one item, so she needs no sign-in on her phone. The same link comes back while it has more than a day left,
+  // so a message already sent keeps working. Checked by its hash; a sealed copy (server key) is kept only to show it again. At most ITEM_LINKS_LIVE stay on.
+  let token = null;
+  const live = (await env.DB.prepare('SELECT id, item_id, revoked, token_enc, expires_at FROM client_doors WHERE item_id = ? AND client_id = ? AND revoked = 0 ORDER BY created_at DESC, rowid DESC LIMIT 5').bind(iid, cid).all()).results;
+  for (const d of live) {
+    if (!itemLinkReusable({ door: d, nowMs: Date.now() })) continue;
+    try { const t = await decryptSecret(d.token_enc, env.TOTP_KEY); if (isDoorToken(t)) { token = t; break; } } catch { /* a copy that cannot be read: make a new link */ }
+  }
+  if (!token) {
+    token = 'cd_' + randomHex(32);
+    let sealed = null; try { sealed = await encryptSecret(token, env.TOTP_KEY); } catch { /* no key here: the link works but cannot be shown again */ }
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO client_doors(id,token_hash,client_id,item_id,expires_at,token_enc,created_by,created_at) VALUES (?,?,?,?,?,?,?,?)').bind(id('door_'), await sha256hex(token), cid, iid, itemLinkExpiry(Date.now()), sealed, ownerOf(user), nowIso()),
+      env.DB.prepare('UPDATE client_doors SET revoked = 1 WHERE item_id = ? AND revoked = 0 AND id NOT IN (SELECT id FROM client_doors WHERE item_id = ? AND revoked = 0 ORDER BY created_at DESC, rowid DESC LIMIT ?)').bind(iid, iid, ITEM_LINKS_LIVE)
+    ]);
+  }
+  const url = itemDoorUrl(new URL(req.url).origin, token, iid);   // always our own address
   return { row, url, email: u && u.email ? u.email : null, text: itemMessage({ client: c && c.name, title: row.title, url }) };
 }
 async function itemShare(env, user, cid, iid, req) {
   if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
-  const x = await itemShareInfo(env, req, cid, iid); if (x.err) return x.err;
+  const x = await itemShareInfo(env, req, cid, iid, user); if (x.err) return x.err;
   return json({ text: x.text, url: x.url, whatsapp: whatsappLink(x.text), can_email: !!x.email });
 }
 async function itemEmail(env, user, cid, iid, req) {
   if (user.claude || user.role !== 'founder') return bad('Not allowed.', 403);
-  const x = await itemShareInfo(env, req, cid, iid); if (x.err) return x.err;
+  const x = await itemShareInfo(env, req, cid, iid, user); if (x.err) return x.err;
   if (!x.email) return bad('No email on file for this client. Add it when you give them a sign-in, or send the message by WhatsApp.', 409);
   try { await sendMail(env, { to: x.email, subject: itemMailSubject(x.row.title), text: x.text }); }   // the address, words and link are ours, whatever was sent
   catch { return bad('The email could not be sent right now. Send it by WhatsApp instead.', 503); }
@@ -2847,7 +2865,8 @@ async function itemDelete(env, user, cid, iid) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM client_item_files WHERE item_id = ?').bind(iid),
     env.DB.prepare('DELETE FROM client_item_comments WHERE item_id = ?').bind(iid),
-    env.DB.prepare('DELETE FROM client_item_versions WHERE item_id = ?').bind(iid)
+    env.DB.prepare('DELETE FROM client_item_versions WHERE item_id = ?').bind(iid),
+    env.DB.prepare('DELETE FROM client_doors WHERE item_id = ?').bind(iid)   // its links go with it (1.9.43)
   ]);
   if (files.length) await env.FILES.delete(files.map((f) => f.r2_key));
   await log(env, user.login_id, 'client_item_deleted', 'client', cid, row.title);
@@ -2924,16 +2943,17 @@ async function doorItemRow(env, x, iid) {
   return row && row.status !== 'draft' ? row : null;
 }
 async function doorItemView(env, req, iid) {
-  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const x = await doorLoad(env, req, iid); if (x.res) return x.res;
   const row = await doorItemRow(env, x, iid);
   if (!row) return noIndex(bad('Not found.', 404));
+  if (x.door && x.door.item_id) await env.DB.prepare('UPDATE client_doors SET opened = opened + 1, last_opened_at = ? WHERE id = ?').bind(nowIso(), x.door.id).run();
   const ids = filesInParts(partsFromJson(row.parts));
   const files = ids.length ? (await env.DB.prepare('SELECT id, mime, name, size FROM client_item_files WHERE item_id = ? AND client_id = ? AND id IN (' + ids.map(() => '?').join(',') + ')').bind(row.id, x.client.id, ...ids).all()).results : [];
   const cm = await env.DB.prepare('SELECT id, version, part, text, by_name, side, created_at FROM client_item_comments WHERE item_id = ? ORDER BY created_at, rowid LIMIT 500').bind(row.id).all();
   return noIndex(json({ ...itemForDoor(row, files), comments: cm.results.map((c) => ({ id: c.id, version: c.version, part: c.part, text: c.text, by: c.side === 'us' ? 'Team' : c.by_name, side: c.side, at: c.created_at })) }));
 }
 async function doorItemFile(env, req, iid, fid) {
-  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const x = await doorLoad(env, req, iid); if (x.res) return x.res;
   const row = await doorItemRow(env, x, iid);
   // only a file the version she is shown uses
   if (!row || typeof fid !== 'string' || !filesInParts(partsFromJson(row.parts)).includes(fid)) return noIndex(bad('Not found.', 404));
@@ -2941,7 +2961,7 @@ async function doorItemFile(env, req, iid, fid) {
 }
 async function doorItemAnswer(env, ctx, req, iid, kind) {
   const b = await readJson(req);
-  const x = await doorLoad(env, req); if (x.res) return x.res;
+  const x = await doorLoad(env, req, iid); if (x.res) return x.res;
   const row = await doorItemRow(env, x, iid);
   if (!row) return noIndex(bad('Not found.', 404));
   const name = x.client.name, t = nowIso();

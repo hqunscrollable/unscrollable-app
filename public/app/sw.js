@@ -1,10 +1,10 @@
 /* Unscrollable app shell: app files kept by content hash (a file whose hash is unchanged is never downloaded again),
    saved data and the app page for a bad connection. Hashes come from scripts/build-assets.mjs (npm run deploy runs it). */
-var V = 'uns-shell-1.9.42';  // label
+var V = 'uns-shell-1.9.43';  // label
 /* BUILD:START (written by scripts/build-assets.mjs, do not edit by hand) */
-var BUILD = 'a4f48963';
+var BUILD = 'e4c030cd';
 var FILES = {
-  '/app/app.css': '99bdfd64',
+  '/app/app.css': 'bbd1174b',
   '/app/early.js': 'c22864ec',
   '/app/eye.js': '27f17778',
   '/app/favicon.svg': '5b81378e',
@@ -36,12 +36,12 @@ var FILES = {
   '/app/js/outbox.js': 'bb612258',
   '/app/js/phone.js': '7be48afc',
   '/app/js/pillars.js': '662f5abd',
-  '/app/js/releases.js': 'f7e6f3b1',
+  '/app/js/releases.js': 'c168aa74',
   '/app/js/screens_a.js': '53b4be25',
   '/app/js/screens_b.js': '6150ef44',
   '/app/js/screens_c.js': '43e83083',
   '/app/js/screens_d.js': 'd192293c',
-  '/app/js/version.js': 'f6d6dcc3',
+  '/app/js/version.js': 'aa19f123',
   '/app/refresh.js': 'c2bbc20f'
 };
 var CORE = [
