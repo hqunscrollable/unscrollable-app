@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-18",
-  "live": "1.9.42",
+  "live": "1.9.45",
   "built": "1.9.45",
   "next": "Phase 4",
   "pending_on_pc": [
@@ -53,7 +53,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.45 is built, not deployed: Analytics in four plain questions with slider cards and 7, 30 and 90 day ranges. It sits on top of 1.9.44 (Posts in tabs) and 1.9.43 (a link for one approval item), both built and not deployed. 1.9.42 is live (16 Dec 2026, version 08c890ee). Next: draft invoice preview fix.",
+  "right_now": "1.9.45 is LIVE (18 Dec 2026, version 2b307519), together with 1.9.44 Posts in tabs and 1.9.43 a link for one approval item (migration 0045 applied, backup uns-app-20261218-pre-1.9.43.sql on E:). Tabish to hard reload, press Refresh, check Analytics (each person, a client tab, 7/30/90 days, open a card), the Posts tabs, and the item link from a sent approval item on a phone in a private window. Next: draft invoice preview fix.",
   "blocked_on_tabish": [
     "EIN pending (LLC filed 7 Dec 2026): when it arrives, set it as a Worker variable named COMPANY_EIN (Cloudflare dashboard or wrangler, never in the repo) so it prints on invoices. Then open the bank account, then Stripe or Wise.",
     "Pick mobile look: playful or premium (needed for the screen pass)",
