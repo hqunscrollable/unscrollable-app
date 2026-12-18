@@ -885,10 +885,11 @@ async function analyticsAll(env, url) {
   ]);
   const out = computeAnalytics({ today, owner, leads: ld.results, leadEvents: le.results, tasks: tk.results, clients: cl.results, events: ev.results, posts: po.results, inbox: ib.results, audits: au.results, templates: tp.results });
   // 1.9.0: post results (the old Stats screen, now real) and the team's Watchlist comments (moved off the Leads screen)
-  const [pr, cn, wc, tg] = await Promise.all([
+  const [pr, cn, wc, wc7, tg] = await Promise.all([
     env.DB.prepare("SELECT p.id, p.ref_no, p.title, p.body, p.owner, p.for_founder, p.client_id, p.published_at, p.url, p.post_type, p.verdict, p.takeaway, s.impressions, s.reactions, s.comments, s.reposts, s.saves, s.profile_views, s.dms, s.updated_at AS stats_at FROM posts p LEFT JOIN post_stats s ON s.post_id = p.id WHERE p.status = 'published' ORDER BY p.published_at DESC LIMIT 500").all(),
     env.DB.prepare('SELECT id, name FROM clients').all(),
-    env.DB.prepare('SELECT day, by FROM watch_comments WHERE day >= ? LIMIT 20000').bind(addDay(today, -180)).all(),   // 1.9.45: 180 days, for the time ranges; teamToday still reads only the last 7
+    env.DB.prepare('SELECT day, by, COUNT(*) AS n FROM watch_comments WHERE day >= ? GROUP BY day, by LIMIT 2000').bind(addDay(today, -180)).all(),   // 1.9.46: counted in the database, one row per day and person, so the answer is small and fast
+    env.DB.prepare('SELECT day, by FROM watch_comments WHERE day >= ? LIMIT 2000').bind(addDay(today, -7)).all(),   // the team strip reads the last 7 days
     env.DB.prepare("SELECT value FROM app_settings WHERE key = 'watch_target'").first()
   ]);
   const cname = new Map(cn.results.map((c) => [c.id, c.name]));
@@ -900,7 +901,7 @@ async function analyticsAll(env, url) {
   // 1.9.45: every number again by time (7, 30 and 90 days, and the same time just before), counted from the day it happened
   out.periods = computePeriods({ today, owner, leads: ld.results, leadEvents: le.results, tasks: tk.results,
     posts: pr.results.map((x) => ({ okey: x.client_id ? x.owner : (x.for_founder || x.owner), published_at: x.published_at, has_numbers: !!x.stats_at, impressions: x.impressions, reactions: x.reactions, comments: x.comments, reposts: x.reposts })), comments: wc.results });
-  out.team = teamToday({ comments: wc.results, owners: FOUNDERS, today, target: +(tg && tg.value) || 25 });
+  out.team = teamToday({ comments: wc7.results, owners: FOUNDERS, today, target: +(tg && tg.value) || 25 });
   out.client_list = cn.results.slice(0, 100).map((c) => ({ id: c.id, name: c.name }));   // 1.9.45: the client tabs
   return json(out);
 }

@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.46', date: '18 Dec 2026', title: 'Analytics answers faster',
+    what: 'Analytics and the small number strips on Today, Leads, Tasks and Calendar now load quicker. The Watchlist comments are counted in the database, a few hundred rows instead of thousands.',
+    does: 'The grey box that says Showing the copy saved just now appears when the numbers take more than three seconds. They should now arrive in time, so it should stay away. If it still shows, tap it once to refresh.',
+    friction: 'No grey box on the screens you open all day.',
+    where: 'Analytics, and the number strips on Today, Leads, Tasks and Calendar.' },
   { v: '1.9.45', date: '18 Dec 2026', title: 'Analytics, in four plain questions',
     what: 'Analytics is rebuilt around four questions: Outreach (are people replying), Content (are our posts working), Work (are we on top of it) and Clients (is anyone waiting on us). Each question is a row of cards you swipe sideways on a phone, with dots under it. A grid on a computer.',
     does: 'Pick Everyone, one of us or one client, and 7, 30 or 90 days. A client tab shows only the post numbers of that client. Every card shows one big number, whether it is up or down against the same length of time just before, and a word for how it is going: Going up, Steady, Slipping, or for things we owe someone, All clear, Watch, Needs us. A short Needs us now list sits at the top. Tap a card for a bigger chart, one plain sentence, the split by person and a button to the screen where you fix it. The old tables are still there behind Show the detail tables.',

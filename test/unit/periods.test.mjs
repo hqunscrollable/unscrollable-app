@@ -130,3 +130,20 @@ test('the same rows give the same answer, and the rows are not changed', () => {
   assert.equal(JSON.stringify(a), JSON.stringify(b));
   assert.equal(JSON.stringify(input), copy);
 });
+
+// 1.9.46: the server sends one row per day and person with a count (n), not one row per comment, so the answer stays small and quick.
+test('comments sent as a count per day and person give the same numbers as one row each', () => {
+  const rows = [];
+  const add = (day, by, k) => { for (let i = 0; i < k; i++) rows.push({ day, by }); };
+  add('2026-12-18', 'Ali', 4); add('2026-12-17', 'Ali', 2); add('2026-12-17', 'Mehak', 3); add('2026-12-01', 'Tabish', 5); add('2026-10-25', 'Ali', 6); add('2026-12-12', 'Tabish', 1);
+  const counted = [{ day: '2026-12-18', by: 'Ali', n: 4 }, { day: '2026-12-17', by: 'Ali', n: 2 }, { day: '2026-12-17', by: 'Mehak', n: 3 }, { day: '2026-12-01', by: 'Tabish', n: 5 }, { day: '2026-10-25', by: 'Ali', n: 6 }, { day: '2026-12-12', by: 'Tabish', n: 1 }];
+  const a = computePeriods({ today, owner: 'All', comments: rows }), b = computePeriods({ today, owner: 'All', comments: counted });
+  assert.deepEqual(JSON.parse(JSON.stringify(b)), JSON.parse(JSON.stringify(a)));
+  assert.equal(b.ranges['7'].cm.v, 10);   // 4+2+3 and Tabish's one on 12 Dec
+  assert.equal(b.by.Ali['7'].cm.v, 6);
+});
+
+test('a bad count in a comment row counts as one, never NaN, negative or huge', () => {
+  const r = computePeriods({ today, owner: 'All', comments: [{ day: today, by: 'Ali', n: -4 }, { day: today, by: 'Ali', n: 'x' }, { day: today, by: 'Ali', n: NaN }, { day: today, by: 'Ali' }, { day: today, by: 'Ali', n: 1e12 }] });
+  assert.ok(Number.isFinite(r.ranges['7'].cm.v) && r.ranges['7'].cm.v >= 4 && r.ranges['7'].cm.v < 1e7, r.ranges['7'].cm.v);
+});

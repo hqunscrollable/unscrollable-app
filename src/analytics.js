@@ -229,7 +229,7 @@ function agg(evs, kind, from, to) {
   let a = 0, b = 0, n = 0, mx = null;
   for (const e of evs) {
     if (e.day < from || e.day > to) continue;
-    a += e.a; b += e.b || 0; n++;
+    a += e.a; b += e.b || 0; n += e.w || 1;
     if (mx == null || e.a > mx) mx = e.a;
   }
   if (kind === 'rate') return { v: b > 0 ? r1((a / b) * 100) : null, n };
@@ -253,7 +253,7 @@ function metricsFor(ev, today, days, withSeries) {
   return out;
 }
 
-/** input: { today, owner, leads, leadEvents, tasks, posts: [{ okey, published_at, has_numbers, impressions, reactions, comments, reposts }], comments: [{ day, by }] } */
+/** input: { today, owner, leads, leadEvents, tasks, posts: [{ okey, published_at, has_numbers, impressions, reactions, comments, reposts }], comments: [{ day, by, n? }] } */
 export function computePeriods(input) {
   const inp = input && typeof input === 'object' ? input : {};
   const today = isRealDate(inp.today) ? inp.today : new Date().toISOString().slice(0, 10);
@@ -286,7 +286,10 @@ export function computePeriods(input) {
       const dd = dayOf(k.done_at), due = isRealDate(k.due) ? k.due : null;
       if (dd && due) ev.ont.push({ day: dd, a: dd <= due ? 1 : 0, b: 1 });
     }
-    for (const c of rows(inp.comments)) { const d = isRealDate(c.day) ? c.day : null; if (d && mine(c.by)) ev.cm.push({ day: d, a: 1 }); }
+    for (const c of rows(inp.comments)) {   // one row per comment, or one row per day and person with a count n (1.9.46, much smaller)
+      const d = isRealDate(c.day) ? c.day : null, w = Number.isInteger(c.n) && c.n >= 1 && c.n <= 100000 ? c.n : 1;
+      if (d && mine(c.by)) ev.cm.push({ day: d, a: w, w });
+    }
     return ev;
   };
   const ranges = (who, series) => { const ev = build(who); return Object.fromEntries(PERIOD_RANGES.map((d) => [String(d), metricsFor(ev, today, d, series)])); };
