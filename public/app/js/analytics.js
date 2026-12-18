@@ -151,6 +151,26 @@
     if (N.owner === 'All') return k ? k + (k === 1 ? ' thing needs us. The rest is on track.' : ' things need us. The rest is on track.') : 'Nothing is waiting on us.';
     return k ? N.owner + ' has ' + k + (k === 1 ? ' thing' : ' things') + ' to look at.' : N.owner + ' is all clear.';
   }
+  /* 1.9.47 Audience: who sees this client's content (location, industry, seniority). From LinkedIn's big export, so it is the whole account, not one post. */
+  var AU_HELP = 'Where the readers are, what they do and how senior they are. LinkedIn gives this for the whole account, not for one post. On LinkedIn open Analytics, then Content, press Export, pick a long period, and add the file here.';
+  function audienceHtml(d) {
+    var cid = V.clientOf(N.owner); if (!cid) return '';
+    var a = d.audience, has = V.hasAudience(a), h = '<section class="card an-aud" aria-label="Audience"><div class="an-ph"><h2>Who sees the content</h2></div>';
+    var pick = '<input type="file" id="au_file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>'
+      + '<button type="button" class="btn' + (has ? '' : ' pri') + '" data-act="anaudpick"' + (N.audBusy ? ' disabled' : '') + '>' + (N.audBusy ? 'Reading the file...' : has ? 'Replace the file' : 'Add the LinkedIn file') + '</button>';
+    if (!has) return h + '<p class="an-au-help">' + esc(AU_HELP) + '</p>' + pick + '</section>';
+    var both = a.viewers.length && a.followers.length, tab = N.audTab === 'followers' && a.followers.length ? 'followers' : a.viewers.length ? 'viewers' : 'followers';
+    h += '<p class="an-au-help">' + esc(tab === 'viewers' ? 'People who saw the content' : 'People who follow the page') + ', ' + esc(V.audiencePeriod(a)) + '. The whole account, not one post.</p>';
+    if (both) h += '<div class="seg an-aus" role="group" aria-label="Which people">' + [['viewers', 'Who saw it'], ['followers', 'Followers']].map(function (x) { return '<button type="button" data-act="anaud" data-id="' + x[0] + '" aria-pressed="' + (tab === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    V.audienceGroups(a[tab], 50).forEach(function (g) {
+      var open = !!(N.audMore || {})[tab + g.cat], rows = open ? g.rows : g.rows.slice(0, 5), more = g.rows.length - rows.length;
+      h += '<div class="an-ag"><h3>' + esc(g.title) + '</h3>' + rows.map(function (r) { return '<div class="an-ar"><span class="l priv">' + esc(r.value) + '</span><span class="v tn">' + esc(r.text) + '</span><div class="tr"><i style="width:' + num(r.w) + '%"></i></div></div>'; }).join('')
+        + (more > 0 || open && g.rows.length > 5 ? '<button type="button" class="btn sm" data-act="anaudmore" data-id="' + esc(tab + g.cat) + '">' + (open ? 'Show fewer' : 'Show ' + more + ' more') + '</button>' : '') + '</div>';
+    });
+    h += '<div class="an-au-foot"><span class="sm mut">Added by ' + esc(a.updated_by || 'the team') + (a.updated_at ? ' on ' + esc(dayLabel(a.updated_at)) : '') + '</span><div class="an-acts">' + pick
+      + '<button type="button" class="btn" data-act="anaudrm">' + (N.audAsk ? 'Tap again to remove' : 'Remove') + '</button></div></div>';
+    return h + '</section>';
+  }
   var TABLES = { outreach: ['leads'], content: ['posts'], work: ['today', 'tasks'], clients: ['clients'], other: ['other'] };
   function areaOf(id) { for (var i = 0; i < V.AREAS.length; i++) if (V.AREAS[i].ids.indexOf(id) >= 0) return V.AREAS[i]; return null; }
   function detailHtml(d, id) {
@@ -178,8 +198,8 @@
     h += head(d && !d.empty ? headline(d) : 'Live counts from the app. Nothing here is example data.');
     if (N.err) h += '<div class="banner warn">Could not load the numbers. ' + esc(N.err) + ' <button type="button" class="btn sm" data-act="anretry">Try again</button></div>';
     if (!d) return h + (N.err ? '' : '<div class="sk" style="height:320px"></div>') + '</div>';
-    if (d.empty) return h + '<div class="card empty">Nothing to count yet' + (N.owner === 'All' ? '' : ' for ' + esc(whoName())) + (V.clientOf(N.owner) ? '. Once a post for this client goes live, its numbers appear here.' : '. Add a lead or a task and the numbers appear here.') + '</div></div>';
-    h += '<div class="an-cmp">Compared with the ' + N.range + ' days before.</div>' + needsHtml(d) + V.areasFor(!!V.clientOf(N.owner)).map(function (a) { return areaHtml(a, d); }).join('');
+    if (d.empty) return h + '<div class="card empty">Nothing to count yet' + (N.owner === 'All' ? '' : ' for ' + esc(whoName())) + (V.clientOf(N.owner) ? '. Once a post for this client goes live, its numbers appear here.' : '. Add a lead or a task and the numbers appear here.') + '</div>' + audienceHtml(d) + '</div>';
+    h += '<div class="an-cmp">Compared with the ' + N.range + ' days before.</div>' + needsHtml(d) + V.areasFor(!!V.clientOf(N.owner)).map(function (a) { return areaHtml(a, d); }).join('') + audienceHtml(d);
     if (!V.clientOf(N.owner)) h += '<div class="an-moreb"><button type="button" class="btn" data-act="ancard" data-id="other">More numbers: inbox, audits, calendar load</button></div>';
     return h + '</div>';
   };
@@ -318,6 +338,30 @@
   };
   U.acts.anopen = function (el) { if (U.openPost) U.openPost(el.getAttribute('data-id')); };   /* 1.9.7: the LinkedIn file is read on the post itself */
   U.acts.anwho = function (el) { var p = el.getAttribute('data-id'), c = V.clientOf(p); N.owner = p === 'All' || PEOPLE.indexOf(p) >= 0 || (c && N.clients.some(function (x) { return x.id === c; })) ? p : 'All'; N.open = null; N.tables = null; U.render(); keepPeople(); };
+  U.acts.anaud = function (el) { N.audTab = el.getAttribute('data-id') === 'followers' ? 'followers' : 'viewers'; N.audAsk = false; U.render(); };
+  U.acts.anaudmore = function (el) { var k = el.getAttribute('data-id') || ''; N.audMore = N.audMore || {}; N.audMore[k] = !N.audMore[k]; U.render(); };
+  U.acts.anaudpick = function () { var i = document.getElementById('au_file'); if (i && !N.audBusy) i.click(); };
+  function audSend(method, cid, body) {
+    return fetch('/app/api/clients/' + encodeURIComponent(cid) + '/audience', { method: method, credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-uns': '1' }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Not saved.'); return j; }); });
+  }
+  function audDone(msg) { N.audBusy = false; N.audAsk = false; N.cache = {}; N.err = null; U.toast(msg); U.render(); }
+  function audFail(e) { N.audBusy = false; U.toast('<b>Not saved.</b> ' + esc(e && e.message || 'Try again.')); U.render(); }
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || t.id !== 'au_file' || !t.files || !t.files.length) return;
+    var f = t.files[0], cid = V.clientOf(N.owner); t.value = '';
+    var bad = V.audienceFileOk(f); if (bad) { U.toast(esc(bad)); return; }
+    if (!cid || N.audBusy) return;
+    N.audBusy = true; U.render();
+    var r = new FileReader(); r.onerror = function () { audFail(new Error('Could not read that file.')); };
+    r.onload = function () { audSend('POST', cid, { file: V.b64(new Uint8Array(r.result)) }).then(function () { audDone('Audience saved.'); }).catch(audFail); };
+    r.readAsArrayBuffer(f);
+  });
+  U.acts.anaudrm = function () {
+    var cid = V.clientOf(N.owner); if (!cid || N.audBusy) return;
+    if (!N.audAsk) { N.audAsk = true; U.render(); return; }
+    N.audBusy = true; audSend('DELETE', cid).then(function () { audDone('Audience removed.'); }).catch(audFail);
+  };
   U.acts.anretry = function () { N.err = null; N.cache = {}; U.render(); };
 })();
 /* 1.9.0: the old Stats screen now lives inside Analytics. An old #stats bookmark opens Analytics. */

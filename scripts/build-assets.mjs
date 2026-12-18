@@ -15,6 +15,11 @@ const h10 = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, 8);
 
 // version.js holds only the version number (a few bytes), taken from the newest release note, so the app can know its own
 // version and check for a newer one without downloading the release notes. Returns the file text.
+/** 1.9.47: text with the line endings of the file it replaces. The copy that goes live is the one on the PC (CRLF), and its hash is what sw.js must hold. */
+export function sameEol(text, like) {
+  const lf = String(text).replace(/\r\n/g, '\n');
+  return typeof like === 'string' && like.includes('\r\n') ? lf.replace(/\n/g, '\r\n') : lf;
+}
 export function versionJs(releasesText) {
   const m = /\bv:\s*'(\d+\.\d+\.\d+)'/.exec(releasesText);
   if (!m) throw new Error('releases.js has no version');
@@ -72,9 +77,10 @@ if (isMain) {
   const pub = join(root, 'public'), swPath = join(pub, 'app', 'sw.js');
   const sw = readFileSync(swPath, 'utf8');
   const vp = join(pub, 'app', 'js', 'version.js'), vt = versionJs(readFileSync(join(pub, 'app', 'js', 'releases.js'), 'utf8'));
-  const vStale = !existsSync(vp) || readFileSync(vp, 'utf8') !== vt;
-  if (vStale && !process.argv.includes('--check')) { writeFileSync(vp, vt); console.log('version.js written (' + vt.trim() + ').'); }
-  const next = applyToSw(sw, computeManifest(pub));
+  const have = existsSync(vp) ? readFileSync(vp, 'utf8') : null, vOut = sameEol(vt, have);
+  const vStale = have === null || have !== vOut;
+  if (vStale && !process.argv.includes('--check')) { writeFileSync(vp, vOut); console.log('version.js written (' + vt.trim() + ').'); }
+  const next = sameEol(applyToSw(sw, computeManifest(pub)), sw);
   if (process.argv.includes('--check')) {
     if (vStale || next !== sw) { console.error('sw.js hashes or version.js are stale. Run: node scripts/build-assets.mjs'); process.exit(1); }
     console.log('sw.js hashes are current.');

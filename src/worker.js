@@ -18,6 +18,7 @@ import { cleanStats, statTotals, teamToday, STAT_KEYS } from './stats.js';
 import { isDoorToken, redactPath, postLabel, doorView, numbersOf, itemDoorUrl, itemDoorOpen, itemLinkReusable, itemLinkExpiry, ITEM_LINKS_LIVE } from './door.js';
 import { ITEM_MAX_PER_CLIENT, ITEM_MAX_FILES, ITEM_MAX_BYTES, ITEM_COMMENT_MAX, ALWAYS_TOLD, cleanItemTitle, cleanParts, cleanText, partsFromJson, filesInParts, afterEdit, canAnswer, cleanPart, alertTo, itemsForDoor, itemForDoor, itemMessage, itemMailSubject } from './items.js';
 import { REPORT_MAX_BYTES, REPORT_MAX_PER_CLIENT, isPdf, cleanTitle, cleanPeriod, readMeta, reportsForDoor, reportDisposition } from './reports.js';
+import { readAudienceFile, AUDIENCE_FILE_MAX } from './liaudience.js';
 import { parseLiFile, postIdsOf, sameLinkedInPost, zonedToUtc, EXPORT_KEYS, FILE_MAX } from './liexport.js';
 import { newType, liveEditProblem, keepDraft } from './delivery.js';
 import { formatFromFiles, formatFromHint, upgradeType } from './postformat.js';
@@ -923,7 +924,40 @@ async function analyticsClient(env, raw) {
     posts: pr.results.map((x) => ({ okey: x.owner, published_at: x.published_at, has_numbers: !!x.stats_at, impressions: x.impressions, reactions: x.reactions, comments: x.comments, reposts: x.reposts })) });
   delete out.periods.by;
   out.client = { id: cl.id, name: cl.name };
+  out.audience = await audienceOf(env, cl.id);   // 1.9.47
   return json(out);
+}
+
+// ---------- 1.9.47: Audience. Who sees a client's content, from LinkedIn's big analytics export (whole account, not one post) ----------
+const jsonList = (s) => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; } };
+async function audienceOf(env, cid) {
+  const r = await env.DB.prepare('SELECT from_day, to_day, viewers, followers, updated_at, updated_by FROM client_audience WHERE client_id = ?').bind(cid).first();
+  return r ? { from: r.from_day, to: r.to_day, viewers: jsonList(r.viewers), followers: jsonList(r.followers), updated_at: r.updated_at, updated_by: r.updated_by } : null;
+}
+async function audienceSave(env, user, cid, req) {
+  const b = await readJson(req);
+  const c = await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(cid).first();
+  if (!c) return bad('Not found.', 404);
+  const f = b.file;
+  const NOT = 'This is not LinkedIn\u2019s big analytics file. On the Content analytics page press Export, pick a long period, and use that file.';
+  if (typeof f !== 'string' || !f.length) return bad('Choose the LinkedIn analytics file first.');
+  if (f.length > Math.ceil(AUDIENCE_FILE_MAX / 3) * 4 + 8) return bad('This file is too big for the LinkedIn analytics export.', 413);
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(f)) return bad(NOT);
+  let bytes;
+  try { const s = atob(f); bytes = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i); } catch { return bad(NOT); }
+  const r = await readAudienceFile(bytes); if (r.err) return bad(r.err);
+  const x = r.v, t = nowIso();
+  await env.DB.prepare('INSERT INTO client_audience(client_id, from_day, to_day, viewers, followers, updated_at, updated_by) VALUES (?,?,?,?,?,?,?) ON CONFLICT(client_id) DO UPDATE SET from_day = excluded.from_day, to_day = excluded.to_day, viewers = excluded.viewers, followers = excluded.followers, updated_at = excluded.updated_at, updated_by = excluded.updated_by')
+    .bind(cid, x.from, x.to, JSON.stringify(x.viewers), JSON.stringify(x.followers), t, ownerOf(user)).run();
+  await log(env, user.login_id, 'client_audience_saved', 'client', cid, x.viewers.length + ' viewers, ' + x.followers.length + ' followers');
+  return json({ ok: true, viewers: x.viewers.length, followers: x.followers.length });
+}
+async function audienceDelete(env, user, cid) {
+  const c = await env.DB.prepare('SELECT id FROM clients WHERE id = ?').bind(cid).first();
+  if (!c) return bad('Not found.', 404);
+  await env.DB.prepare('DELETE FROM client_audience WHERE client_id = ?').bind(cid).run();
+  await log(env, user.login_id, 'client_audience_removed', 'client', cid);
+  return json({ ok: true });
 }
 async function postStatsSave(env, user, pid, req) {
   const b = await readJson(req);
@@ -4709,6 +4743,8 @@ async function route(req, env, ctx) {
     if (api === '/clients' && method === 'POST') return clientCreate(env, user, req);
     if ((m = api.match(/^\/clients\/([\w]+)$/)) && method === 'PATCH') return clientUpdate(env, user, m[1], req);
     if ((m = api.match(/^\/clients\/([\w]+)\/touch$/)) && method === 'POST') return clientTouch(env, user, m[1], req);
+    if ((m = api.match(/^\/clients\/([\w]+)\/audience$/)) && method === 'POST') return audienceSave(env, user, m[1], req);   // 1.9.47
+    if ((m = api.match(/^\/clients\/([\w]+)\/audience$/)) && method === 'DELETE') return audienceDelete(env, user, m[1]);
     if ((m = api.match(/^\/clients\/([\w]+)\/signin$/)) && method === 'POST') return clientSigninCreate(env, user, m[1], req);
     if ((m = api.match(/^\/clients\/([\w]+)\/signin\/off$/)) && method === 'POST') return clientSigninOff(env, user, m[1]);
     if ((m = api.match(/^\/clients\/([\w]+)\/signin\/link$/)) && method === 'POST') return clientSigninLink(env, user, m[1]);

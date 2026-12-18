@@ -57,13 +57,8 @@ const unxml = (s) => s.replace(/&(lt|gt|quot|apos|amp|#(\d{1,7})|#x([0-9a-f]{1,6
 const textOf = (xml) => unxml((xml.match(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g) || []).map((t) => t.replace(/^<t(?:\s[^>]*)?>|<\/t>$/g, '')).join(''));
 const colIndex = (ref) => { let n = 0; for (const ch of ref) n = n * 26 + (ch.charCodeAt(0) - 64); return n - 1; };
 
-/** The rows of the first sheet as lists of text, columns in place. */
-export async function readXlsxRows(bytes) {
-  const idx = zipIndex(bytes);
-  const sheetName = Object.keys(idx).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()[0];
-  if (!sheetName) throw new Error('no sheet');
-  const shared = idx['xl/sharedStrings.xml'] ? (await unpack(bytes, idx['xl/sharedStrings.xml'])).match(/<si>[\s\S]*?<\/si>/g) || [] : [];
-  const sheet = await unpack(bytes, idx[sheetName]);
+/** The cells of one sheet's XML as rows of text, columns in place. shared is the list of shared strings. */
+function sheetRows(sheet, shared) {
   const rows = [];
   for (const row of sheet.match(/<row\b[^>]*>[\s\S]*?<\/row>/g) || []) {
     if (rows.length >= 500) break;
@@ -82,6 +77,41 @@ export async function readXlsxRows(bytes) {
     rows.push(Array.from(cells, (c) => (c === undefined ? '' : c)));
   }
   return rows;
+}
+
+/** The rows of the first sheet as lists of text, columns in place. */
+export async function readXlsxRows(bytes) {
+  const idx = zipIndex(bytes);
+  const sheetName = Object.keys(idx).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()[0];
+  if (!sheetName) throw new Error('no sheet');
+  const shared = idx['xl/sharedStrings.xml'] ? (await unpack(bytes, idx['xl/sharedStrings.xml'])).match(/<si>[\s\S]*?<\/si>/g) || [] : [];
+  return sheetRows(await unpack(bytes, idx[sheetName]), shared);
+}
+
+/** 1.9.47: every sheet of a workbook by its name (trimmed, one space, capitals): { 'CONTENT DEMOGRAPHICS': rows }. Up to 20 sheets.
+ *  A sheet is read only when the workbook points at a real sheet part of the file, and when only (a list of names) is given, only those are unpacked. */
+export async function readXlsxBook(bytes, only) {
+  const idx = zipIndex(bytes);
+  if (!idx['xl/workbook.xml'] || !idx['xl/_rels/workbook.xml.rels']) throw new Error('no book');
+  const wb = await unpack(bytes, idx['xl/workbook.xml']), rels = await unpack(bytes, idx['xl/_rels/workbook.xml.rels']);
+  const target = {};
+  for (const m of rels.matchAll(/<Relationship\b([^>]*?)\/?>/g)) {
+    const id = /\bId="([^"]+)"/.exec(m[1]), tg = /\bTarget="([^"]+)"/.exec(m[1]);
+    if (id && tg) target[id[1]] = tg[1];
+  }
+  const shared = idx['xl/sharedStrings.xml'] ? (await unpack(bytes, idx['xl/sharedStrings.xml'])).match(/<si>[\s\S]*?<\/si>/g) || [] : [];
+  const out = {};
+  for (const m of wb.matchAll(/<sheet\b([^>]*?)\/?>/g)) {
+    const name = /\bname="([^"]*)"/.exec(m[1]), rid = /\br:id="([^"]+)"/.exec(m[1]);
+    const key = name && unxml(name[1]).trim().replace(/\s+/g, ' ').toUpperCase();
+    if (Array.isArray(only) && !only.includes(key)) continue;
+    if (Object.prototype.hasOwnProperty.call(out, key) || Object.keys(out).length >= 20) continue;   // the first sheet of a name counts
+    const tg = rid && Object.prototype.hasOwnProperty.call(target, rid[1]) ? target[rid[1]] : null;
+    const part = tg && (/^\/?(?:xl\/)?worksheets\/sheet\d+\.xml$/.exec(tg)) ? 'xl/' + tg.replace(/^\/?(?:xl\/)?/, '') : null;
+    if (!name || !part || !idx[part]) continue;
+    out[key] = sheetRows(await unpack(bytes, idx[part]), shared);
+  }
+  return out;
 }
 
 const FIELDS = {

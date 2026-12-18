@@ -1,9 +1,10 @@
 {
-  "updated": "2026-12-18",
+  "updated": "2026-12-19",
   "live": "1.9.46",
-  "built": "1.9.46",
+  "built": "1.9.47",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] 1.9.47 is BUILT, not deployed (branch audience-147, on live main 41f4384). MIGRATION 0046 (new table client_audience, only adds). Back up the database first. After deploy: hard reload, press Refresh, open Analytics, pick the client tab, add the LinkedIn big file (Analytics, Content, Export on LinkedIn) under Who sees the content, check the lists, switch to Followers, replace and remove it.",
     "[main] 1.9.46 is BUILT, not deployed (branch analytics-fast-146 on live main 17e4831). No migration. It makes /analytics lighter (Watchlist comments counted in the database) because the grey Showing the copy saved box appeared after 1.9.45 went live, and it refreshes the sw.js hash of anview.js (the live sw.js expects the LF copy, the deployed file is the CRLF copy). After deploy: hard reload, press Refresh, open Today and Analytics, check the grey box stays away.",
     "[main] 1.9.45 is BUILT, not deployed, on top of 1.9.44 and 1.9.43 (branch analytics-145 starts from posts-tabs-144 which starts from item-link-143, so deploy in that order or all together). No migration (the new time ranges are counted from dates already stored). After deploy: hard reload, press Refresh, open Analytics, press each person, 7, 30 and 90 days, swipe each row, open a card and the detail tables, check it on a phone.",
     "[main] 1.9.44 is BUILT, not deployed, on top of 1.9.43 (branch posts-tabs-144 starts from item-link-143, so deploy them together or 1.9.43 first). No migration. After deploy: hard reload, press Refresh, open Posts, press each person tab and each status, check it on a phone.",
@@ -54,7 +55,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.46 is LIVE (19 Dec 2026, version aac84712, no migration, backup uns-app-20261219-pre-1.9.46.sql on E:): Analytics answers faster, to stop the grey Showing the copy saved box. 1.9.45, 1.9.44 and 1.9.43 are live since 18 Dec. Tabish to hard reload, press Refresh, open Today and Analytics and check the grey box stays away (cause likely, not proven on live). Next: draft invoice preview fix.",
+  "right_now": "1.9.46 is LIVE (19 Dec 2026, version aac84712). 1.9.47 (Who sees the content, a client audience card from LinkedIn's big export, migration 0046) is built and waiting for Tabish's yes to deploy. Next: speed up the number strips with a light call if the grey box still shows.",
   "blocked_on_tabish": [
     "EIN pending (LLC filed 7 Dec 2026): when it arrives, set it as a Worker variable named COMPANY_EIN (Cloudflare dashboard or wrangler, never in the repo) so it prints on invoices. Then open the bank account, then Stripe or Wise.",
     "Pick mobile look: playful or premium (needed for the screen pass)",
@@ -604,6 +605,12 @@
       "state": "Built",
       "ver": "1.9.45",
       "note": "No migration. Branch analytics-145. Server counts each number for this time and the same length before, from dates already stored (src/analytics.js computePeriods). Rules in anview.js (verdict words, chart bars, needs us now). Old tables kept behind Show the detail tables. Phone and computer checked in the local preview. Client tabs added: /analytics?client=<id> returns only that client's post numbers (founders only), and the Everyone answer carries client_list (id and name)."
+    },
+    {
+      "name": "Audience card on the client tab (from LinkedIn's big analytics export)",
+      "state": "Built",
+      "ver": "1.9.47",
+      "note": "Migration 0046 (table client_audience, one row per client). POST /clients/:id/audience takes the .xlsx as base64 (founders only, never a Claude token), DELETE removes it, GET /analytics?client= carries audience. src/liaudience.js reads the CONTENT DEMOGRAPHICS and AUDIENCE DEMOGRAPHICS sheets (location, industry, seniority, company size, job title, company; a share of less than 1 percent kept as Under 1%). Whole account over the period, never per post. Rules in anview.js (groups, period line, base64). Unit tests liaudience and audience-view, integration audience-api."
     }
   ],
   "risks": [
@@ -618,6 +625,7 @@
     "Trap alerts use the same Resend mailbox as password resets. Capped at 40 a day so they cannot use up the free daily quota."
   ],
   "changelog": [
+    "[main] 1.9.47 built (19 Dec 2026, not deployed): Who sees the content. A client tab in Analytics gets an Audience card filled from LinkedIn's big analytics export (the Export button on the Content analytics page). Shows where readers are, industries, seniority, company size, job titles and companies for two lists, everyone who saw the content and the followers, for the whole account over the period (LinkedIn does not give it per post). Migration 0046 adds one table. Founders only, a bad or huge file is refused with a plain message, text from the file is shown as plain text.",
     "[main] 1.9.46 built (18 Dec 2026, not deployed): Analytics answers faster. 1.9.45 made /analytics read every Watchlist comment of the last 180 days one row at a time (up to about 13,000 rows), so on the live database it could take over 3 seconds and the app showed the grey Showing the copy saved box. The comments are now counted in the database (one row per day and person, at most 540 rows) and computePeriods takes the count (n). Same numbers, tested. Also sw.js now holds the hash of the deployed (CRLF) anview.js. Not proven on live, the cause is the likely one from the code; check the box stays away after deploy.",
     "[main] 1.9.45 built (18 Dec 2026, not deployed): Analytics in four plain questions. Outreach, Content, Work, Clients, each a row of slider cards on a phone (grid on a computer). Pick Everyone, one founder or one client, and 7, 30 or 90 days (a client tab shows only that client's Content numbers, from the new /analytics?client= answer). Each card: one big number, up or down against the same length of time just before, a verdict word (Going up, Steady, Slipping; All clear, Watch, Needs us; Too early to say under 10 events), and a small chart. Needs us now list on top. A card opens a detail with a bigger chart, one plain sentence, split by person and a button to the screen to fix it; the old tables sit behind Show the detail tables; inbox, audits and calendar load under More numbers. Server: /analytics now also returns periods (counted from lead sent and stage dates, task done dates, post published dates and numbers, watchlist comments), no migration, one new field only. Tested: unit (periods 11, rules 15), integration (analytics-api), break-it pass with bad owners, token, origin and injected text.",
     "[main] 1.9.44 built (18 Dec 2026, not deployed): Posts in tabs with avatars. One tab per person (Everyone, each client, each founder) with an avatar and a needs-us badge, a slim status row (Needs us, Waiting, Approved, Live, All) in place of the five tiles, and one list in place of one card per person. Counts, the top line and Coming up follow the chosen tab. Rules in editorview.js (peopleTabs, postsOf, whoOk, avatar, personLine), 14 new unit tests. No migration. Sits on 1.9.43.",

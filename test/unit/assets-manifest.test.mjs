@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { computeManifest, applyToSw, parseBlock, versionJs } from '../../scripts/build-assets.mjs';
+import { computeManifest, applyToSw, parseBlock, versionJs, sameEol } from '../../scripts/build-assets.mjs';
 
 const root = new URL('../../', import.meta.url);
 const rd = (p) => readFileSync(new URL(p, root), 'utf8');
@@ -68,4 +68,12 @@ test('the install list stays small: only the first batch, the stylesheet and the
   const core = parseBlock(sw).core;
   assert.ok(!core.includes('/app/js/releases.js') && !core.includes('/app/js/delivery.js') && !core.includes('/app/icon-192.png'));
   assert.ok(core.includes('/app/js/version.js') && core.includes('/app/js/live.js'));
+});
+
+test('a file written by the build keeps the line endings the file on disk already has (the live copy is the CRLF one on the PC)', () => {
+  assert.equal(sameEol('a\nb\n', 'x\r\ny\r\n'), 'a\r\nb\r\n');
+  assert.equal(sameEol('a\r\nb\n', 'x\r\ny\r\n'), 'a\r\nb\r\n');   // no double conversion
+  assert.equal(sameEol('a\r\nb\n', 'x\ny\n'), 'a\nb\n');
+  assert.equal(sameEol('a\nb\n', null), 'a\nb\n');       // a file that is not there yet stays as it is
+  assert.equal(sameEol('a\nb\n', ''), 'a\nb\n');
 });

@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.47', date: '19 Dec 2026', title: 'Who sees the content',
+    what: 'On a client tab in Analytics there is a new card, Who sees the content. It shows where the readers are, their industries, how senior they are, company size, job titles and companies, as bars. One list is for everyone who saw the content, one is for the followers.',
+    does: 'Add the big analytics file from LinkedIn once (Analytics on LinkedIn, Content, Export, pick a long period) and the app sorts it into the card. A newer file replaces the old one. LinkedIn only gives this for the whole account over that period, not for one post, so the card says so.',
+    friction: 'No more reading a spreadsheet to see who the content reaches. It is one glance, on the phone.',
+    where: 'Analytics, pick a client tab, scroll to Who sees the content.' },
   { v: '1.9.46', date: '18 Dec 2026', title: 'Analytics answers faster',
     what: 'Analytics and the small number strips on Today, Leads, Tasks and Calendar now load quicker. The Watchlist comments are counted in the database, a few hundred rows instead of thousands.',
     does: 'The grey box that says Showing the copy saved just now appears when the numbers take more than three seconds. They should now arrive in time, so it should stay away. If it still shows, tap it once to refresh.',

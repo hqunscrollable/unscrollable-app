@@ -175,6 +175,57 @@
     var r = (Array.isArray(rows) ? rows : []).filter(function (x) { return x && x.engagement_rate != null && x.label; })[0];
     return r ? 'Best type so far: ' + r.label : '';
   }
+  /* 1.9.47 Audience: who sees a client's content. The lists come from LinkedIn's big export and are for the whole account, not one post. */
+  var AUD = [['location', 'Where they are'], ['industry', 'Industries'], ['seniority', 'Seniority'], ['company size', 'Company size'], ['job title', 'Job titles'], ['company', 'Companies']];
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  /* The saved list as groups in a fixed order: [{ cat, title, rows: [{ value, text, w }], more }]. Biggest share first, top "limit" rows shown. */
+  function audienceGroups(list, limit) {
+    var xs = Array.isArray(list) ? list : [], lim = typeof limit === 'number' && limit > 0 ? Math.floor(limit) : 5, out = [];
+    AUD.forEach(function (c) {
+      var rows = [];
+      xs.forEach(function (r, i) {
+        if (!r || typeof r !== 'object' || r.cat !== c[0] || typeof r.value !== 'string' || !r.value.trim()) return;
+        var p = typeof r.pct === 'number' && isFinite(r.pct) ? r.pct : -1; if (p < 0 || p > 100) return;
+        rows.push({ value: r.value.trim().slice(0, 80), p: p, small: r.small === true, i: i });
+      });
+      if (!rows.length) return;
+      rows.sort(function (a, b) { return b.p - a.p || a.i - b.i; });
+      var mx = Math.max(rows[0].p, 10), shown = rows.slice(0, lim);   /* the scale tops out at 10%, so a small share never looks big */
+      out.push({ cat: c[0], title: c[1], more: rows.length - shown.length, rows: shown.map(function (r) {
+        return { value: r.value, text: r.small ? 'Under 1%' : (Math.round(r.p * 100) / 100) + '%', w: Math.max(0, Math.min(100, Math.round(r.p / mx * 100))) };
+      }) });
+    });
+    return out;
+  }
+  function dmy(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s == null ? '' : s)); if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) return null;
+    return { y: +m[1], mo: +m[2], d: +m[3] };
+  }
+  /* "1 Jul to 18 Dec 2026", or plain words when the file had no dates. */
+  function audiencePeriod(a) {
+    var f = a && typeof a === 'object' ? dmy(a.from) : null, t = a && typeof a === 'object' ? dmy(a.to) : null;
+    if (!f || !t) return 'dates not in the file';
+    return f.d + ' ' + MON[f.mo - 1] + (f.y !== t.y ? ' ' + f.y : '') + ' to ' + t.d + ' ' + MON[t.mo - 1] + ' ' + t.y;
+  }
+  function hasAudience(a) { return !!a && typeof a === 'object' && ((Array.isArray(a.viewers) && a.viewers.length > 0) || (Array.isArray(a.followers) && a.followers.length > 0)); }
+  var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  /* Bytes to base64 text, with no help from the page (works for a big file, no stack limit). */
+  function b64(u8) {
+    var s = '', n = u8.length, i = 0, a, b, c;
+    for (; i + 2 < n; i += 3) { a = u8[i]; b = u8[i + 1]; c = u8[i + 2]; s += B64[a >> 2] + B64[((a & 3) << 4) | (b >> 4)] + B64[((b & 15) << 2) | (c >> 6)] + B64[c & 63]; }
+    if (n - i === 1) { a = u8[i]; s += B64[a >> 2] + B64[(a & 3) << 4] + '=='; }
+    else if (n - i === 2) { a = u8[i]; b = u8[i + 1]; s += B64[a >> 2] + B64[((a & 3) << 4) | (b >> 4)] + B64[(b & 15) << 2] + '='; }
+    return s;
+  }
+  /* Checked before anything is sent: an empty text when the file may go. */
+  function audienceFileOk(f) {
+    if (!f || typeof f !== 'object') return 'Choose a file first.';
+    if (!/\.xlsx$/i.test(String(f.name || ''))) return 'This needs the .xlsx file from LinkedIn.';
+    if (!(f.size > 0)) return 'That file is empty.';
+    if (f.size > 70000) return 'That file is too big for the LinkedIn analytics export.';
+    return '';
+  }
   window.UNSAnView = { areasFor: areasFor, clientOf: clientOf, clientTabs: clientTabs, AREAS: AREAS, CARDS: CARDS, RANGES: RANGES, FOUNDERS: FOUNDERS, pickRange: pickRange, fmt: fmt, snapTone: snapTone, trend: trend, deltaText: deltaText, bars: bars,
-    needs: needs, snapCount: snapCount, cardsFor: cardsFor, byPerson: byPerson, splitNumbers: splitNumbers, fill: fill, topPosts: topPosts, typeLine: typeLine };
+    needs: needs, snapCount: snapCount, cardsFor: cardsFor, byPerson: byPerson, splitNumbers: splitNumbers, fill: fill, topPosts: topPosts, typeLine: typeLine,
+    audienceGroups: audienceGroups, audiencePeriod: audiencePeriod, hasAudience: hasAudience, b64: b64, audienceFileOk: audienceFileOk };
 })();
