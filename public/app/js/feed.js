@@ -20,7 +20,7 @@
     + '.uf-ov{position:fixed;inset:0;z-index:1000;background:rgba(15,17,21,.6);display:flex;flex-direction:column}.uf-ov-top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:#fff;color:#191919;border-bottom:1px solid #e0dfdc}.uf-ov-top b{font-size:15px}.uf-ov-seg{display:flex;border:1px solid #d0d0d0;border-radius:999px;overflow:hidden}.uf-ov-seg button{border:0;background:#fff;color:#444;font:600 13px/1 inherit;padding:10px 14px;min-height:40px;cursor:pointer}.uf-ov-seg button[aria-pressed="true"]{background:#191919;color:#fff}.uf-ov-x{width:40px;height:40px;border:0;background:none;font-size:22px;cursor:pointer;color:#191919;border-radius:8px}.uf-ov-body{flex:1 1 auto;overflow:auto;background:#f4f2ee}'
     + '.uf-tw{position:relative;padding:0 16px 8px}.uf-tx{white-space:pre-wrap;overflow-wrap:anywhere}'
     + '.uf-tx.clamp{max-height:60px;overflow:hidden}'
-    + '.uf-tx mark{background:#fff1a8;color:inherit;border-radius:2px}'
+    + '.uf-tx mark{background:#fff1a8;color:inherit;border-radius:2px}.uf-tx .uf-men{color:#0a66c2;font-weight:600}'
     + '.uf-more{position:absolute;right:16px;bottom:8px;height:20px;line-height:20px;min-height:0;border:0;border-radius:0;padding:0 0 0 36px;font:inherit;color:#666;cursor:pointer;background:linear-gradient(90deg,rgba(255,255,255,0),#fff 32px)}.uf-more:hover{color:#0a66c2;text-decoration:underline}'
     + '.uf-less{border:0;background:none;padding:0;min-height:0;margin-top:2px;font:inherit;color:#666;cursor:pointer}.uf-less:hover{color:#0a66c2;text-decoration:underline}'
     + '.uf-media{background:#f3f2ef;border-top:1px solid #e0dfdc;border-bottom:1px solid #e0dfdc}'
@@ -43,14 +43,23 @@
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function initial(name) { return (String(name || '?').trim().charAt(0) || '?').toUpperCase(); }
 
-  /* text with the highlighted words of open comments marked */
+  /* 1.9.48: the saved @Names (set by the post editor) show in blue, like a LinkedIn tag */
+  var mentionNames = [];
+  function setMentions(names) { mentionNames = Array.isArray(names) ? names.filter(function (n) { return typeof n === 'string'; }) : []; }
+  /* text with the highlighted words of open comments marked, and @Names in blue */
   function fillText(box, text, marks) {
     box.textContent = '';
     var spans = [];
-    (marks || []).forEach(function (q) { var i = q ? text.indexOf(q) : -1; if (i >= 0) spans.push([i, i + q.length]); });
+    (marks || []).forEach(function (q) { var i = q ? text.indexOf(q) : -1; if (i >= 0) spans.push([i, i + q.length, 'mark']); });
+    if (mentionNames.length && window.UNSMention) window.UNSMention.spans(text, mentionNames).forEach(function (s) { spans.push([s[0], s[1], 'men']); });
     spans.sort(function (a, b) { return a[0] - b[0]; });
     var pos = 0;
-    spans.forEach(function (s) { if (s[0] < pos) return; if (s[0] > pos) box.appendChild(document.createTextNode(text.slice(pos, s[0]))); box.appendChild(el('mark', '', text.slice(s[0], s[1]))); pos = s[1]; });
+    spans.forEach(function (s) {
+      if (s[0] < pos) return;
+      if (s[0] > pos) box.appendChild(document.createTextNode(text.slice(pos, s[0])));
+      box.appendChild(s[2] === 'mark' ? el('mark', '', text.slice(s[0], s[1])) : el('span', 'uf-men', text.slice(s[0], s[1])));
+      pos = s[1];
+    });
     if (pos < text.length) box.appendChild(document.createTextNode(text.slice(pos)));
   }
   /* cut at 3 lines; show "...see more" only when the text really is longer */
@@ -293,5 +302,5 @@
   function loadSize(st, key, fallback, allowed) { try { return pickSize(st ? st.getItem(key) : null, fallback, allowed); } catch (e) { return fallback; } }
   function saveSize(st, key, v, allowed) { if (pickSize(v, null, allowed) !== v || !st) return; try { st.setItem(key, v); } catch (e) { /* private mode: this visit only */ } }
   window.addEventListener('resize', function () { [].forEach.call(document.querySelectorAll('.uf-tw'), fold); });
-  window.UNSFeed = { photoOk: photoOk, feedView: feedView, openFeed: openFeed, commentList: commentList, card: card, pair: pair, setText: setText, ratio: ratio, pickSize: pickSize, loadSize: loadSize, saveSize: saveSize };
+  window.UNSFeed = { photoOk: photoOk, feedView: feedView, openFeed: openFeed, commentList: commentList, card: card, pair: pair, setText: setText, setMentions: setMentions, ratio: ratio, pickSize: pickSize, loadSize: loadSize, saveSize: saveSize };
 })();

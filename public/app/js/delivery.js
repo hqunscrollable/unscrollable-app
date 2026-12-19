@@ -199,6 +199,7 @@
   var IC = {
     x: SVG('<path d="M6 6l12 12M18 6L6 18"/>'),
     dots: SVG('<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>'),
+    at: SVG('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>', 18),
     smile: SVG('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/>', 18),
     copy: SVG('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>', 18),
     phone: SVG('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', 18)
@@ -237,10 +238,11 @@
       post: function () {
         return (isNew ? '<label class="f">Whose post<select id="p_owner">' + ownerOpts(f.sel || '') + '</select></label>' : '') + (fbOpen ? fbBox(fbOpen, true) : '') + sentWarn
           + inp('Title (for us, not shown on LinkedIn)', 'p_title', f.title, 'maxlength="160" autocomplete="off"')
-          + '<div class="pe-tools">' + fmtBar('') + '<div class="pe-tools-r"><button type="button" class="pe-ib" data-act="dvpemoji" aria-expanded="false" aria-controls="p_emo" title="Add an emoji" aria-label="Add an emoji">' + IC.smile + '</button>'
+          + '<div class="pe-tools">' + fmtBar('') + '<div class="pe-tools-r"><button type="button" class="pe-ib" data-act="dvpmen" aria-controls="p_men" title="Mention a person or a company" aria-label="Mention someone">' + IC.at + '<span>Mention</span></button><button type="button" class="pe-ib" data-act="dvpemoji" aria-expanded="false" aria-controls="p_emo" title="Add an emoji" aria-label="Add an emoji">' + IC.smile + '</button>'
           + '<button type="button" class="pe-ib" data-act="dvpcopy" title="Copy the post with its formatting" aria-label="Copy post">' + IC.copy + '<span>Copy post</span></button></div></div>'
+          + '<div class="pe-men" id="p_men"' + (D.men && D.men.add ? '' : ' hidden') + '>' + (D.men && D.men.add ? menForm() : '') + '</div>'
           + '<div class="pe-emo" id="p_emo" hidden role="group" aria-label="Emoji">' + EMOJI.map(function (e) { return '<button type="button" data-act="dvpemo" data-e="' + e + '" aria-label="Add ' + e + '">' + e + '</button>'; }).join('') + '</div>'
-          + '<label class="f">Post text<textarea id="p_body" rows="12" maxlength="3000" data-input="dvcount">' + esc(f.body || '') + '</textarea></label><div class="sm mut" id="p_count" style="margin-top:6px">' + countText(f.body || '') + '</div>'
+          + '<label class="f">Post text<textarea id="p_body" rows="12" maxlength="3000" data-input="dvcount">' + esc(f.body || '') + '</textarea></label><div class="sm mut" id="p_count" style="margin-top:6px">' + countText(f.body || '') + '</div><div class="sm pe-mnote" id="p_mnote">' + menNote(f.body || '') + '</div>'
           + (f.id ? sec('visual', 'Visual', filesBlock(f)) : '');
       },
       results: function () { return sec('results', 'Results', '<div class="dv-res">' + numbersBlock(f) + takeawayBlock(f) + '</div>', { sub: 'Add the numbers a day after it went live, then say if it hit or missed.' }); },
@@ -387,6 +389,7 @@
     }
     h += '<div class="sm" style="margin-bottom:8px">Goes to ' + where + what + ', public, right away. The first comment is not posted by the app: you get it ready to copy after.</div>';
     if (i.last_error) h += '<div class="sm mut" style="margin-bottom:8px">Last try: ' + esc(i.last_error) + '</div>';
+    h += menPublishLine(i.mentions);
     h += P.sure === 'go'
       ? '<div class="row"><button type="button" class="btn pri" data-act="dvpubgo"' + (P.sending ? ' disabled' : '') + '>' + (P.sending ? 'Sending to LinkedIn' : 'Yes, post it now') + '</button><button type="button" class="btn" data-act="dvpubcancel"' + (P.sending ? ' disabled' : '') + '>Cancel</button></div>'
       : '<button type="button" class="btn pri" data-act="dvpubask" data-v="go">Publish now</button>';
@@ -754,6 +757,7 @@
     var sr = document.getElementById('p_srcrow'); if (sr) sr.style.display = sel0.indexOf('c:') === 0 ? '' : 'none';
     if (f.id) { if (sel0.indexOf('c:') === 0) { f.client_id = sel0.slice(2); f.for_founder = null; } else if (sel0.indexOf('f:') === 0) { f.for_founder = sel0.slice(2); f.client_id = null; } }
     var c = document.getElementById('p_count'); if (c) c.textContent = countText(f.body);
+    if (t.id === 'p_body') menCheck();   /* 1.9.48: mentions: the note under the text and the @ picker */
     var s = val('p_owner'); var nm = f.id ? ownerName(f) : (s.indexOf('c:') === 0 ? clientName(s.slice(2)) : s.indexOf('f:') === 0 ? s.slice(2) : '');
     var key = nm + '|' + (f.first_comment || '') + '|' + D.view;
     if (key !== D.prevKey) mountPreview(); else if (window.UNSFeed) [].forEach.call(document.querySelectorAll('#p_prev .uf-card'), function (c) { window.UNSFeed.setText(c, f.body, openQuotes(f)); });
@@ -839,8 +843,126 @@
   U.acts.dvpcopy = function () {
     var t = val('p_body') || (D.post && D.post.body) || '';
     if (!t) { U.toast('Nothing to copy yet.'); return; }
-    var ok = function () { U.done ? U.done('Post copied') : U.toast('Post copied.'); };
+    var ok = function () { var u = menUsed(t); if (u.length) U.toast('<b>Post copied.</b> Pasting does not tag anyone: on LinkedIn, delete the last letter of ' + (u.length > 1 ? 'each name' : esc(u[0].name)) + ' and pick the person from the list.'); else U.done ? U.done('Post copied') : U.toast('Post copied.'); };
     try { navigator.clipboard.writeText(t).then(ok, function () { var ta = document.getElementById('p_body'); if (ta) { ta.focus(); ta.select(); } U.toast('Press Ctrl+C to copy.'); }); } catch (e) { U.toast('Press Ctrl+C to copy.'); }
+  };
+  /* ---- 1.9.48: mentions. The text keeps a plain @Name; the team list says which names become a real LinkedIn tag when "Publish now" sends it. ---- */
+  D.men = D.men || { list: null, loading: false, add: false, manage: false, q: null, shown: [], done: -1 };
+  function menNames() { return ((D.men && D.men.list) || []).map(function (x) { return x.name; }); }
+  function menUsed(text) { return window.UNSMention && D.men && D.men.list ? window.UNSMention.used(text || '', D.men.list) : []; }
+  function menNote(body) {
+    var u = menUsed(body);
+    if (!u.length) { if (!D.men.list && !D.men.loading) setTimeout(menLoad, 0); return ''; }
+    var tag = u.filter(function (x) { return x.tag; }).map(function (x) { return esc(x.name); }), plain = u.filter(function (x) { return !x.tag; }).map(function (x) { return esc(x.name); });
+    return '<b>Mentions.</b> ' + (tag.length ? 'Tagged for real when you press Publish now: ' + tag.join(', ') + '. ' : '')
+      + (plain.length ? 'Plain text, tag by hand on LinkedIn: ' + plain.join(', ') + '. ' : '')
+      + '<span class="mut">Copying and pasting never tags anyone: on LinkedIn, delete the last letter of the name and pick the person from the list.</span>';
+  }
+  function menPublishLine(m) {
+    if (!m || !m.length) return '';
+    var tag = m.filter(function (x) { return x.tag; }).map(function (x) { return esc(x.name); }), plain = m.filter(function (x) { return !x.tag; }).map(function (x) { return esc(x.name); });
+    return '<div class="sm" style="margin-bottom:8px">' + (tag.length ? 'Tagged for real: <b>' + tag.join(', ') + '</b>. ' : '') + (plain.length ? 'Plain text, tag by hand after: <b>' + plain.join(', ') + '</b>.' : '') + '</div>';
+  }
+  function menLoad(force) {
+    var M = D.men; if (M.loading || (M.list && !force)) return Promise.resolve();
+    M.loading = true;
+    return api('GET', '/mentions').then(function (r) { M.list = r.mentions || []; }, function () { M.list = M.list || []; }).then(function () { M.loading = false; menApply(); });
+  }
+  /* the list changed or arrived: the blue words in the preview, the note under the text, the picker */
+  function menApply() {
+    if (window.UNSFeed && window.UNSFeed.setMentions) window.UNSFeed.setMentions(menNames());
+    if (!D.post) return;
+    var n = document.getElementById('p_mnote'); if (n) n.innerHTML = menNote(val('p_body') || D.post.body || '');
+    if (document.getElementById('p_prev')) mountPreview();
+    menCheck();
+  }
+  function menRow(x, i) {
+    return '<button type="button" class="pe-men-i" data-act="dvpmpick" data-i="' + i + '"><span class="pe-men-n">' + esc(x.name) + '</span><span class="pe-men-k">' + (x.kind === 'organization' ? 'Company' : 'Person') + ' · ' + (x.tag ? 'real tag' : 'plain text') + '</span></button>';
+  }
+  function menForm() {
+    var q = D.men.q ? D.men.q.query.trim() : '';
+    return '<div class="pe-men-h">Add a person or company</div>'
+      + '<label class="f">Name, written as LinkedIn shows it<input id="pm_name" type="text" maxlength="100" autocomplete="off" value="' + esc(D.men.nameDraft != null ? D.men.nameDraft : q) + '"></label>'
+      + '<label class="f">LinkedIn link or id<input id="pm_link" type="text" maxlength="500" autocomplete="off" placeholder="https://www.linkedin.com/company/12345678/" value="' + esc(D.men.linkDraft || '') + '"></label>'
+      + '<div class="sm mut">A company gets a real tag when the link holds its number: open the company on LinkedIn, press See all employees, and paste that address. A person stays plain text unless they connected LinkedIn here; paste their profile link and tag them by hand on LinkedIn. LinkedIn only turns a tag into a link when the name matches.</div>'
+      + '<div class="row"><button type="button" class="btn pri" data-act="dvpmsave"' + (D.men.busy ? ' disabled' : '') + '>' + (D.men.busy ? 'Saving' : 'Save and add') + '</button><button type="button" class="btn" data-act="dvpmcancel">Cancel</button></div>';
+  }
+  function menManage() {
+    var rows = (D.men.list || []).filter(function (x) { return x.id; });
+    return '<div class="pe-men-h">Your list</div>' + (rows.length ? rows.map(function (x) {
+      return '<div class="pe-men-i pe-men-m"><span class="pe-men-n">' + esc(x.name) + '</span><span class="pe-men-k">' + (x.tag ? 'real tag' : 'plain text') + '</span><button type="button" class="btn sm" data-act="dvpmdel" data-id="' + esc(x.id) + '" aria-label="Remove ' + esc(x.name) + '">Remove</button></div>';
+    }).join('') : '<div class="sm mut">Nothing saved yet. People who connected LinkedIn here are always in the picker.</div>') + '<button type="button" class="pe-men-add" data-act="dvpmback">Back</button>';
+  }
+  function menHide() { var p = document.getElementById('p_men'); if (p && !D.men.add) { p.hidden = true; p.innerHTML = ''; } }
+  /* look at the caret: after "@" and a few letters, show the names that fit */
+  function menCheck() {
+    var p = document.getElementById('p_men'), ta = document.getElementById('p_body'), M = D.men, MN = window.UNSMention;
+    if (!p || !ta || !MN || M.add) return;
+    if (M.done >= 0 && ta.value.charAt(M.done) !== '@') M.done = -1;
+    var q = ta.disabled || document.activeElement !== ta ? null : MN.atQuery(ta.value, ta.selectionStart);
+    if (!q || q.start === M.done) { if (!M.manage) menHide(); return; }
+    if (!M.list) menLoad();
+    M.q = q;
+    if (M.manage) { p.hidden = false; p.innerHTML = menManage(); return; }
+    var shown = MN.filter(M.list || [], q.query); M.shown = shown;
+    p.hidden = false;
+    p.innerHTML = '<div class="pe-men-h">Mention someone</div>' + (shown.length ? shown.map(menRow).join('') : '<div class="sm mut">' + (M.list ? 'No one on the list with that name yet.' : 'Loading the list') + '</div>')
+      + '<div class="row pe-men-f"><button type="button" class="pe-men-add" data-act="dvpmnew">+ Add a person or company</button><button type="button" class="pe-men-add" data-act="dvpmmanage">Your list</button></div>';
+  }
+  ['keyup', 'click'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.target && e.target.id === 'p_body') menCheck(); }); });
+  /* a tap on the list keeps the cursor in the text */
+  document.addEventListener('mousedown', function (e) { if (e.target && e.target.closest && e.target.closest('#p_men') && !/^(INPUT|TEXTAREA|LABEL)$/.test(e.target.tagName)) e.preventDefault(); });
+  function menInsert(name) {
+    var ta = document.getElementById('p_body'), M = D.men; if (!ta || ta.disabled || !M.q) return false;
+    var end = M.q.start + 1 + M.q.query.length;
+    var r = window.UNSMention.insertAt(ta.value, M.q.start, end, name);
+    if (!r) { U.toast('That would go over 3,000 characters.'); return false; }
+    M.done = M.q.start; M.q = null;
+    ta.value = r.text; ta.focus(); ta.setSelectionRange(r.caret, r.caret);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));   /* updates the preview, the count and, on a live post, saves */
+    menHide();
+    return true;
+  }
+  U.acts.dvpmen = function () {
+    var ta = document.getElementById('p_body'); if (!ta || ta.disabled) return;
+    var a = ta.selectionStart == null ? ta.value.length : ta.selectionStart, b = ta.selectionEnd == null ? a : ta.selectionEnd, prev = a > 0 ? ta.value.charAt(a - 1) : '';
+    var add = prev && !/[\s(]/.test(prev) ? ' @' : '@';
+    if (ta.value.length - (b - a) + add.length > 3000) { U.toast('That would go over 3,000 characters.'); return; }
+    D.men.manage = false; D.men.done = -1;
+    ta.value = ta.value.slice(0, a) + add + ta.value.slice(b); ta.focus(); ta.setSelectionRange(a + add.length, a + add.length);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  U.acts.dvpmpick = function (el) { var x = D.men.shown[Number(el.getAttribute('data-i'))]; if (x) menInsert(x.name); };
+  U.acts.dvpmnew = function () {
+    var M = D.men; M.add = true; M.manage = false; M.busy = false; M.nameDraft = null; M.linkDraft = '';
+    var p = document.getElementById('p_men'); if (p) { p.hidden = false; p.innerHTML = menForm(); var n = document.getElementById('pm_name'); if (n) n.focus(); }
+  };
+  U.acts.dvpmcancel = function () { D.men.add = false; var p = document.getElementById('p_men'); if (p) { p.hidden = true; p.innerHTML = ''; } var ta = document.getElementById('p_body'); if (ta) ta.focus(); };
+  U.acts.dvpmmanage = function () { D.men.manage = true; var p = document.getElementById('p_men'); if (p) { p.hidden = false; p.innerHTML = menManage(); } };
+  U.acts.dvpmback = function () { D.men.manage = false; menCheck(); };
+  U.acts.dvpmsave = function () {
+    var M = D.men; if (M.busy) return;
+    var name = val('pm_name').trim(), link = val('pm_link').trim();
+    if (!name || !link) { U.toast('Write the name and paste the LinkedIn link or id.'); return; }
+    M.busy = true; M.nameDraft = name; M.linkDraft = link;
+    var p = document.getElementById('p_men'); if (p) p.innerHTML = menForm();
+    api('POST', '/mentions', { name: name, target: link }).then(function (r) {
+      M.busy = false; M.add = false;
+      M.list = (M.list || []).filter(function (x) { return x.name.toLowerCase() !== r.name.toLowerCase(); }).concat([{ id: r.id, name: r.name, kind: r.kind, tag: !!r.tag, url: r.url, source: 'saved' }]);
+      if (window.UNSFeed && window.UNSFeed.setMentions) window.UNSFeed.setMentions(menNames());
+      if (M.q) menInsert(r.name);
+      var pp = document.getElementById('p_men'); if (pp) { pp.hidden = true; pp.innerHTML = ''; }
+      U.toast(r.tag ? '<b>' + esc(r.name) + ' added.</b> It becomes a real tag when you press Publish now.' : '<b>' + esc(r.name) + ' added as plain text.</b> Tag them by hand on LinkedIn after you paste.');
+      menApply();
+    }, function (e) { M.busy = false; var pp = document.getElementById('p_men'); if (pp) pp.innerHTML = menForm(); if (e.message !== 'auth') U.toast('<b>Not added.</b> ' + esc(e.message)); });
+  };
+  U.acts.dvpmdel = function (el) {
+    var mid = el.getAttribute('data-id'); if (!mid) return;
+    api('DELETE', '/mentions/' + encodeURIComponent(mid)).then(function () {
+      D.men.list = (D.men.list || []).filter(function (x) { return x.id !== mid; }); menApply();
+      var p = document.getElementById('p_men'); if (p && D.men.manage) { p.hidden = false; p.innerHTML = menManage(); }
+      U.toast('Removed. Posts keep the plain @name.');
+    }, function (e) { if (e.message !== 'auth') U.toast('<b>Not removed.</b> ' + esc(e.message)); });
   };
   U.acts.dvpemoji = function (el) { var p = document.getElementById('p_emo'); if (!p) return; p.hidden = !p.hidden; el.setAttribute('aria-expanded', String(!p.hidden)); };
   U.acts.dvpemo = function (el) {

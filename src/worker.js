@@ -38,6 +38,7 @@ import { googleEndpoints, googleAuthorizeUrl, readIdToken, chooseUser } from './
 import { pktDayStart, launchSummary } from './launchlist.js';
 import { cleanPlan, dueAt, commentState, whatToSend, commentRequest, commentVerdict, refusalReason, blockedRecently, commentConnProblem, autoCommentProblem } from './comments.js';
 import { trapFor, trapResponse, hitRow, alertMail, cleanPath, ALERT_WINDOW_MS, IP_LOG_CAP, ALL_LOG_CAP, ALL_ALERT_CAP, DAY_ALERT_CAP, KEEP_DAYS } from './traps.js';
+import { cleanName as cleanMentionName, readTarget, findMentions, NAME_MAX as MENTION_NAME_MAX } from './mentions.js';   // 1.9.48
 import { LI_VERSION, CLAIM_MINUTES, publishTarget, publishProblem, postBody, postLink, readUpload, readPostId } from './publish.js';
 import STATUS from '../STATUS.json';
 import HQ from '../HQ.json';
@@ -1874,6 +1875,49 @@ async function templateDelete(env, user, tid) {
   const r = await env.DB.prepare('DELETE FROM templates WHERE id = ?').bind(tid).run();
   if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
   await log(env, user.login_id, 'template_deleted', 'template', tid);
+  return json({ ok: true });
+}
+
+// ----- 1.9.48 mentions (src/mentions.js). A saved name with a LinkedIn id becomes a real tag when a post is published.
+const MENTION_MAX = 300;
+/** Everyone who can be tagged for real: saved names, plus the people and clients who connected their LinkedIn here (their id is the connection's member id). */
+async function mentionBook(env) {
+  const [saved, conn] = await Promise.all([
+    env.DB.prepare('SELECT id, name, kind, urn, url, created_by FROM mentions ORDER BY name COLLATE NOCASE LIMIT ?').bind(MENTION_MAX).all(),
+    env.DB.prepare('SELECT owner_kind, name, member_id FROM linkedin_connections LIMIT 200').all()
+  ]);
+  const book = saved.results.map((r) => ({ id: r.id, name: r.name, kind: r.kind, urn: r.urn || null, url: r.url || null, by: r.created_by, source: 'saved' }));
+  const have = new Set(book.map((b) => b.name.toLowerCase()));
+  for (const c of conn.results) {
+    const nm = cleanMentionName(c.name || '').v;
+    if (!nm || have.has(nm.toLowerCase()) || !/^[\w-]{1,64}$/.test(c.member_id || '')) continue;
+    have.add(nm.toLowerCase());
+    book.push({ id: null, name: nm, kind: 'person', urn: 'urn:li:person:' + c.member_id, url: null, by: null, source: 'connected' });
+  }
+  return book;
+}
+async function mentionList(env) {
+  // the ids stay on the server; the screens only need to know whether a name tags for real
+  const book = await mentionBook(env);
+  return json({ mentions: book.map((b) => ({ id: b.id, name: b.name, kind: b.kind, tag: !!b.urn, url: b.url, source: b.source })), max_name: MENTION_NAME_MAX });
+}
+async function mentionCreate(env, user, req) {
+  const b = await readJson(req);
+  const nm = cleanMentionName(b.name); if (nm.err) return bad(nm.err);
+  const tg = readTarget(b.target); if (tg.err) return bad(tg.err);
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM mentions').first();
+  if (n && n.n >= MENTION_MAX) return bad('The list is full (' + MENTION_MAX + '). Remove a name first.', 409);
+  const mid = id('mn_');
+  try {
+    await env.DB.prepare('INSERT INTO mentions(id,name,kind,urn,url,created_by,created_at) VALUES (?,?,?,?,?,?,?)').bind(mid, nm.v, tg.kind, tg.urn, tg.url, ownerOf(user), nowIso()).run();
+  } catch { return bad('That name is already on the list.', 409); }
+  await log(env, user.login_id, 'mention_saved', 'mention', mid, nm.v + (tg.urn ? '' : ' (no id)'));
+  return json({ id: mid, name: nm.v, kind: tg.kind, tag: !!tg.urn, url: tg.url });
+}
+async function mentionDelete(env, user, mid) {
+  const r = await env.DB.prepare('DELETE FROM mentions WHERE id = ?').bind(mid).run();
+  if (!r.meta || r.meta.changes < 1) return bad('Not found.', 404);
+  await log(env, user.login_id, 'mention_removed', 'mention', mid);
   return json({ ok: true });
 }
 
@@ -4149,7 +4193,8 @@ async function pubContext(env, user, pid) {
 async function publishInfo(env, user, pid) {
   const c = await pubContext(env, user, pid); if (c.res) return c.res;
   const problem = c.blocked || publishProblem({ post: c.post, conn: c.conn, images: c.images, pdfs: c.pdfs });
-  return json({ can: !problem, problem, unsure: !!c.post.li_unsure, last_error: c.post.li_error || null,
+  const used = findMentions(c.post.body, await mentionBook(env));   // 1.9.48: who gets a real tag and who stays plain text
+  return json({ can: !problem, problem, mentions: used.map((x) => ({ name: x.name, tag: !!x.urn })), unsure: !!c.post.li_unsure, last_error: c.post.li_error || null,
     target: { kind: c.target.kind, name: c.name, connected: !!c.conn, linkedin_name: c.conn ? c.conn.name : null, expires_at: c.conn ? c.conn.expires_at : null },
     images: c.images.length, pdf: c.pdfs.length, first_comment: c.post.first_comment || null });
 }
@@ -4204,7 +4249,7 @@ async function postPublish(env, user, ctx, pid, req) {
   }
 
   const doc = c.pdfs.length ? { urn: media[0].urn, title: media[0].title } : null;
-  const body = postBody({ author, text: c.post.body, images: doc ? [] : media, doc });
+  const body = postBody({ author, text: c.post.body, images: doc ? [] : media, doc, book: await mentionBook(env) });
   let r;
   try { r = await fetch(ep.api + '/posts', { method: 'POST', headers: H, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }); }
   catch {
@@ -4810,6 +4855,10 @@ async function route(req, env, ctx) {
       if (method === 'PATCH') return templateUpdate(env, user, m[1], req);
       if (method === 'DELETE') return templateDelete(env, user, m[1]);
     }
+    // 1.9.48: the team's mention list. Founders only, never a Claude token (past both checks).
+    if (api === '/mentions' && method === 'GET') return mentionList(env);
+    if (api === '/mentions' && method === 'POST') return mentionCreate(env, user, req);
+    if ((m = api.match(/^\/mentions\/([\w]+)$/)) && method === 'DELETE') return mentionDelete(env, user, m[1]);
     if (api === '/inbox' && method === 'POST') return inboxCreate(env, user, req);
     if (api === '/inbox/read-all' && method === 'POST') return inboxReadAll(env);
     if ((m = api.match(/^\/inbox\/([\w]+)$/))) {

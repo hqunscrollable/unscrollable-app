@@ -1,5 +1,6 @@
 // 1.9.4: Publish now. Pure decisions and the LinkedIn post body, unit tested (test/unit/publish.test.mjs).
 // The worker does the database and network work. Plan: PLAN_FULL_FUNCTIONAL.md, Phase 5b, step 3.
+import { splitMentions, mentionToken } from './mentions.js';
 
 // LinkedIn's REST APIs need a month version. A version works for about a year; move it forward then.
 export const LI_VERSION = '202609';
@@ -12,15 +13,19 @@ const ms = (v) => Date.parse(String(v || '').replace(' ', 'T') + (/[zZ]|[+-]\d\d
 // LinkedIn reads post text as "little text": these characters are markup and must be escaped, or the text is cut or misread.
 const esc = (s) => s.replace(/[\\|{}@[\]()<>#*_~]/g, '\\$&');
 const TAG = /(^|[^\p{L}\p{N}_&])#([\p{L}\p{N}_]+)/gu;
-/** Post text for LinkedIn: everything escaped, and #words kept as real hashtags. */
-export function littleText(text) {
-  const s = String(text || '');
-  let out = '', last = 0;
-  for (const m of s.matchAll(TAG)) {
-    out += esc(s.slice(last, m.index)) + esc(m[1]) + '{hashtag|\\#|' + esc(m[2]) + '}';
-    last = m.index + m[0].length;
+/** Post text for LinkedIn: everything escaped, #words kept as real hashtags, and (1.9.48) saved @Names that have a LinkedIn id turned into real tags. */
+export function littleText(text, book) {
+  let out = '';
+  for (const part of splitMentions(text, book)) {
+    if (part.name) { out += mentionToken(part.name, part.urn); continue; }
+    const s = part.s; let last = 0;
+    for (const m of s.matchAll(TAG)) {
+      out += esc(s.slice(last, m.index)) + esc(m[1]) + '{hashtag|\\#|' + esc(m[2]) + '}';
+      last = m.index + m[0].length;
+    }
+    out += esc(s.slice(last));
   }
-  return out + esc(s.slice(last));
+  return out;
 }
 
 /** Whose LinkedIn a post goes to: the client's, or the founder the post is for. */
@@ -51,9 +56,9 @@ export function publishProblem({ post, conn, images = [], pdfs = [], now = Date.
 }
 
 /** The body for LinkedIn's Posts API. images: [{ urn, alt }], doc: { urn, title }. */
-export function postBody({ author, text, images = [], doc = null }) {
+export function postBody({ author, text, images = [], doc = null, book = [] }) {
   const b = {
-    author, commentary: littleText(text), visibility: 'PUBLIC',
+    author, commentary: littleText(text, book), visibility: 'PUBLIC',
     distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] },
     lifecycleState: 'PUBLISHED', isReshareDisabledByAuthor: false
   };

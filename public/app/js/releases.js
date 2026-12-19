@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.48', date: '19 Dec 2026', title: 'Mention people and companies in a post',
+    what: 'In the post editor you can now type @ (or press the new Mention button) and pick a person or a company. The post keeps a plain @Name, so it reads right in the preview, in Copy post, on the approval link and on the client page. Saved names show in blue in the preview.',
+    does: 'Names live in one shared list. Add a company with its LinkedIn link: open the company on LinkedIn, press See all employees and paste that address, because it holds the company number. When you press Publish now, a saved name with a number becomes a real LinkedIn tag, and so does anyone who connected their LinkedIn here. A name without a number stays plain text, and the screen tells you to tag it by hand. Pasting text into LinkedIn never tags anyone: delete the last letter of the name and pick the person from LinkedIn\'s list.',
+    friction: 'No more typing every name again. One tap to pick, and one line under the text says who gets a real tag and who needs a hand tag.',
+    where: 'Posts, open a post, Post tab: the Mention button above the text. Remove names under Your list in the picker.' },
   { v: '1.9.46', date: '18 Dec 2026', title: 'Analytics answers faster',
     what: 'Analytics and the small number strips on Today, Leads, Tasks and Calendar now load quicker. The Watchlist comments are counted in the database, a few hundred rows instead of thousands.',
     does: 'The grey box that says Showing the copy saved just now appears when the numbers take more than three seconds. They should now arrive in time, so it should stay away. If it still shows, tap it once to refresh.',
