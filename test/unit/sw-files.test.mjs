@@ -156,6 +156,17 @@ test('hash check: a download whose bytes match the build hash is kept', async ()
   assert.equal(await (await w.go('/app/js/a.js')).text(), body); await sleep(15);
   assert.equal(await w.store('uns-files').get('/app/js/a.js').text(), body); assert.equal((await hashesOf(w))['/app/js/a.js'], h8(body));
 });
+test('hash check: the same file with Windows line endings is the same file (the hash ignores CR)', async () => {
+  const lf = 'var a = 1;\nvar b = 2;\n', crlf = 'var a = 1;\r\nvar b = 2;\r\n', mixed = 'var a = 1;\r\nvar b = 2;\n';
+  for (const served of [lf, crlf, mixed]) {
+    const w = world({ manifest: { '/app/js/a.js': h8(lf) }, net: ok(served), verify: true });
+    assert.equal(await (await w.go('/app/js/a.js')).text(), served); await sleep(15);
+    assert.ok(w.store('uns-files').get('/app/js/a.js'), 'kept: ' + JSON.stringify(served));
+  }
+  const w2 = world({ manifest: { '/app/js/a.js': h8(lf) }, net: ok('var a = 1;\r\nvar b = 3;\r\n'), verify: true });   // a real change is still refused
+  await w2.go('/app/js/a.js'); await sleep(15);
+  assert.equal(w2.store('uns-files').get('/app/js/a.js'), undefined);
+});
 test('hash check: stale or tampered bytes are served once but never kept under the new hash', async () => {
   const w = world({ manifest: { '/app/js/a.js': h8('the new file') }, net: ok('the OLD file, from a slow edge'), verify: true });
   assert.equal(await (await w.go('/app/js/a.js')).text(), 'the OLD file, from a slow edge'); await sleep(15);
