@@ -1,6 +1,6 @@
 {
   "updated": "2026-12-19",
-  "live": "1.9.46",
+  "live": "1.9.47",
   "built": "1.9.47",
   "next": "Phase 4",
   "pending_on_pc": [
@@ -55,7 +55,7 @@
     "Run the 3 screen tests on your PC when Playwright is installed: node test/calendar.mjs, test/analytics.mjs, test/delivery.mjs",
     "Parked (30 Nov 2026): UNS assistant inside the app (Claude, help first, then actions with a Confirm tap, then clients). Say when to plan it as a version"
   ],
-  "right_now": "1.9.46 is LIVE (19 Dec 2026, version aac84712). 1.9.47 (Who sees the content, a client audience card from LinkedIn's big export, migration 0046) is built and waiting for Tabish's yes to deploy. Next: speed up the number strips with a light call if the grey box still shows.",
+  "right_now": "1.9.47 is LIVE (19 Dec 2026, version b8fde26c, migration 0046 applied, backup uns-app-20261219-pre-1.9.47.sql on E:): Who sees the content, a client Audience card from LinkedIn's big analytics export (whole account, not per post). Tabish to hard reload, press Refresh, open Analytics, pick the Katarzyna tab, add the big LinkedIn file under Who sees the content, check the lists, switch to Followers, try Replace and Remove. Next: draft invoice preview fix.",
   "blocked_on_tabish": [
     "EIN pending (LLC filed 7 Dec 2026): when it arrives, set it as a Worker variable named COMPANY_EIN (Cloudflare dashboard or wrangler, never in the repo) so it prints on invoices. Then open the bank account, then Stripe or Wise.",
     "Pick mobile look: playful or premium (needed for the screen pass)",
