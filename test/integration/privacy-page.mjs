@@ -16,6 +16,15 @@ ok('who we are keeps the contact email', /mailto:tabish@unscrollable\.studio/.te
 ok('no person is named as the owner, no personal phone, no old address anywhere', !/Tabish|Mehak|Ali Hamza/.test(html) && !/\+92|tel:/.test(html) && !/Lahore|Pakistan|Rex Market/.test(html));
 ok('the intro uses the company name', /<p class="lead">Unscrollable LLC \("we", "us"\)/.test(html));
 ok('the last updated date is the day of this change', /Last updated: 19 December 2026/.test(html));
+// 1.9.47.3: the policy matches what we ask LinkedIn for (analytics, posting an approved post, tagging).
+ok('it no longer says we never post for you', !/we do not post on LinkedIn for you through the connection/.test(html));
+ok('it says we publish only a post you approved, nothing else', /publish[^.]*(only|just)[^.]*(post|posts)[^.]*(you (have )?approved)/i.test(html) || /only (a )?posts? (that )?you (have )?approved/i.test(html));
+ok('it says we never send messages or connection requests for you', /never send messages or connection requests for you/.test(html));
+ok('it says we do not read your private messages', /do not read your private messages/.test(html));
+ok('the LinkedIn data line covers the audience details of your posts', /audience details/.test(html));
+ok('tagging is explained: only people and companies you chose', /tag only the people and companies you chose/.test(html));
+ok('why we use it lists publishing the posts you approved', /To publish the posts you approved to your LinkedIn profile, when you have connected it and asked us to\./.test(html));
+ok('last updated is today', /Last updated: 19 December 2026/.test(html));
 ok('no scripts on the page', !/<script/i.test(html));
 ok('nothing loads from another site (no tracking, no web fonts)', !/(src|href)=["']https?:\/\/(?!unscrollable\.studio)/i.test(html.replace(/href="mailto:[^"]*"/g, '')));
 ok('security headers are set', r.headers.get('x-content-type-options') === 'nosniff' && /frame-ancestors 'none'/.test(r.headers.get('content-security-policy') || '') && r.headers.get('referrer-policy') === 'no-referrer');
