@@ -1,48 +1,48 @@
 /* Unscrollable app shell: app files kept by content hash (a file whose hash is unchanged is never downloaded again),
    saved data and the app page for a bad connection. Hashes come from scripts/build-assets.mjs (npm run deploy runs it). */
-var V = 'uns-shell-1.9.47';  // label
+var V = 'uns-shell-1.9.47.2';  // label
 /* BUILD:START (written by scripts/build-assets.mjs, do not edit by hand) */
-var BUILD = '1877c96d';
+var BUILD = '344d148d';
 var FILES = {
-  '/app/app.css': 'e8460d63',
-  '/app/early.js': 'c22864ec',
-  '/app/eye.js': '27f17778',
+  '/app/app.css': '9a6bbbe8',
+  '/app/early.js': 'dd902e32',
+  '/app/eye.js': 'b882b695',
   '/app/favicon.svg': '5b81378e',
-  '/app/icon-180.png': '3f52085a',
-  '/app/icon-192.png': '2fb989f4',
-  '/app/js/analytics.js': 'ad218e89',
-  '/app/js/anview.js': '3b275050',
-  '/app/js/api.js': '1cc754a2',
-  '/app/js/billing.js': '8748bfe6',
-  '/app/js/boot.js': '458ba557',
-  '/app/js/build.js': '05469a66',
-  '/app/js/calendar.js': '5a8a5ae3',
-  '/app/js/calview.js': '582ecc17',
-  '/app/js/clients.js': '6e4b55e0',
-  '/app/js/clip.js': 'f3724703',
-  '/app/js/contracts.js': 'cd835d90',
-  '/app/js/core.js': '43ef4729',
-  '/app/js/creator.js': 'aea06910',
-  '/app/js/delivery.js': 'fe9e522b',
-  '/app/js/editorview.js': 'd5d1513b',
-  '/app/js/feed.js': '5d7ce6d2',
-  '/app/js/feel.js': 'df0e56d9',
-  '/app/js/fmt.js': 'f5bec201',
-  '/app/js/inspire.js': '3d170039',
-  '/app/js/insview.js': '56b247f3',
-  '/app/js/intake.js': '481bcf54',
-  '/app/js/live.js': 'a23a5a8d',
-  '/app/js/mobile.js': '7557f075',
-  '/app/js/outbox.js': 'bb612258',
-  '/app/js/phone.js': '7be48afc',
-  '/app/js/pillars.js': '662f5abd',
-  '/app/js/releases.js': '73a4a581',
-  '/app/js/screens_a.js': '53b4be25',
-  '/app/js/screens_b.js': '6150ef44',
-  '/app/js/screens_c.js': '43e83083',
-  '/app/js/screens_d.js': 'd192293c',
-  '/app/js/version.js': '65fcd068',
-  '/app/refresh.js': 'c2bbc20f'
+  '/app/icon-180.png': '9e2747ce',
+  '/app/icon-192.png': '81df5dc6',
+  '/app/js/analytics.js': 'a73ebf4f',
+  '/app/js/anview.js': 'c4408e06',
+  '/app/js/api.js': 'cefda7f1',
+  '/app/js/billing.js': '253762dc',
+  '/app/js/boot.js': '982a77ea',
+  '/app/js/build.js': '601df8ed',
+  '/app/js/calendar.js': '1420e19f',
+  '/app/js/calview.js': '8c7e3d85',
+  '/app/js/clients.js': '29f532d5',
+  '/app/js/clip.js': 'd69ec284',
+  '/app/js/contracts.js': '954ef302',
+  '/app/js/core.js': 'e7f834b6',
+  '/app/js/creator.js': 'd305fbac',
+  '/app/js/delivery.js': '52ee8fa6',
+  '/app/js/editorview.js': '3f4368fa',
+  '/app/js/feed.js': '16e795b2',
+  '/app/js/feel.js': '84872f1b',
+  '/app/js/fmt.js': '7a091734',
+  '/app/js/inspire.js': 'fbdcb08e',
+  '/app/js/insview.js': '89426728',
+  '/app/js/intake.js': '530a7edd',
+  '/app/js/live.js': 'a4c84a9a',
+  '/app/js/mobile.js': '1ebb1496',
+  '/app/js/outbox.js': '9987862c',
+  '/app/js/phone.js': 'b716026b',
+  '/app/js/pillars.js': '6aebdbb5',
+  '/app/js/releases.js': '7853d228',
+  '/app/js/screens_a.js': '945c58fd',
+  '/app/js/screens_b.js': '32601798',
+  '/app/js/screens_c.js': 'a2e7fc2b',
+  '/app/js/screens_d.js': 'f80930af',
+  '/app/js/version.js': 'c2ab8b12',
+  '/app/refresh.js': '3efb4d84'
 };
 var CORE = [
   '/app/js/boot.js',
@@ -85,11 +85,13 @@ function saveHash(path, h) { // one write at a time
 }
 var VERIFY = self.UNS_VERIFY !== false;
 function hex8(buf) { var a = new Uint8Array(buf), o = ''; for (var i = 0; i < 4; i++) o += (a[i] < 16 ? '0' : '') + a[i].toString(16); return o; }
+/* 1.9.47.2: line endings do not count (the hash in this file is made with carriage returns removed). */
+function noCR(b) { var a = new Uint8Array(b), o = new Uint8Array(a.length), n = 0; for (var i = 0; i < a.length; i++) if (a[i] !== 13) o[n++] = a[i]; return o.subarray(0, n); }
 function genuine(path, res) {
   var ct = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
   if (/text\/html/i.test(ct)) return Promise.resolve(false); // never keep a sign-in page as a script
   if (!VERIFY || typeof crypto === 'undefined' || !crypto.subtle) return Promise.resolve(true);
-  return res.clone().arrayBuffer().then(function (b) { return crypto.subtle.digest('SHA-256', b); }).then(function (d) { return hex8(d) === FILES[path]; }, function () { return false; });
+  return res.clone().arrayBuffer().then(function (b) { return crypto.subtle.digest('SHA-256', noCR(b)); }).then(function (d) { return hex8(d) === FILES[path]; }, function () { return false; });
 }
 function store(path, res) {
   if (!(res && res.ok && !res.redirected && res.type === 'basic')) return Promise.resolve(false);

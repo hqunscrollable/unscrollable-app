@@ -8,6 +8,14 @@ ok('LinkedIn sign-in line (1.9.3): only the member id is kept', /link LinkedIn t
 ok('launch list line (site 1.0.0): email only, used only for the launch', /<strong>Launch list, only if you join it on unscrollable\.studio:<\/strong> your email address, used only to tell you when we launch\./.test(html));
 ok('launch list emails are deleted within 3 months of launch', /Launch list emails are deleted within 3 months of the launch/.test(html));
 ok('Google Fonts is listed with the processors', /<li>Google Fonts \(the typefaces on our pages\)<\/li>/.test(html));
+// 1.9.47.1: the company is the LLC, named once, with its Wyoming address. No founder names, no personal phone, no old address.
+const who = (html.match(/<h2>Who we are<\/h2>\s*<p>([\s\S]*?)<\/p>/) || [])[1] || '';
+ok('who we are names the LLC and says it is a Wyoming company', /Unscrollable LLC/.test(who) && /Wyoming/.test(who), who);
+ok('who we are has the Wyoming address', /1309 Coffeen Avenue STE 1200, Sheridan, Wyoming 82801, USA/.test(who), who);
+ok('who we are keeps the contact email', /mailto:tabish@unscrollable\.studio/.test(who), who);
+ok('no person is named as the owner, no personal phone, no old address anywhere', !/Tabish|Mehak|Ali Hamza/.test(html) && !/\+92|tel:/.test(html) && !/Lahore|Pakistan|Rex Market/.test(html));
+ok('the intro uses the company name', /<p class="lead">Unscrollable LLC \("we", "us"\)/.test(html));
+ok('the last updated date is the day of this change', /Last updated: 19 December 2026/.test(html));
 ok('no scripts on the page', !/<script/i.test(html));
 ok('nothing loads from another site (no tracking, no web fonts)', !/(src|href)=["']https?:\/\/(?!unscrollable\.studio)/i.test(html.replace(/href="mailto:[^"]*"/g, '')));
 ok('security headers are set', r.headers.get('x-content-type-options') === 'nosniff' && /frame-ancestors 'none'/.test(r.headers.get('content-security-policy') || '') && r.headers.get('referrer-policy') === 'no-referrer');

@@ -11,7 +11,8 @@ const BLOCK = /\/\* BUILD:START[\s\S]*?BUILD:END \*\//;
 const ROOT_FILES = ['app.css', 'early.js', 'eye.js', 'favicon.svg', 'icon-180.png', 'icon-192.png', 'refresh.js'];
 const CORE_BASE = ['/app/js/boot.js', '/app/app.css', '/app/eye.js', '/app/early.js', '/app/refresh.js'];   // the icon is not needed to open the app
 
-const h10 = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, 8);
+/** 1.9.47.2: the hash ignores carriage returns, so every checkout (CRLF on the PC, LF elsewhere, mixed) gives the same sw.js. sw.js does the same on the phone. */
+const h10 = (buf) => createHash('sha256').update(Buffer.from(buf).filter((b) => b !== 13)).digest('hex').slice(0, 8);
 
 // version.js holds only the version number (a few bytes), taken from the newest release note, so the app can know its own
 // version and check for a newer one without downloading the release notes. Returns the file text.

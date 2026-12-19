@@ -77,3 +77,24 @@ test('a file written by the build keeps the line endings the file on disk alread
   assert.equal(sameEol('a\nb\n', null), 'a\nb\n');       // a file that is not there yet stays as it is
   assert.equal(sameEol('a\nb\n', ''), 'a\nb\n');
 });
+
+test('a file has the same hash whatever its line endings (LF, CRLF or mixed): every checkout of the project gives the same sw.js', () => {
+  const hashes = [];
+  for (const body of ['var a = 1;\nvar b = 2;\n', 'var a = 1;\r\nvar b = 2;\r\n', 'var a = 1;\r\nvar b = 2;\n']) {
+    const d = mkdtempSync(join(tmpdir(), 'uns-eol-'));
+    try {
+      mkdirSync(join(d, 'app', 'js'), { recursive: true });
+      for (const f of ['boot.js', 'core.js', 'a.js']) writeFileSync(join(d, 'app', 'js', f), body);
+      writeFileSync(join(d, 'app', 'app.css'), 'a{}'); for (const f of ['eye.js', 'early.js']) writeFileSync(join(d, 'app', f), '//' + f);
+      hashes.push(computeManifest(d, { scripts: ['core.js', 'a.js'], strict: false }).files['/app/js/a.js']);
+    } finally { rmSync(d, { recursive: true, force: true }); }
+  }
+  assert.equal(new Set(hashes).size, 1, hashes.join(' '));
+  const d2 = mkdtempSync(join(tmpdir(), 'uns-eol-'));
+  try {
+    mkdirSync(join(d2, 'app', 'js'), { recursive: true });
+    for (const f of ['boot.js', 'core.js']) writeFileSync(join(d2, 'app', 'js', f), 'var a = 1;\nvar b = 3;\n');
+    writeFileSync(join(d2, 'app', 'app.css'), 'a{}'); for (const f of ['eye.js', 'early.js']) writeFileSync(join(d2, 'app', f), '//' + f);
+    assert.notEqual(computeManifest(d2, { scripts: ['core.js'], strict: false }).files['/app/js/core.js'], hashes[0], 'a real change still changes the hash');
+  } finally { rmSync(d2, { recursive: true, force: true }); }
+});

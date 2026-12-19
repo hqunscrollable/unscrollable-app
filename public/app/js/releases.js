@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.47.2', date: '19 Dec 2026', title: 'Updates reach the phone cleanly',
+    what: 'Behind the scenes only. The check that keeps app files saved on the phone no longer cares how a file ends its lines, which was making some files fail the check after a release.',
+    does: 'Files the phone already saved are kept and used, and a release no longer leaves a few files that are downloaded again every time. Once, right after this update, the phone downloads the app files again.',
+    friction: 'Fewer slow loads on a bad connection.',
+    where: 'Nothing to open. It just works.' },
   { v: '1.9.47', date: '19 Dec 2026', title: 'Who sees the content',
     what: 'On a client tab in Analytics there is a new card, Who sees the content. It shows where the readers are, their industries, how senior they are, company size, job titles and companies, as bars. One list is for everyone who saw the content, one is for the followers.',
     does: 'Add the big analytics file from LinkedIn once (Analytics on LinkedIn, Content, Export, pick a long period) and the app sorts it into the card. A newer file replaces the old one. LinkedIn only gives this for the whole account over that period, not for one post, so the card says so.',
