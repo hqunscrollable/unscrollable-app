@@ -686,6 +686,18 @@ html.creator #mtop .cm-badge{margin:0 8px 0 auto;font-size:11px;padding:2px 8px}
 .pe .pe-emo[hidden]{display:none}
 .pe .pe-emo button{height:40px;border:0;background:none;font-size:20px;border-radius:8px;cursor:pointer}
 .pe .pe-emo button:hover{background:var(--surface-2)}
+.pe .pe-men{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--surface)}
+.pe .pe-men[hidden]{display:none}
+.pe .pe-men-h{font:700 12px/1 inherit;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:4px 4px 2px}
+.pe .pe-men-i{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:8px 10px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pe button.pe-men-i:hover,.pe button.pe-men-i:focus-visible{background:var(--surface-2)}
+.pe .pe-men-n{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.pe .pe-men-k{font-size:12px;color:var(--muted);white-space:nowrap}
+.pe .pe-men-m .btn{min-height:36px}
+.pe .pe-men-f{display:flex;gap:6px;flex-wrap:wrap}
+.pe .pe-men-add{border:0;background:none;color:var(--brand);font:600 13px/1 inherit;min-height:44px;padding:0 10px;cursor:pointer;text-align:left}
+.pe .pe-mnote{margin-top:6px}
+.pe .pe-mnote:empty{display:none}
 .pe .pe-pane[hidden]{display:none}
 .pe .pe-pane{display:flex;flex-direction:column;gap:14px}
 .pe .pe-feed{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;background:#EEF0FF;border:1px solid #C7CFFF;color:#2C3A9E;font-weight:700}
