@@ -26,7 +26,7 @@ async function signup(body, { origin = S, type = 'application/json', raw, from =
 let r = await fetch(S + '/', { redirect: 'manual' }); const html = await r.text();
 ok('the page opens at the root', r.status === 200, r.status);
 ok('it is an HTML page', /text\/html/.test(r.headers.get('content-type') || ''), r.headers.get('content-type'));
-ok('it has its name and the launch date', /<title>Unscrollable: launching 20 December<\/title>/.test(html) && /Launching 20 December/.test(html));
+ok('it has its name and the launch date', /<title>Unscrollable: launching 10 January<\/title>/.test(html) && /Launching 10 January/.test(html));
 ok('it has the countdown, the signup box and a privacy link', /id="clock"/.test(html) && /id="email"/.test(html) && /href="\/privacy"/.test(html));
 // site 1.1.0: the hook loader
 ok('it has the hook loader, announced as loading', /id="ld"[^>]*role="status"/.test(html) || /role="status"[^>]*id="ld"/.test(html), html.slice(0, 200));
@@ -46,14 +46,14 @@ r = await fetch(S + '/?x=<script>alert(1)</script>'); ok('a query string is neve
 for (const [p, type] of [['/launch/launch.js', /javascript/], ['/launch/countdown.js', /javascript/], ['/launch/launch.css', /text\/css/]]) {
   r = await fetch(S + p); ok(p + ' is served', r.status === 200 && type.test(r.headers.get('content-type') || ''), r.status + ' ' + r.headers.get('content-type'));
 }
-r = await fetch(S + '/launch/countdown.js'); ok('the countdown has the launch moment', (await r.text()).includes("'2026-12-20T00:00:00+05:00'"));
+r = await fetch(S + '/launch/countdown.js'); ok('the countdown has the launch moment', (await r.text()).includes("'2027-01-10T00:00:00+05:00'"));
 for (const p of ['/launch/nope.js', '/launch/', '/launch', '/wrangler.toml', '/src/worker.js', '/robots.txt', '/a.php']) {
   r = await fetch(S + p, { redirect: 'manual' }); ok(p + ' is not found', r.status === 404, r.status);
 }
 // site 1.1.2: links with extras on them (LinkedIn and WhatsApp tags, a typed path) open the page, never the old parked page.
 for (const q of ['/?utm_source=linkedin&utm_medium=social', '/?fbclid=abc123', '/?li_fat_id=x%20y', '/?']) {
   r = await fetch(S + q, { redirect: 'manual' }); const b = await r.text();
-  ok(q + ' opens the launch page', r.status === 200 && /<title>Unscrollable: launching 20 December<\/title>/.test(b), r.status);
+  ok(q + ' opens the launch page', r.status === 200 && /<title>Unscrollable: launching 10 January<\/title>/.test(b), r.status);
 }
 for (const p of ['/index.html', '/home', '/launch-list', '/Index', '/%3Cscript%3E', '/a/b/c?x=1']) {
   r = await fetch(S + p, { redirect: 'manual' });

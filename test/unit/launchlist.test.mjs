@@ -13,13 +13,13 @@ test('pktDayStart: the start of today in Pakistan time, as a UTC moment', () => 
 test('launchSummary: counts and whole days left to the launch', () => {
   const now = Date.parse('2026-11-27T22:00:00Z');
   assert.deepEqual(launchSummary({ total: 12, today: 3, week: 9, latest: '2026-11-27T21:00:00.000Z' }, now),
-    { total: 12, today: 3, week: 9, latest: '2026-11-27T21:00:00.000Z', days_left: 22, launched: false });
+    { total: 12, today: 3, week: 9, latest: '2026-11-27T21:00:00.000Z', days_left: 43, launched: false });
 });
 test('launchSummary: empty list and missing numbers become 0', () => {
   assert.deepEqual(launchSummary({ total: null, today: undefined, week: 'x', latest: null }, Date.parse('2026-12-19T18:00:00Z')),
-    { total: 0, today: 0, week: 0, latest: null, days_left: 1, launched: false });
+    { total: 0, today: 0, week: 0, latest: null, days_left: 22, launched: false });
 });
 test('launchSummary: after launch day starts', () => {
-  const s = launchSummary({ total: 40, today: 0, week: 5, latest: null }, Date.parse('2026-12-19T19:00:00Z'));
+  const s = launchSummary({ total: 40, today: 0, week: 5, latest: null }, Date.parse('2027-01-09T19:00:00Z'));
   assert.equal(s.launched, true); assert.equal(s.days_left, 0);
 });

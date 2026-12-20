@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { LAUNCH_AT, countdown } from '../../site/public/launch/countdown.js';
 import { cleanEmail, cleanSignup, SIGNUP_LIMITS } from '../../site/src/launch.js';
 
-test('launch is 00:00 on 20 December 2026, Pakistan time', () => {
-  assert.equal(new Date(LAUNCH_AT).toISOString(), '2026-12-19T19:00:00.000Z');
+test('launch is 00:00 on 10 January 2027, Pakistan time', () => {
+  assert.equal(new Date(LAUNCH_AT).toISOString(), '2027-01-09T19:00:00.000Z');
 });
 test('countdown splits the time left into days, hours, minutes, seconds', () => {
   const now = LAUNCH_AT - ((21 * 86400 + 3 * 3600 + 4 * 60 + 5) * 1000) - 300;

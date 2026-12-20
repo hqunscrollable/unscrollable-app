@@ -1,6 +1,6 @@
 // site 1.0.0: the launch moment and the countdown maths. Shared by the page and the unit tests.
-// 00:00 on 20 December 2026, Pakistan time (UTC+5). The same moment for every visitor.
-export const LAUNCH_AT = Date.parse('2026-12-20T00:00:00+05:00');
+// 00:00 on 10 January 2027, Pakistan time (UTC+5). The same moment for every visitor.
+export const LAUNCH_AT = Date.parse('2027-01-10T00:00:00+05:00');
 
 const pad = (n) => String(n).padStart(2, '0');
 
