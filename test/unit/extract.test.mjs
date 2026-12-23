@@ -99,7 +99,7 @@ test('the whose-post picker offers Inspiration first', () => {
   const firstChoice = pick.indexOf("new Option('Inspiration'"), founders = pick.indexOf('people.founders');
   assert.ok(firstChoice > 0 && firstChoice < founders, 'Inspiration comes before the founders and clients');
   assert.ok(/send\(box, 'inspire', post\)/.test(pick), 'choosing it saves to Inspiration');
-  assert.equal(JSON.parse(rd('extension/manifest.json')).version, '1.2.3');
+  assert.equal(JSON.parse(rd('extension/manifest.json')).version, '1.2.4');
 });
 
 // 1.9.27: the button knows the Post analytics page and a person's Activity page, and reads the author's profile link.
@@ -227,4 +227,24 @@ test('what the button saw on the page decides video, document or link; pictures 
   assert.equal(X.formatOf({ images: 1 }), null);
   assert.equal(X.formatOf({}), null);
   assert.equal(X.formatOf(null), null);
+});
+
+// 1.9.51: save a whole profile or company page to Inspiration in one press
+test('the bulk bar also knows a company page', () => {
+  assert.equal(X.pageKind('https://www.linkedin.com/company/unscrollable/posts/'), 'company');
+  assert.equal(X.pageKind('https://www.linkedin.com/company/unscrollable/posts/?feedView=all'), 'company');
+  assert.equal(X.pageKind('https://www.linkedin.com/company/unscrollable/about/'), null);
+});
+test('on a profile page only that person\'s own posts are taken, not what they shared from others', () => {
+  const page = 'https://www.linkedin.com/in/ansh-jain/recent-activity/all/';
+  assert.equal(X.byPageOwner({ author_url: 'https://www.linkedin.com/in/ansh-jain/' }, page), true);
+  assert.equal(X.byPageOwner({ author_url: 'https://www.linkedin.com/in/someone-else/' }, page), false);
+  assert.equal(X.byPageOwner({ author_url: '' }, page), true);
+  assert.equal(X.byPageOwner({ author_url: 'https://www.linkedin.com/in/someone-else/' }, 'https://www.linkedin.com/company/x/posts/'), true);
+});
+test('one press saves the whole page to Inspiration, with the profile link', () => {
+  const c = rd('extension/content.js'), bg = rd('extension/background.js');
+  assert.ok(c.includes('Save all to Inspiration'), 'the bulk button');
+  assert.ok(/type: inspiring \? 'inspire' : 'saveone'/.test(c), 'it uses the Inspiration route');
+  assert.ok(/'\/save\/inspiration', \{[^}]*author_url/.test(bg), 'the profile link goes with it');
 });

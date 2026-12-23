@@ -27,6 +27,7 @@
     if (/^\/analytics\/post-summary\//.test(path)) return 'analytics';
     if (/^\/analytics\/post-performance\//.test(path)) return 'performance';
     if (/^\/in\/[^/?#]+\/recent-activity\//.test(path)) return 'activity';
+    if (/^\/company\/[^/?#]+\/posts(\/|\?|$)/.test(path)) return 'company';
     return null;
   }
   function isLoadMore(text) { return /^load more$/i.test(String(text || '').replace(/\s+/g, ' ').trim()); }
@@ -64,6 +65,11 @@
     var m = /linkedin\.com\/in\/([^/?#]{2,100})/i.exec(href) || /^\/in\/([^/?#]{2,100})/.exec(href);
     if (!m) return null;
     try { return decodeURIComponent(m[1]).toLowerCase(); } catch (e) { return null; }
+  }
+  /* 1.9.51: on a person's Activity page, what they shared from others is not theirs */
+  function byPageOwner(post, href) {
+    var me = profileOf(href);
+    return !(me && post && post.author_url && profileOf(post.author_url) !== me);
   }
   /* --- reading the page (browser only) --- */
   var TEXT = ['[data-testid="expandable-text-box"]', '.update-components-text', '.feed-shared-update-v2__description', '.feed-shared-inline-show-more-text', '[data-test-id="main-feed-activity-card__commentary"]', '.attributed-text-segment-list__content'];
@@ -128,5 +134,5 @@
   /* the whole post, with its long text opened first */
   function readFull(el) { return openMore(el).then(function () { return readPost(el); }); }
   W.UNSExtract = { postIdFrom: postIdFrom, postUrl: postUrl, isPostImage: isPostImage, cleanText: cleanText, findPosts: findPosts, readPost: readPost, readFull: readFull,
-    isLikeButton: isLikeButton, isRepostButton: isRepostButton, pageKind: pageKind, isLoadMore: isLoadMore, analyticsPostUrl: analyticsPostUrl, profileOf: profileOf, nextLoad: nextLoad, formatOf: formatOf, rowFrom: rowFrom, chunk: chunk, addUp: addUp };
+    isLikeButton: isLikeButton, isRepostButton: isRepostButton, pageKind: pageKind, isLoadMore: isLoadMore, analyticsPostUrl: analyticsPostUrl, profileOf: profileOf, byPageOwner: byPageOwner, nextLoad: nextLoad, formatOf: formatOf, rowFrom: rowFrom, chunk: chunk, addUp: addUp };
 })();

@@ -114,18 +114,21 @@
     b.addEventListener('click', function (e) { e.preventDefault(); go(null); });
     box.appendChild(b);
   }
-  function activityBar(box) {
-    var b = mk('button', 'uns-btn main', 'Save all posts on this page'); b.type = 'button';
-    b.title = 'Save every post on this page to UNS, with text and images. Scroll down for older posts and press again. Posts already in UNS are skipped.';
+  /* 1.9.27: every post on the page saved as ours. 1.9.51: or all of them to Inspiration, for a profile or company page we like. */
+  function activityBar(box, inspiring) {
+    var label = inspiring ? 'Save all to Inspiration' : 'Save all posts on this page';
+    var b = mk('button', 'uns-btn ' + (inspiring ? 'alt' : 'main'), label); b.type = 'button';
+    b.title = inspiring ? 'Save every post on this page to Inspiration, with text and images. Scroll down for older posts and press again.'
+      : 'Save every post on this page to UNS, with text and images. Scroll down for older posts and press again. Posts already in UNS are skipped.';
     var seen = {}, whose = null;
     function run() {
-      var me = X.profileOf(location.href), list = X.findPosts(document), i = 0, c = { saved: 0, had: 0, other: 0, failed: 0, missed: 0 };
+      var list = X.findPosts(document), i = 0, c = { saved: 0, had: 0, other: 0, failed: 0, missed: 0 };
       b.disabled = true;
       function next() {
         if (i >= list.length) {
-          b.disabled = false; b.textContent = 'Save all posts on this page';
-          var bits = [c.saved + ' saved'];
-          if (c.had) bits.push(c.had + ' already in UNS'); if (c.other) bits.push(c.other + ' by someone else, skipped');
+          b.disabled = false; b.textContent = label;
+          var bits = [c.saved + (inspiring ? ' saved to Inspiration' : ' saved')];
+          if (c.had) bits.push(c.had + (inspiring ? ' already there' : ' already in UNS')); if (c.other) bits.push(c.other + ' by someone else, skipped');
           if (c.failed) bits.push(c.failed + ' could not be saved'); if (c.missed) bits.push(c.missed + ' images to add in the app');
           say(box, bits.join(', ') + '. Scroll down for older posts and press again.', c.failed ? 'warn' : 'good');
           return;
@@ -134,8 +137,8 @@
         b.textContent = 'Saving ' + (i + 1) + ' of ' + list.length + '...';
         X.readFull(el).then(function (post) {
           if (!post || seen[post.url]) { i++; next(); return; }
-          if (me && post.author_url && X.profileOf(post.author_url) !== me) { c.other++; seen[post.url] = 1; i++; next(); return; }
-          chrome.runtime.sendMessage({ type: 'saveone', post: post, whose: whose }, function (r) {
+          if (!X.byPageOwner(post, location.href)) { c.other++; seen[post.url] = 1; i++; next(); return; }
+          chrome.runtime.sendMessage({ type: inspiring ? 'inspire' : 'saveone', post: post, whose: whose }, function (r) {
             if (r && r.needs_whose) {
               b.textContent = 'Waiting for you...';
               say(box, 'Whose posts are these? Pick once and the rest follow.', 'warn');
@@ -220,7 +223,7 @@
     if (bar) { bar.remove(); bar = null; }
     if (!kind) return;
     bar = mk('div', 'uns-save uns-bar'); bar.setAttribute('data-kind', kind); bar.setAttribute('data-at', location.pathname);
-    if (kind === 'analytics') analyticsBar(bar); else if (kind === 'performance') performanceBar(bar); else activityBar(bar);
+    if (kind === 'analytics') analyticsBar(bar); else if (kind === 'performance') performanceBar(bar); else { if (kind === 'activity') activityBar(bar); activityBar(bar, true); }
     document.body.appendChild(bar);
   }
   var t = null;

@@ -30,7 +30,7 @@ function ready() {
 }
 /* Inspiration: a post we like from anyone */
 function inspire(s, post, extra) {
-  return call(s, 'POST', '/save/inspiration', { url: post.url, text: post.text || '', author: post.author || '' }).then(function (r) {
+  return call(s, 'POST', '/save/inspiration', { url: post.url, text: post.text || '', author: post.author || '', author_url: post.author_url || '' }).then(function (r) {
     if (r._s !== 200) return { error: r.error || 'The app said no (' + r._s + ').' };
     var base = Object.assign({ ok: true, inspiration: true, created: r.created, images: 0, missed: 0 }, extra || {});
     if (r.has_files) return base;

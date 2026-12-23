@@ -25,7 +25,7 @@ import { formatFromFiles, formatFromHint, upgradeType } from './postformat.js';
 import { isFullerText, cleanSave, guessWhose, isSaveKey, idTimes, isTwin } from './savepost.js';
 import { readLiPage, readLiTable, profileSlug, PAGE_MAX } from './linumbers.js';   // 1.9.27
 import { sessionEnd, cleanSuggestion, suggestTitle, dueToPublish, approvalMessage, whatsappLink, SUGGEST_PER_DAY } from './clientspace.js';
-import { cleanInspEdit } from './inspiration.js';
+import { cleanInspEdit, cleanPerson, personKey, profileLink } from './inspiration.js';
 import { cleanTakeaway, typeResults } from './stats.js';
 import { DEFAULT_REC_TEMPLATE, FEEDBACK_QUESTIONS, cleanFeedbackAnswers, cleanProfileLink, cleanRecTemplate, recRequestMessage, feedbackMessage, feedbackView, isFeedbackToken, publicQuote, reminderMessage } from './auditfeedback.js';
 import { INTAKE_QUESTIONS, AUDITOR_URL, cleanIntakeAnswers, intakeMessage, intakeToDoc, intakeView, isIntakeToken } from './auditintake.js';
@@ -1305,16 +1305,17 @@ async function inspByLinkedIn(env, u) {
 async function saveInspiration(env, user, req) {
   const b = await readJson(req);
   const c = cleanSave(b); if (c.err) return bad(c.err);
-  const x = c.v, ids = postIdsOf(x.url);
+  const x = c.v, ids = postIdsOf(x.url), profile = profileLink(b.author_url);
   const old = await inspByLinkedIn(env, x.url);
   if (old) {
+    if (profile) await env.DB.prepare('UPDATE inspiration SET author_url = ? WHERE id = ? AND author_url IS NULL').bind(profile, old.id).run();
     if (old.deleted) await env.DB.prepare('UPDATE inspiration SET deleted = 0, saved_by = ?, saved_at = ? WHERE id = ?').bind(ownerOf(user), nowIso(), old.id).run();
     const f = await env.DB.prepare('SELECT COUNT(*) AS n FROM inspiration_files WHERE insp_id = ?').bind(old.id).first();
     return json({ id: old.id, created: false, has_files: !!(f && f.n) });
   }
   const iid = id('in_'), t = nowIso();
-  const r = await env.DB.prepare('INSERT INTO inspiration(id,url,author,text,posted_at,saved_by,saved_at,deleted) SELECT ?,?,?,?,?,?,?,0 WHERE NOT EXISTS (SELECT 1 FROM inspiration WHERE ' + ids.map(() => INSP_MATCH).join(' OR ') + ')')
-    .bind(iid, x.url, x.author || null, x.text || '', x.at, ownerOf(user), t, ...ids).run();
+  const r = await env.DB.prepare('INSERT INTO inspiration(id,url,author,text,posted_at,saved_by,saved_at,author_url,deleted) SELECT ?,?,?,?,?,?,?,?,0 WHERE NOT EXISTS (SELECT 1 FROM inspiration WHERE ' + ids.map(() => INSP_MATCH).join(' OR ') + ')')
+    .bind(iid, x.url, x.author || null, x.text || '', x.at, ownerOf(user), t, profile, ...ids).run();
   if (!r.meta || r.meta.changes < 1) { const o = await inspByLinkedIn(env, x.url); return json({ id: o && o.id, created: false, has_files: false }); }
   await log(env, user.login_id, 'inspiration_saved', 'inspiration', iid);
   return json({ id: iid, created: true, has_files: false });
@@ -1335,14 +1336,24 @@ async function inspImage(env, user, iid, req) {
   return json({ id: fid });
 }
 async function inspList(env) {
-  const [it, fl, us] = await Promise.all([
-    env.DB.prepare('SELECT id, url, author, text, posted_at, tag, note, saved_by, saved_at FROM inspiration WHERE deleted = 0 ORDER BY saved_at DESC LIMIT 300').all(),
+  const [it, fl, us, fp] = await Promise.all([
+    env.DB.prepare('SELECT id, url, author, author_url, text, posted_at, tag, note, fav, saved_by, saved_at FROM inspiration WHERE deleted = 0 ORDER BY saved_at DESC LIMIT 1000').all(),
     env.DB.prepare('SELECT f.id, f.insp_id, f.w, f.h FROM inspiration_files f JOIN inspiration i ON i.id = f.insp_id WHERE i.deleted = 0 ORDER BY f.position').all(),
-    env.DB.prepare('SELECT inspiration_id, COUNT(*) AS n FROM posts WHERE inspiration_id IS NOT NULL GROUP BY inspiration_id').all()
+    env.DB.prepare('SELECT inspiration_id, COUNT(*) AS n FROM posts WHERE inspiration_id IS NOT NULL GROUP BY inspiration_id').all(),
+    env.DB.prepare('SELECT name_key FROM inspiration_people').all()
   ]);
   const files = new Map(), used = new Map(us.results.map((u) => [u.inspiration_id, u.n]));
   for (const f of fl.results) { if (!files.has(f.insp_id)) files.set(f.insp_id, []); files.get(f.insp_id).push({ id: f.id, w: f.w, h: f.h }); }
-  return json({ items: it.results.map((x) => ({ ...x, files: files.get(x.id) || [], used: used.get(x.id) || 0 })) });
+  return json({ items: it.results.map((x) => ({ ...x, fav: !!x.fav, files: files.get(x.id) || [], used: used.get(x.id) || 0 })), fav_people: fp.results.map((r) => r.name_key) });
+}
+/** 1.9.51: star a person we like. Only someone with a saved post can be starred; a double press keeps one row. */
+async function inspPerson(env, user, req) {
+  const c = cleanPerson(await readJson(req)); if (c.err) return bad(c.err);
+  if (!c.v.fav) { await env.DB.prepare('DELETE FROM inspiration_people WHERE name_key = ?').bind(c.v.key).run(); return json({ ok: true }); }
+  const names = (await env.DB.prepare('SELECT DISTINCT author FROM inspiration WHERE deleted = 0 AND author IS NOT NULL').all()).results;
+  if (!names.some((r) => personKey(r.author) === c.v.key)) return bad('Not found.', 404);
+  await env.DB.prepare('INSERT OR IGNORE INTO inspiration_people(name_key,name,added_by,added_at) VALUES (?,?,?,?)').bind(c.v.key, c.v.name, ownerOf(user), nowIso()).run();
+  return json({ ok: true });
 }
 async function inspFile(env, iid, fid) {
   const row = await env.DB.prepare('SELECT f.* FROM inspiration_files f JOIN inspiration i ON i.id = f.insp_id WHERE f.id = ? AND f.insp_id = ? AND i.deleted = 0').bind(fid, iid).first();
@@ -4836,6 +4847,7 @@ async function route(req, env, ctx) {
     }
     // 1.9.12: Inspiration (founders only: this is past the founders check)
     if (api === '/inspiration' && method === 'GET') return inspList(env);
+    if (api === '/inspiration/people' && method === 'POST') return inspPerson(env, user, req);
     if ((m = api.match(/^\/inspiration\/([\w]+)$/))) {
       if (method === 'PATCH') return inspEdit(env, user, m[1], req);
       if (method === 'DELETE') return inspDelete(env, user, m[1]);

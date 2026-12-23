@@ -104,4 +104,49 @@ r = await call(tab, 'DELETE', '/inspiration/' + i1); ok('an idea can be removed'
 r = await call(tab, 'GET', '/inspiration'); ok('and it leaves the list', !r.j.items.some((x) => x.id === i1));
 r = await btn(key, 'POST', '/save/inspiration', { url: liUrl(id1) }); ok('saving a removed idea again brings it back', r.s === 200 && r.j.id === i1, r.j);
 
+// ---- 1.9.51: favourites, people, a profile link, and the whole list
+const who = 'Fav Person ' + run;
+const id3 = idAt(Date.now() - 2 * 86400000), id4 = idAt(Date.now() - 3600000);
+r = await btn(key, 'POST', '/save/inspiration', { url: liUrl(id3), text: 'star me', author: who, author_url: 'https://www.linkedin.com/in/fav-person/?trk=x' });
+const i3 = r.j.id;
+ok('1.9.51: the profile link is kept, cleaned', sqlRows("SELECT author_url FROM inspiration WHERE id = '" + i3 + "'")[0].author_url === 'https://www.linkedin.com/in/fav-person/');
+r = await btn(key, 'POST', '/save/inspiration', { url: liUrl(id4), text: 'no link', author: who, author_url: 'https://evil.example/in/x' });
+const i4 = r.j.id;
+ok('1.9.51: a foreign profile link is dropped, the post still saves', r.s === 200 && sqlRows("SELECT author_url FROM inspiration WHERE id = '" + i4 + "'")[0].author_url === null);
+await btn(key, 'POST', '/save/inspiration', { url: liUrl(id4), author: who, author_url: 'https://www.linkedin.com/in/fav-person/' });
+ok('1.9.51: saving again fills a missing profile link', sqlRows("SELECT author_url FROM inspiration WHERE id = '" + i4 + "'")[0].author_url === 'https://www.linkedin.com/in/fav-person/');
+
+r = await call(tab, 'PATCH', '/inspiration/' + i3, { fav: true });
+ok('1.9.51: a post can be starred', r.s === 200 && sqlRows("SELECT fav FROM inspiration WHERE id = '" + i3 + "'")[0].fav === 1, r.j);
+r = await call(tab, 'PATCH', '/inspiration/' + i3, { fav: 'yes' }); ok('1.9.51: a star is only true or false', r.s === 400, r.s);
+r = await call(tab, 'POST', '/inspiration/people', { name: who, fav: true });
+ok('1.9.51: a person can be starred', r.s === 200, r.j);
+await Promise.all([1, 2].map(() => call(tab, 'POST', '/inspiration/people', { name: who.toUpperCase(), fav: true })));
+ok('1.9.51: pressing twice keeps one row', sqlRows("SELECT COUNT(*) AS n FROM inspiration_people WHERE name_key = '" + who.toLowerCase() + "'")[0].n === 1);
+r = await call(tab, 'GET', '/inspiration');
+const l3 = r.j.items.find((x) => x.id === i3);
+ok('1.9.51: the list says which posts and people are starred', l3 && l3.fav === true && l3.author_url && r.j.fav_people.includes(who.toLowerCase()), [l3, r.j.fav_people]);
+r = await call(tab, 'POST', '/inspiration/people', { name: 'Nobody We Saved ' + run, fav: true }); ok('1.9.51: a person with no saved post cannot be starred', r.s === 404, r.s);
+for (const [b, why] of [[{ fav: true }, 'no name'], [{ name: 'x'.repeat(121), fav: true }, 'a huge name'], [{ name: who, fav: 1 }, 'a number as the star']]) {
+  r = await call(tab, 'POST', '/inspiration/people', b); ok('1.9.51: refused: ' + why, r.s === 400, [r.s, r.j]);
+}
+r = await call(tab, 'POST', '/inspiration/people', { name: "' OR 1=1; DROP TABLE inspiration;--", fav: true });
+ok('1.9.51: SQL in a name does nothing', r.s === 404 && sqlRows('SELECT COUNT(*) AS n FROM inspiration')[0].n > 0, r.s);
+for (const [label, ck] of [['signed out', ''], ['a contractor', con]]) {
+  const a = await call(ck, 'POST', '/inspiration/people', { name: who, fav: false });
+  ok('1.9.51: ' + label + ' cannot star a person', [401, 403].includes(a.s), a.s);
+}
+for (const [label, extra] of [['no x-uns header', { 'x-uns': null }], ['a foreign origin', { origin: 'https://evil.example' }]]) {
+  r = await call(tab, 'POST', '/inspiration/people', { name: who, fav: false }, extra); ok('1.9.51: ' + label + ' cannot star a person', r.s === 403, r.s);
+}
+const tk2 = (await call(tab, 'POST', '/admin/claude-token', { minutes: 30, write: true })).j.token;
+r = await call('', 'POST', '/inspiration/people', { name: who, fav: false }, { authorization: 'Bearer ' + tk2 }); ok('1.9.51: a Claude token cannot star a person', r.s === 403, r.s);
+await call(tab, 'POST', '/admin/claude-token/revoke');
+r = await btn(key, 'POST', '/inspiration/people', { name: who, fav: false }); ok('1.9.51: the button key cannot star a person', r.s === 401 || r.s === 403, r.s);
+ok('1.9.51: none of those unstarred them', sqlRows("SELECT COUNT(*) AS n FROM inspiration_people WHERE name_key = '" + who.toLowerCase() + "'")[0].n === 1);
+r = await call(tab, 'POST', '/inspiration/people', { name: who, fav: false });
+ok('1.9.51: a person can be unstarred', r.s === 200 && sqlRows("SELECT COUNT(*) AS n FROM inspiration_people WHERE name_key = '" + who.toLowerCase() + "'")[0].n === 0, r.j);
+const dr = JSON.stringify((await call('', 'GET', '/door', undefined, { 'x-door': token })).j);
+ok('1.9.51: the client door never shows favourites or people', !dr.includes(who) && !dr.includes('fav-person'));
+
 done('inspiration');
