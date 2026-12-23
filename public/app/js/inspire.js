@@ -1,18 +1,19 @@
 /* Inspiration (1.9.12). Posts we liked on LinkedIn, saved with the Save to UNS button. Tag them, say why, and use one to start a draft.
-   Kept apart from our posts: never on a client door, never in our numbers. All text is escaped. */
+   Kept apart from our posts: never on a client door, never in our numbers. All text is escaped.
+   1.9.51: a star on a post, the people we like, and a page for each person with all their saved posts, Copy all and Download all. */
 (function () {
   var U = window.U, esc = U.esc, pill = U.pill;
   var live0 = U.isLive; U.isLive = function (k) { return k === 'inspiration' || live0(k); };
   var PEOPLE = U.OWNERS || ['Tabish', 'Ali', 'Mehak'];
   var TAGS = [['hook', 'Hook'], ['format', 'Format'], ['topic', 'Topic'], ['visual', 'Visual']];
-  var I = { data: null, clients: null, busy: false, err: null, tag: 'all', who: 'All', use: null, confirm: null, at: 0 };
+  var I = { data: null, clients: null, busy: false, err: null, tag: 'all', who: 'All', use: null, confirm: null, at: 0, view: 'all', person: null, from: null, favPeople: [] };
   function api(method, path, body) { return U.api(method, path, body); }
-  document.addEventListener('uns-fresh', function (e) { if (e.detail.path === '/inspiration') { I.data = (e.detail.data && e.detail.data.items) || []; I.err = null; U.render(); } });
+  document.addEventListener('uns-fresh', function (e) { if (e.detail.path === '/inspiration') { I.data = (e.detail.data && e.detail.data.items) || []; I.favPeople = (e.detail.data && e.detail.data.fav_people) || []; I.err = null; U.render(); } });
   function load(force) {
     if (I.busy || (!force && I.data && Date.now() - I.at < 4000)) return;
     I.busy = true;
     Promise.all([api('GET', '/inspiration'), I.clients ? Promise.resolve(null) : api('GET', '/clients').catch(function () { return { clients: [] }; })])
-      .then(function (r) { I.data = r[0].items || []; if (r[1]) I.clients = (r[1].clients || []).filter(function (c) { return c.stage !== 'ended'; }); I.busy = false; I.at = Date.now(); I.err = null; U.render(); })
+      .then(function (r) { I.data = r[0].items || []; I.favPeople = r[0].fav_people || []; if (r[1]) I.clients = (r[1].clients || []).filter(function (c) { return c.stage !== 'ended'; }); I.busy = false; I.at = Date.now(); I.err = null; U.render(); })
       .catch(function (e) { I.busy = false; I.at = Date.now(); I.err = e.message === 'auth' ? null : e.message; U.render(); });
   }
   function day(iso) { if (!iso) return ''; try { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
@@ -41,7 +42,13 @@
     + '.ins-ovt{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;z-index:2}'
     + '.ins-ovt .tabs{background:rgba(255,255,255,.12);border-color:transparent}.ins-ovt .tabs button{color:#fff}.ins-ovt .tabs button[aria-pressed="true"]{background:#fff;color:#111}'
     + '.ins-x{min-height:44px;border-radius:999px;border:0;background:#fff;color:#111;font-weight:600;padding:0 18px}'
-    + '.ins-ovn{color:rgba(255,255,255,.75);font-size:13px;text-align:center}';
+    + '.ins-ovn{color:rgba(255,255,255,.75);font-size:13px;text-align:center}'
+    + '.ins-star{flex:none;min-width:44px;min-height:44px;margin:-8px -8px 0 0;border:0;background:none;cursor:pointer;color:var(--mut,#8a8f9c);display:flex;align-items:center;justify-content:center;border-radius:999px}'
+    + '.ins-star svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}.ins-star[aria-pressed="true"]{color:#e8a100}.ins-star[aria-pressed="true"] svg{fill:currentColor}'
+    + '.ins-who{border:0;background:none;padding:0;margin:0;font:inherit;font-weight:700;color:var(--brand);cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:3px;min-height:28px}'
+    + '.ins-ppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}'
+    + '.ins-p{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:14px 16px}'
+    + '.ins-chips{display:flex;gap:8px;flex-wrap:wrap}';
   document.head.appendChild(css);
   var N = window.UNSInsp;
   function fileUrl(x, f) { return N.fileUrl(x.id, f.id); }
@@ -51,11 +58,15 @@
     return '<button type="button" class="ins-th" data-act="inspview" data-id="' + esc(x.id) + '" aria-label="' + esc('See the post by ' + (x.author || 'someone') + ' big, as on LinkedIn') + '" style="aspect-ratio:1 / ' + r.toFixed(3) + '">'
       + '<img src="' + fileUrl(x, f) + '" alt="" loading="lazy"><span class="ins-b" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>' + esc(N.badge(n)) + '</span></button>';
   }
+  var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" stroke-linejoin="round"/></svg>';
+  function star(act, id, on, label) { return '<button type="button" class="ins-star" data-act="' + act + '" data-id="' + esc(id) + '" aria-pressed="' + !!on + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + STAR + '</button>'; }
+  function nameBtn(a) { var k = N.personKey(a); return k ? '<button type="button" class="ins-who" data-act="insppers" data-v="' + esc(k) + '" title="' + esc('All saved posts by ' + a) + '">' + esc(a) + '</button>' : '<b>Someone on LinkedIn</b>'; }
   function card(x) {
     var th = thumb(x);
     var h = '<div class="card ins-row' + (th ? '' : ' noimg') + '"><div style="min-width:0">'
-      + '<div class="ins-hd"><div><b>' + esc(x.author || 'Someone on LinkedIn') + '</b><div class="sm mut">Posted ' + esc(day(x.posted_at)) + ' · saved by ' + esc(x.saved_by || '') + '</div></div>'
-      + (x.used ? pill('Used ' + x.used + (x.used === 1 ? ' time' : ' times'), 'good') : '') + '</div>'
+      + '<div class="ins-hd"><div>' + nameBtn(x.author) + '<div class="sm mut">Posted ' + esc(day(x.posted_at)) + ' · saved by ' + esc(x.saved_by || '') + '</div></div>'
+      + '<div style="display:flex;gap:8px;align-items:flex-start;flex:none">' + (x.used ? pill('Used ' + x.used + (x.used === 1 ? ' time' : ' times'), 'good') : '')
+      + star('inspfav', x.id, x.fav, x.fav ? 'Remove the star from this post' : 'Star this post') + '</div></div>'
       + (x.text ? '<div class="ins-tx priv">' + esc(x.text) + '</div>' : '<div class="sm mut" style="margin-top:8px">No text was saved for this one.</div>')
       + '<div class="ins-ctl"><label class="f">Tag<select data-insp-tag="' + esc(x.id) + '"><option value="">No tag</option>' + TAGS.map(function (t) { return '<option value="' + t[0] + '"' + (x.tag === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></label>'
       + '<label class="f">Why we liked it<textarea rows="1" maxlength="500" data-insp-note="' + esc(x.id) + '" placeholder="The hook. Copy the first line format.">' + esc(x.note || '') + '</textarea></label></div>';
@@ -87,18 +98,90 @@
     document.body.appendChild(ov); document.body.style.overflow = 'hidden'; x0.focus();
   }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.getElementById('ins_ov')) closeBig(); });
+  var VIEWS = [['all', 'All posts'], ['fav', 'Favorites'], ['people', 'People']];
+  function filters() { return '<div class="row" style="gap:10px;flex-wrap:wrap">' + chips([['all', 'All']].concat(TAGS).concat([['none', 'No tag']]), I.tag, 'insptag') + chips([['All', 'Everyone']].concat(PEOPLE.map(function (p) { return [p, p]; })), I.who, 'inspwho') + '</div>'; }
+  function list(xs, empty) { return xs.length ? '<div class="ins-list">' + xs.map(card).join('') + '</div>' : '<div class="card empty">' + empty + '</div>'; }
+  function copyBtn(xs, label) { var n = N.copyText(xs) ? xs.filter(function (x) { return (x.text || '').trim(); }).length : 0; return n ? '<button type="button" class="btn sm" data-act="inspcopy">' + esc(label + ' (' + n + ')') + '</button>' : ''; }
+  function shown() { return N.show(I.data, { view: I.view === 'people' && !I.person ? 'all' : I.view, person: I.person, tag: I.tag, who: I.who }); }
+  function dlBtn(key, label) { return '<button type="button" class="btn sm" data-act="inspdl" data-v="' + esc(key) + '">' + esc(label) + '</button>'; }
+  function download(name, xs) {
+    var u = URL.createObjectURL(new Blob([N.downloadText(name, xs)], { type: 'text/plain;charset=utf-8' })), a = document.createElement('a');
+    a.href = u; a.download = N.fileName(name); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+  }
+  function personCard(p) {
+    return '<div class="card ins-p"><div style="min-width:0"><button type="button" class="ins-who priv" data-act="insppers" data-v="' + esc(p.key) + '">' + esc(p.name) + '</button>'
+      + '<div class="sm mut">' + p.count + (p.count === 1 ? ' saved post' : ' saved posts') + (p.last ? ' · last ' + esc(day(p.last)) : '') + '</div>' + (p.fav ? '<div class="ins-act">' + dlBtn(p.key, 'Download all') + '</div>' : '') + '</div>'
+      + star('inspfavp', p.key, p.fav, (p.fav ? 'Remove ' : 'Add ') + p.name + (p.fav ? ' from people we like' : ' to people we like')) + '</div>';
+  }
+  function personPage(people) {
+    var p = people.filter(function (y) { return y.key === I.person; })[0];
+    var back = '<div><button type="button" class="btn sm" data-act="inspback">All people</button></div>';
+    if (!p) return back + '<div class="card empty">No saved posts from this person any more.</div>';
+    var xs = shown();
+    return back + '<div class="card ins-p"><div style="min-width:0"><h2 class="priv" style="margin:0">' + esc(p.name) + '</h2><div class="sm mut">' + p.count + (p.count === 1 ? ' saved post' : ' saved posts') + '</div>'
+      + '<div class="ins-act">' + copyBtn(xs, 'Copy all') + (xs.length ? dlBtn(p.key, 'Download all (' + xs.length + ')') : '') + '<a class="btn sm" href="' + esc(N.profileHref(p)) + '" target="_blank" rel="noopener noreferrer">' + (p.url ? 'Open their LinkedIn' : 'Find on LinkedIn') + '</a></div></div>'
+      + star('inspfavp', p.key, p.fav, p.fav ? 'Remove from people we like' : 'Add to people we like') + '</div>'
+      + filters() + list(xs, 'Nothing here with these filters.');
+  }
   U.screens.inspiration = function () {
     load(false);
-    var h = '<div class="stack"><div class="head"><div><h1>Inspiration</h1><div class="sub">Posts we liked on LinkedIn. In Chrome, press Inspiration under any post. Tag it, say why, and press Use this to start a draft from it. Clients never see this.</div></div></div>';
+    var h = '<div class="stack"><div class="head"><div><h1>Inspiration</h1><div class="sub">Posts we liked on LinkedIn. In Chrome, press Inspiration under any post, or Save all to Inspiration on someone\'s profile page. Star the best ones. Clients never see this.</div></div></div>';
     if (I.err) return h + '<div class="banner warn">Could not load Inspiration. ' + esc(I.err) + '</div></div>';
     if (!I.data) return h + '<div class="sk" style="height:240px"></div></div>';
-    h += '<div class="row" style="gap:10px;flex-wrap:wrap">' + chips([['all', 'All']].concat(TAGS).concat([['none', 'No tag']]), I.tag, 'insptag') + chips([['All', 'Everyone']].concat(PEOPLE.map(function (p) { return [p, p]; })), I.who, 'inspwho') + '</div>';
-    var xs = I.data.filter(function (x) { return (I.tag === 'all' || (I.tag === 'none' ? !x.tag : x.tag === I.tag)) && (I.who === 'All' || x.saved_by === I.who); });
     if (!I.data.length) return h + '<div class="card empty">Nothing saved yet. In Chrome on LinkedIn, press Inspiration under a post you like. Get the button in My account, Save to UNS button.</div></div>';
-    if (!xs.length) return h + '<div class="card empty">Nothing here with these filters.</div></div>';
-    return h + '<div class="ins-list">' + xs.map(card).join('') + '</div></div>';
+    h += '<div class="row">' + chips(VIEWS, I.view, 'inspview_tab') + '</div>';
+    var people = N.people(I.data, I.favPeople);
+    if (I.view === 'people') {
+      if (I.person) return h + personPage(people) + '</div>';
+      return h + (people.length ? '<div class="ins-ppl">' + people.map(personCard).join('') + '</div>' : '<div class="card empty">No names on the saved posts yet.</div>') + '</div>';
+    }
+    var xs = shown();
+    if (I.view === 'fav') {
+      var fp = people.filter(function (p) { return p.fav; });
+      h += '<h2 style="margin:0">People we like</h2>' + (fp.length ? '<div class="ins-ppl">' + fp.map(personCard).join('') + '</div>' : '<div class="card empty">No one yet. Open People and press the star next to a name.</div>')
+        + '<div class="ins-hd"><h2 style="margin:0">Starred posts</h2>' + copyBtn(xs, 'Copy all') + '</div>';
+      return h + filters() + list(xs, I.data.some(function (x) { return x.fav; }) ? 'Nothing here with these filters.' : 'No starred posts yet. Press the star on any post.') + '</div>';
+    }
+    return h + filters() + list(xs, 'Nothing here with these filters.') + '</div>';
   };
   var A = U.acts;
+  A.inspview_tab = function (el) { I.view = el.getAttribute('data-v'); I.person = null; U.render(); };
+  /* a person's page is its own history step, so the phone's back gesture returns to where you were */
+  A.insppers = function (el) {
+    var k = el.getAttribute('data-v'), from = I.view;
+    I.view = 'people'; I.person = k; I.from = from;
+    try { history.pushState({ r: 'inspiration', insp: k, from: from }, '', '#inspiration'); } catch (e) { }
+    U.render(); window.scrollTo(0, 0);
+  };
+  A.inspback = function () {
+    if (history.state && history.state.insp) { history.back(); return; }
+    I.person = null; U.render();
+  };
+  window.addEventListener('popstate', function (e) {
+    var st = e.state || {}, k = st.r === 'inspiration' && st.insp ? st.insp : null;
+    if (k === I.person) return;
+    if (k) { I.view = 'people'; } else if (I.from) { I.view = I.from; }
+    I.from = k ? st.from : null; I.person = k; U.render();
+  });
+  A.inspcopy = function (el) { U.copy(N.copyText(shown()), el); };
+  /* on a person's page it takes what is on screen (the filters count); from a card it takes everything by them */
+  A.inspdl = function (el) {
+    var k = el.getAttribute('data-v'), p = N.people(I.data, I.favPeople).filter(function (y) { return y.key === k; })[0]; if (!p) return;
+    var xs = I.view === 'people' && I.person === k ? shown() : N.show(I.data, { view: 'people', person: k });
+    download(p.name, xs); U.toast('Downloaded ' + xs.length + (xs.length === 1 ? ' post.' : ' posts.'));
+  };
+  A.inspfav = function (el) {
+    var id = el.getAttribute('data-id'), x = (I.data || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
+    var on = !x.fav; x.fav = on; U.render();
+    api('PATCH', '/inspiration/' + encodeURIComponent(id), { fav: on }).catch(function (e) { x.fav = !on; U.toast('<b>Not saved.</b> ' + esc(e.message)); U.render(); });
+  };
+  A.inspfavp = function (el) {
+    var k = el.getAttribute('data-id'), p = N.people(I.data, I.favPeople).filter(function (y) { return y.key === k; })[0]; if (!p) return;
+    var on = !p.fav, before = I.favPeople.slice();
+    I.favPeople = before.filter(function (y) { return y !== k; }).concat(on ? [k] : []); U.render();
+    api('POST', '/inspiration/people', { name: p.name, fav: on }).catch(function (e) { I.favPeople = before; U.toast('<b>Not saved.</b> ' + esc(e.message)); U.render(); });
+  };
   A.insptag = function (el) { I.tag = el.getAttribute('data-v'); U.render(); };
   A.inspwho = function (el) { I.who = el.getAttribute('data-v'); U.render(); };
   A.inspview = function (el) { OV.back = el; OV.size = null; openBig(el.getAttribute('data-id')); };
@@ -106,7 +189,7 @@
   A.inspask = function (el) { I.confirm = el.getAttribute('data-id'); U.render(); };
   A.inspdel = function (el) {
     var id = el.getAttribute('data-id');
-    api('DELETE', '/inspiration/' + encodeURIComponent(id)).then(function () { I.confirm = null; I.data = I.data.filter(function (x) { return x.id !== id; }); U.toast('Removed.'); U.render(); })
+    api('DELETE', '/inspiration/' + encodeURIComponent(id)).then(function () { I.confirm = null; I.data = I.data.filter(function (x) { return x.id !== id; }); I.at = 0; U.toast('Removed.'); U.render(); })
       .catch(function (e) { U.toast('<b>Not removed.</b> ' + esc(e.message)); });
   };
   A.inspgo = function (el) {

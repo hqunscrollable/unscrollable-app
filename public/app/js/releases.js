@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.51', date: '24 Dec 2026', title: 'Inspiration: favorites and a page for each person',
+    what: 'Inspiration now has three tabs: All posts, Favorites and People. Press the star on a post to keep it. Press the star on a person we like. Tap any name to open their page with every post we saved from them.',
+    does: 'On a person page, Copy all copies every post in one go, Download all saves them as one text file, and a button opens their LinkedIn. Favorite people also have Download all on their card. The Chrome button (version 1.2.4) adds Save all to Inspiration on a LinkedIn profile or company page.',
+    friction: 'No more scrolling to find one creator, copying posts one by one, or saving a good page post by post.',
+    where: 'Inspiration. Save all to Inspiration shows on LinkedIn once the new button version is installed.' },
   { v: '1.9.50', date: '21 Dec 2026', title: 'Every button shows it is working',
     what: 'When you press a button that saves or sends something, the button now shows a small spinner and ignores a second press, and a thin bar runs along the top of the screen until the answer comes back. Opening a screen that takes a moment shows the bar too. If it takes longer than eight seconds, a small note says it is still working because the connection is slow.',
     does: 'No more wondering whether the press worked. A fast save shows nothing extra, so quick things stay calm. A failed save frees the button at once and the red message appears as before. Menu and tab buttons only get the top bar, never a spinner.',
