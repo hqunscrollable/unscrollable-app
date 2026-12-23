@@ -111,6 +111,21 @@
     var i = Object.prototype.hasOwnProperty.call(FCLS, name) ? FCLS[name] : 3 + (Array.from(name).reduce(function (n, c) { return n + c.charCodeAt(0); }, 0) % 2);
     return { ini: ini, cls: 'av f' + i };
   }
+  /* 1.9.49: the saved LinkedIn photo of a tab: the one uploaded, else the app photo of Tabish, Mehak or Ali, else nothing (the initials stay). Only our own addresses are ever used. */
+  function ownPhoto(u) { return typeof u === 'string' && /^\/app\/(api\/avatar\/(user|client)\/[\w-]+(\?v=\d+)?|people\/[a-z]+\.png)$/.test(u) ? u : null; }
+  function photoOf(t, people) {
+    if (!t) return null;
+    var P = people && typeof people === 'object' ? people : {};
+    if (t.kind === 'founder') {
+      var f = P.founders && Object.prototype.hasOwnProperty.call(P.founders, t.name) ? P.founders[t.name] : null, up = f && ownPhoto(f.photo);
+      return up || (/^(Tabish|Mehak|Ali)$/.test(String(t.name)) ? '/app/people/' + String(t.name).toLowerCase() + '.png' : null);
+    }
+    if (t.kind === 'client') {
+      var id = String(t.k || '').slice(2), c = P.clients && Object.prototype.hasOwnProperty.call(P.clients, id) ? P.clients[id] : null;
+      return c ? ownPhoto(c.photo) : null;
+    }
+    return null;
+  }
   function personLine(t) {
     if (!t || t.kind === 'all') return '';
     return t.name + ' · ' + (t.kind === 'client' ? 'Client' : 'Our own posts') + ' · ' + t.all + (t.all === 1 ? ' post' : ' posts');
@@ -170,5 +185,5 @@
   }
   var NOTES = { saving: 'Saving…', saved: 'Saved', retry: 'Not saved, retrying', offline: 'Not saved, no connection. It saves when you are back online.', waiting: 'Saved on this phone. Sends when the signal is back.' };
   function saveNote(k) { return NOTES[k] || ''; }
-  window.UNSEditor = { tabs: tabs, firstTab: firstTab, tabOk: tabOk, primary: primary, menu: menu, saveNote: saveNote, tone: tone, sections: sections, summary: summary, listOrder: listOrder, rowLine: rowLine, groupLine: groupLine, dateChip: dateChip, postsSummary: postsSummary, focusLine: focusLine, liveShown: liveShown, bucket: bucket, ownerKey: ownerKey, postsOf: postsOf, peopleTabs: peopleTabs, whoOk: whoOk, avatar: avatar, personLine: personLine };
+  window.UNSEditor = { photoOf: photoOf, tabs: tabs, firstTab: firstTab, tabOk: tabOk, primary: primary, menu: menu, saveNote: saveNote, tone: tone, sections: sections, summary: summary, listOrder: listOrder, rowLine: rowLine, groupLine: groupLine, dateChip: dateChip, postsSummary: postsSummary, focusLine: focusLine, liveShown: liveShown, bucket: bucket, ownerKey: ownerKey, postsOf: postsOf, peopleTabs: peopleTabs, whoOk: whoOk, avatar: avatar, personLine: personLine };
 })();

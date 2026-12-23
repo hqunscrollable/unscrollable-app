@@ -249,7 +249,7 @@ function render(){
 }
 W.U.render=render;
 /* Remember the last screen and its tabs and filters, so a refresh or reopening the app comes back to the same place (1.3.10). */
-var KEEP=['leadView','lview','f','lown','taskF','tkView','tkDone','tkArea','tkWho','wtab','wq','wshow','wown','wkind','fuList','fuWho','rl','dev','ctab'];
+var KEEP=['leadView','lview','f','lown','taskF','tkView','tkDone','tkArea','tkWho','wtab','wq','wshow','wown','wkind','fuList','fuWho','rl','dev','ctab','atab'];
 function keepPlace(){if(S.door!=='back')return;try{var u={};KEEP.forEach(function(k){if(S.ui[k]!==undefined)u[k]=S.ui[k];});localStorage.setItem('uns-last',JSON.stringify({r:S.route,u:u}));}catch(e){}}
 function restorePlace(h){try{var d=JSON.parse(localStorage.getItem('uns-last')||'null');if(!d||!d.r)return;if(d.r==='more'&&window.matchMedia&&!matchMedia('(max-width:760px)').matches)return;if((!h||h==='home')&&W.U.screens[d.r])S.route=d.r;if(d.r===S.route&&d.u)KEEP.forEach(function(k){if(d.u[k]!==undefined)S.ui[k]=d.u[k];});}catch(e){}}
 var H={sheet:false};   // true while an open sheet owns one extra history step, so the back gesture closes it

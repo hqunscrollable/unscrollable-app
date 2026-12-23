@@ -118,7 +118,7 @@ function bootWorld({ me = { role: 'founder', name: 'Tabish' }, data = { ok: 1 },
 }
 test('boot asks for the first batch of app scripts at once, keeping their order', async () => {
   const b = bootWorld(); await sleep(10);
-  assert.equal(b.added.length, 10, 'only the first batch before the app opens (got ' + b.added.length + ')');
+  assert.equal(b.added.length, 11, 'only the first batch before the app opens (got ' + b.added.length + ')');
   assert.ok(b.added.every((s) => s.async === false), 'async off, so they still run in order');
   assert.match(b.added[0].src, /version\.js$/);
   assert.match(b.added[b.added.length - 1].src, /phone\.js$/);
@@ -133,7 +133,7 @@ test('boot starts the app once every script of the first batch has loaded', asyn
 test('after the app opens the later screens load in their old order, and the loading card goes away when they arrive', async () => {
   const b = bootWorld(); await sleep(10);
   b.added.forEach((s) => s.onload()); await sleep(10);
-  const later = b.added.slice(10);
+  const later = b.added.slice(11);
   assert.equal(later.length, 22); assert.match(later[0].src, /api\.js$/); assert.match(later[1].src, /outbox\.js$/); assert.match(later[2].src, /screens_d\.js$/); assert.match(later[3].src, /releases\.js$/); assert.match(later[later.length - 1].src, /billing\.js$/);
   assert.ok(later.every((s) => s.async === false));
   assert.equal(b.win.UNS_LAZY.pending, true);
@@ -146,13 +146,13 @@ test('while the later screens are on their way the menu does not call them Demo'
   b.added.forEach((s) => s.onload()); await sleep(10);
   assert.equal(b.win.U.isLive('clients'), true); assert.equal(b.win.U.isLive('posts'), true);
   assert.equal(b.win.U.isLive('billing'), true, 'Billing is a real screen since 1.9.36'); assert.equal(b.win.U.isLive('contractors'), false, 'screens that are still demo stay demo');
-  b.added.slice(10).forEach((s) => s.onload()); await sleep(5);
+  b.added.slice(11).forEach((s) => s.onload()); await sleep(5);
   assert.equal(b.win.U.isLive('contractors'), false);
 });
 test('if a later script cannot load, the screen says so and offers Try again', async () => {
   const b = bootWorld(); await sleep(10);
   b.added.forEach((s) => s.onload()); await sleep(10);
-  b.added.slice(10).forEach((s, i) => (i === 3 ? s.onerror() : s.onload())); await sleep(5);
+  b.added.slice(11).forEach((s, i) => (i === 3 ? s.onerror() : s.onload())); await sleep(5);
   assert.equal(b.win.UNS_LAZY.failed, true); assert.equal(b.win.UNS_LAZY.pending, true);
   assert.equal(typeof b.win.U.acts.lazyretry, 'function');
 });

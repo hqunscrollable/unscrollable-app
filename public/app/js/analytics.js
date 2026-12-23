@@ -33,7 +33,7 @@
   /* The client tabs come with the team numbers, and are kept for as long as the screen is open. */
   /* The row of people slides sideways on a phone: keep where it was, and bring the chosen person into view, after every redraw. */
   function keepPeople() { setTimeout(function () { var r = document.querySelector('.an-people'); if (!r) return; r.scrollLeft = N.pscroll || 0; var s = r.querySelector('[aria-pressed="true"]'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, 0); }
-  function remember(d) { var xs = V.clientTabs(d); if (xs.length || (d && Array.isArray(d.client_list))) N.clients = xs; }
+  function remember(d) { if (d && d.founder_photos) N.fphotos = V.founderPhotos(d); var xs = V.clientTabs(d); if (xs.length || (d && Array.isArray(d.client_list))) N.clients = xs; }
   var num = function (v) { return typeof v === 'number' && isFinite(v) ? v : 0; };
   var pc = function (v) { return v == null ? 'none yet' : num(v) + '%'; };
   function tile(label, big, sub, cls, go) {
@@ -112,11 +112,12 @@
   var td = function (label, html, n, cls) { return '<td data-l="' + esc(label) + '"' + ((n || cls) ? ' class="' + (n ? 'n ' : '') + (cls || '') + '"' : '') + '>' + html + '</td>'; };
   /* ---------- 1.9.45 the Analytics screen: four questions, slider cards, one card opens its detail ---------- */
   var FOUNDER_AV = { Tabish: 'f0', Mehak: 'f1', Ali: 'f2' };
-  function avatar(name) { return name === 'All' ? '<span class="av all" aria-hidden="true">All</span>' : '<span class="av sm ' + (FOUNDER_AV[name] || 'f3') + '" aria-hidden="true">' + esc(String(name).charAt(0)) + '</span>'; }
-  function clientAv(name) { return '<span class="av client sm" aria-hidden="true">' + esc(String(name).charAt(0).toUpperCase()) + '</span>'; }
+  function ph(u) { return u ? '<i class="ph" style="background-image:url(' + esc(u) + ')"></i>' : ''; }   /* 1.9.49: the saved LinkedIn photo over the initials */
+  function avatar(name) { return name === 'All' ? '<span class="av all" aria-hidden="true">All</span>' : '<span class="av sm ' + (FOUNDER_AV[name] || 'f3') + '" aria-hidden="true">' + esc(String(name).charAt(0)) + ph((N.fphotos && N.fphotos[name]) || (FOUNDER_AV[name] ? '/app/people/' + String(name).toLowerCase() + '.png' : '')) + '</span>'; }
+  function clientAv(name, photo) { return '<span class="av client sm" aria-hidden="true">' + esc(String(name).charAt(0).toUpperCase()) + ph(photo) + '</span>'; }
   function head(sub) {
     var seg = ['All'].concat(PEOPLE).map(function (p) { return '<button type="button" class="an-pp" data-act="anwho" data-id="' + esc(p) + '" aria-pressed="' + (N.owner === p) + '">' + avatar(p) + '<span>' + esc(p === 'All' ? 'Everyone' : p) + '</span></button>'; }).join('')
-      + N.clients.map(function (c) { return '<button type="button" class="an-pp" data-act="anwho" data-id="c:' + esc(c.id) + '" aria-pressed="' + (N.owner === 'c:' + c.id) + '">' + clientAv(c.name) + '<span>' + esc(c.name) + '</span></button>'; }).join('');
+      + N.clients.map(function (c) { return '<button type="button" class="an-pp" data-act="anwho" data-id="c:' + esc(c.id) + '" aria-pressed="' + (N.owner === 'c:' + c.id) + '">' + clientAv(c.name, c.photo) + '<span>' + esc(c.name) + '</span></button>'; }).join('');
     return '<div class="an-head"><div><h1>Analytics</h1><div class="sub">' + esc(sub) + '</div></div></div><div class="an-ctl"><div class="an-people" role="group" aria-label="Whose numbers">' + seg + '</div>' + rangeSeg() + '</div>';
   }
   function rangeSeg() {

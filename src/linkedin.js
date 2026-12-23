@@ -123,3 +123,19 @@ export function scrub(text, secrets) {
   for (const s of secrets || []) if (typeof s === 'string' && s) out = out.split(s).join('[hidden]');
   return out.slice(0, 200);
 }
+
+/** 1.9.49: which connections to ask LinkedIn for a fresh photo. Founders and clients only, live ones only, 20 at most in one go. Pure. */
+export function photoTargets(rows, nowMs, cap = 20) {
+  const go = [], skipped = [];
+  if (!Array.isArray(rows)) return { go, skipped };
+  for (const r of rows) {
+    if (!r || typeof r !== 'object' || (r.owner_kind !== 'user' && r.owner_kind !== 'client')) continue;
+    const who = (typeof r.who === 'string' ? r.who.trim() : '').slice(0, 120) || 'Someone';
+    const live = r.expires_at && Number.isFinite(Date.parse(r.expires_at)) && Date.parse(r.expires_at) > nowMs;
+    if (!r.token_enc) skipped.push({ who, why: 'not connected' });
+    else if (!live) skipped.push({ who, why: 'expired' });
+    else if (go.length >= cap) skipped.push({ who, why: 'later' });
+    else go.push({ ...r, who });
+  }
+  return { go, skipped };
+}

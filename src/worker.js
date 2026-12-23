@@ -34,7 +34,7 @@ import { CURRENCIES, PAY_METHODS, EXPENSE_CATS, EXPENSE_PAYERS, fmtMoney, cleanP
 import { buildInvoicePdf } from './invoicepdf.js';   // 1.9.36
 import { POST_TYPES, refLabel, isValidTimeZone, POST_STATUS, canMove, editEffect, isLinkedInUrl, cleanFixes, buildAudit, statusLabel, TEMPLATE_KINDS, INBOX_KINDS } from './delivery.js';
 import { isRealDate, isTimeOfDay, isPlainObject, addDays as addDay, daysBetween as dayDiffUtil } from './validate.js';
-import { STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
+import { photoTargets, STATE_MINUTES, TICKET_MINUTES, isRandomValue, endpoints, authorizeUrl, stateProblem, readTokenAnswer, readUserinfo, expiryOf, connectionStatus, signinRefusal, findSigninLink, ticketProblem, scrub } from './linkedin.js';
 import { googleEndpoints, googleAuthorizeUrl, readIdToken, chooseUser } from './google.js';
 import { pktDayStart, launchSummary } from './launchlist.js';
 import { cleanPlan, dueAt, commentState, whatToSend, commentRequest, commentVerdict, refusalReason, blockedRecently, commentConnProblem, autoCommentProblem } from './comments.js';
@@ -889,7 +889,7 @@ async function analyticsAll(env, url) {
   // 1.9.0: post results (the old Stats screen, now real) and the team's Watchlist comments (moved off the Leads screen)
   const [pr, cn, wc, wc7, tg] = await Promise.all([
     env.DB.prepare("SELECT p.id, p.ref_no, p.title, p.body, p.owner, p.for_founder, p.client_id, p.published_at, p.url, p.post_type, p.verdict, p.takeaway, s.impressions, s.reactions, s.comments, s.reposts, s.saves, s.profile_views, s.dms, s.updated_at AS stats_at FROM posts p LEFT JOIN post_stats s ON s.post_id = p.id WHERE p.status = 'published' ORDER BY p.published_at DESC LIMIT 500").all(),
-    env.DB.prepare('SELECT id, name FROM clients').all(),
+    env.DB.prepare('SELECT id, name, avatar_v FROM clients').all(),
     env.DB.prepare('SELECT day, by, COUNT(*) AS n FROM watch_comments WHERE day >= ? GROUP BY day, by LIMIT 2000').bind(addDay(today, -180)).all(),   // 1.9.46: counted in the database, one row per day and person, so the answer is small and fast
     env.DB.prepare('SELECT day, by FROM watch_comments WHERE day >= ? LIMIT 2000').bind(addDay(today, -7)).all(),   // the team strip reads the last 7 days
     env.DB.prepare("SELECT value FROM app_settings WHERE key = 'watch_target'").first()
@@ -904,7 +904,9 @@ async function analyticsAll(env, url) {
   out.periods = computePeriods({ today, owner, leads: ld.results, leadEvents: le.results, tasks: tk.results,
     posts: pr.results.map((x) => ({ okey: x.client_id ? x.owner : (x.for_founder || x.owner), published_at: x.published_at, has_numbers: !!x.stats_at, impressions: x.impressions, reactions: x.reactions, comments: x.comments, reposts: x.reposts })), comments: wc.results });
   out.team = teamToday({ comments: wc7.results, owners: FOUNDERS, today, target: +(tg && tg.value) || 25 });
-  out.client_list = cn.results.slice(0, 100).map((c) => ({ id: c.id, name: c.name }));   // 1.9.45: the client tabs
+  out.client_list = cn.results.slice(0, 100).map((c) => ({ id: c.id, name: c.name, ...(c.avatar_v ? { photo: '/app/api/avatar/client/' + c.id + '?v=' + c.avatar_v } : {}) }));   // 1.9.45: the client tabs; 1.9.49: with the saved LinkedIn photo
+  out.founder_photos = {};   // 1.9.49: the same for each founder
+  for (const u of (await env.DB.prepare("SELECT id, name, avatar_v FROM users WHERE role = 'founder' AND active = 1").all()).results) { const k = ownerOf(u); if (FOUNDERS.includes(k) && u.avatar_v) out.founder_photos[k] = '/app/api/avatar/user/' + u.id + '?v=' + u.avatar_v; }
   return json(out);
 }
 /** 1.9.45: the Content numbers for one client (the client tab). Only that client's published posts, nothing about leads, tasks or the founders. */
@@ -3967,6 +3969,33 @@ async function fetchImg(src) {
     return b64.length <= AV_MAX ? { mime: ct, b64 } : null;
   } catch { return null; }
 }
+// 1.9.49: fetch the latest LinkedIn photo of everyone whose LinkedIn is connected (founders and clients). The stored token reads the member's own profile, nothing else.
+// A photo that is the same as the one we hold changes nothing. A photo set by hand is replaced: LinkedIn is the one we show.
+async function liPhotosRefresh(env, actor) {
+  const rows = (await env.DB.prepare("SELECT l.owner_kind, l.owner_id, l.token_enc, l.expires_at, COALESCE(u.name, c.name) AS who FROM linkedin_connections l LEFT JOIN users u ON l.owner_kind = 'user' AND u.id = l.owner_id LEFT JOIN clients c ON l.owner_kind = 'client' AND c.id = l.owner_id WHERE l.owner_kind IN ('user','client') ORDER BY l.connected_at LIMIT 200").all()).results;
+  const { go, skipped } = photoTargets(rows, Date.now());
+  const out = { checked: 0, updated: 0, same: 0, skipped };
+  const ep = endpoints(env);
+  for (const r of go) {
+    try {
+      const token = await decryptSecret(r.token_enc, env.TOTP_KEY);
+      const ur = await fetch(ep.userinfo, { headers: { authorization: 'Bearer ' + token, accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+      if (ur.status === 401 || ur.status === 403) { out.skipped.push({ who: r.who, why: 'expired' }); continue; }
+      const info = ur.ok ? readUserinfo(await ur.json().catch(() => null)) : null;
+      if (!info) { out.skipped.push({ who: r.who, why: 'error' }); continue; }
+      if (!info.picture) { out.skipped.push({ who: r.who, why: 'no photo' }); continue; }
+      const got = await fetchImg(info.picture);
+      if (!got) { out.skipped.push({ who: r.who, why: 'no photo' }); continue; }
+      out.checked++;
+      const cur = await env.DB.prepare('SELECT data FROM avatars WHERE kind = ? AND id = ?').bind(r.owner_kind, r.owner_id).first();
+      if (cur && cur.data === got.b64) { out.same++; continue; }
+      await avatarSave(env, r.owner_kind, r.owner_id, got.mime, got.b64);
+      await log(env, actor, 'avatar_from_linkedin', r.owner_kind, r.owner_id);
+      out.updated++;
+    } catch { out.skipped.push({ who: r.who, why: 'error' }); }
+  }
+  return out;
+}
 function liSlug(u) {
   try { const x = new URL(String(u)); if (!/(^|\.)linkedin\.com$/i.test(x.hostname)) return null; const m = /^\/in\/([^/]+)/i.exec(x.pathname); return m ? decodeURIComponent(m[1]).toLowerCase() : null; } catch { return null; }
 }
@@ -4770,6 +4799,7 @@ async function route(req, env, ctx) {
     }
     // Your own LinkedIn (1.9.3): founders and contractors. Claude never reaches these (not in its paths above).
     if (api.startsWith('/linkedin/') && user.role !== 'founder' && user.role !== 'contractor') return bad('Not allowed.', 403);
+    if (api === '/linkedin/photos' && method === 'POST') return user.claude || user.role !== 'founder' ? bad('Not allowed.', 403) : json(await liPhotosRefresh(env, user.login_id));   // 1.9.49
     if (api === '/linkedin/me' && method === 'GET') return liMe(env, user);
     if (api === '/linkedin/me' && method === 'DELETE') return user.claude ? bad('Not allowed.', 403) : liDisconnect(env, ctx, 'user', user.id, user.login_id);
     if (api === '/linkedin/me/connect' && method === 'POST') return user.claude ? bad('Not allowed.', 403) : liStart(env, req, url, 'connect', { userId: user.id, ownerKind: 'user', ownerId: user.id });
@@ -5171,6 +5201,9 @@ export default {
     catch (e) { await notify(env, 'errors', `Trap log clean-up error: ${String(e && e.message || e).slice(0, 200)}`); }
     try { await env.DB.prepare('DELETE FROM idem WHERE created < ?').bind(new Date(Date.now() - 3 * 864e5).toISOString()).run(); }
     catch (e) { await notify(env, 'errors', `Save-key clean-up error: ${String(e && e.message || e).slice(0, 200)}`); }
+    if (event.cron === '30 3 * * *') {   // 1.9.49: the latest LinkedIn photo of everyone connected, once a day
+      try { await liPhotosRefresh(env, 'daily'); } catch (e) { await notify(env, 'errors', `LinkedIn photo refresh error: ${String(e && e.message || e).slice(0, 200)}`); }
+    }
     try {
       const ok = await health(env);
       if (!ok) { await notify(env, 'errors', 'Health check failed: no active users found.'); return; }
