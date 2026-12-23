@@ -30,7 +30,20 @@ async function openApp({ hold, abort } = {}) {
   return { ctx, page, errs, release };
 }
 const main = (p) => p.evaluate(() => document.getElementById('main').innerHTML);
-const go = async (p, r) => { await p.evaluate((r) => window.U.go(r), r); await p.waitForTimeout(80); await p.waitForFunction(() => { const m = document.getElementById('main'); return m && m.innerHTML.length > 0 && !/skwrap/.test(m.innerHTML) || window.UNS_LAZY.pending === true; }, null, { timeout: 4000 }).catch(() => {}); };   // 80 ms alone was too short when the computer is busy
+/* wait for the screen to be really there: the code (skwrap) and then the server's answer (.sk, the grey loading block). 80 ms alone was too short. */
+const go = async (p, r) => { await p.evaluate((r) => window.U.go(r), r); await p.waitForTimeout(80); await p.waitForFunction(() => { if (window.UNS_LAZY.pending === true) return true; const m = document.getElementById('main'); return m && m.innerHTML.length > 0 && !/skwrap/.test(m.innerHTML) && !m.querySelector('.sk'); }, null, { timeout: 8000 }).catch(() => {}); };
+async function everyScreen(page) {
+  const bad = [];
+  for (const r of ROUTES) {
+    await go(page, r);
+    const html = await main(page);
+    if (html.length < 100) bad.push(r + ' empty');
+    if (LIVE_AFTER.includes(r) && /Demo screen/.test(html)) bad.push(r + ' still Demo');
+    if (/skwrap/.test(html)) bad.push(r + ' still loading');
+    if (await page.evaluate(() => !!document.querySelector('#main .sk'))) bad.push(r + ' still waiting for data');
+  }
+  return bad;
+}
 
 try {
   // 1. later files held back: the app is already usable, the later screens show a loading card, nothing says Demo
@@ -49,17 +62,20 @@ try {
   // 2. every screen opens after a normal load, and the live ones are not Demo
   a = await openApp();
   await a.page.waitForFunction(() => window.UNS_LAZY.pending === false, null, { timeout: 15000 });
-  const bad = [];
-  for (const r of ROUTES) {
-    await go(a.page, r);
-    const html = await main(a.page);
-    if (html.length < 100) bad.push(r + ' empty');
-    if (LIVE_AFTER.includes(r) && /Demo screen/.test(html)) bad.push(r + ' still Demo');
-    if (/skwrap/.test(html)) bad.push(r + ' still loading');
-  }
+  const bad = await everyScreen(a.page);
   ok('every screen opens, and the live ones are the real screens', bad.length === 0, bad.join(', '));
   ok('no script errors on any screen', a.errs.length === 0, a.errs.join(' | '));
   ok('the menu marks only the still-demo screens as Demo', await a.page.evaluate(() => { const rb = document.querySelector('.railbtn'); if (rb && !document.documentElement.classList.contains('rail')) rb.click(); /* sidebar v2: groups fold, the icon rail shows every item */ const d = (id) => { const e = document.querySelector('#nav [data-id=' + id + ']'); return e ? /Demo/.test(e.textContent) : null; }; return d('clients') === false && d('posts') === false && d('calendar') === false && d('billing') === false && d('contractors') !== false; }));
+  await a.ctx.close();
+
+  // 2b. a slow server (every answer takes 0.4 s): each screen still ends up filled, nothing is left on its loading block
+  a = await openApp();
+  await a.page.route(/\/app\/api\//, async (route) => { await new Promise((r) => setTimeout(r, 400)); await route.continue().catch(() => {}); });
+  await a.page.waitForFunction(() => window.UNS_LAZY.pending === false, null, { timeout: 15000 });
+  const slow = await everyScreen(a.page);
+  ok('with a slow server every screen still opens and fills', slow.length === 0, slow.join(', '));
+  ok('no script errors with a slow server', a.errs.length === 0, a.errs.join(' | '));
+  await a.page.unrouteAll({ behavior: 'ignoreErrors' });
   await a.ctx.close();
 
   // 3. a later file that cannot load: say so, offer Try again, never a blank screen
