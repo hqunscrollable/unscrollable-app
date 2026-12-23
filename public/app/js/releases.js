@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.50', date: '21 Dec 2026', title: 'Every button shows it is working',
+    what: 'When you press a button that saves or sends something, the button now shows a small spinner and ignores a second press, and a thin bar runs along the top of the screen until the answer comes back. Opening a screen that takes a moment shows the bar too. If it takes longer than eight seconds, a small note says it is still working because the connection is slow.',
+    does: 'No more wondering whether the press worked. A fast save shows nothing extra, so quick things stay calm. A failed save frees the button at once and the red message appears as before. Menu and tab buttons only get the top bar, never a spinner.',
+    friction: 'You can press once and let go. No second press, no double posts, no guessing before the green message shows.',
+    where: 'Every screen. Try Save headline in My account on a slow connection.' },
   { v: '1.9.48', date: '20 Dec 2026', title: 'Mention people and companies in a post',
     what: 'In the post editor you can now type @ (or press the new Mention button) and pick a person or a company. The post keeps a plain @Name, so it reads right in the preview, in Copy post, on the approval link and on the client page. Saved names show in blue in the preview.',
     does: 'Names live in one shared list. Add a company with its LinkedIn link: open the company on LinkedIn, press See all employees and paste that address, because it holds the company number. When you press Publish now, a saved name with a number becomes a real LinkedIn tag, and so does anyone who connected their LinkedIn here. A name without a number stays plain text, and the screen tells you to tag it by hand. Pasting text into LinkedIn never tags anyone: delete the last letter of the name and pick the person from LinkedIn\'s list.',

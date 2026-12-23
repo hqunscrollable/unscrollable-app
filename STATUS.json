@@ -1,9 +1,10 @@
 {
-  "updated": "2026-12-19",
+  "updated": "2026-12-21",
   "live": "1.9.48",
-  "built": "1.9.48",
+  "built": "1.9.50",
   "next": "Phase 4",
   "pending_on_pc": [
+    "[main] 1.9.50 is BUILT, not deployed (branch busy-150, cut from live main bdae03e, no migration). Every action button shows a spinner and ignores a second press, and a thin bar runs along the top while a request is in flight (a note after 8 seconds on a slow line). New file public/app/js/busyview.js in the later script list (23 later files now), api.js tells it when a request starts and ends. Independent of 1.9.49 (branch account-tabs-149): deploy in any order, HQ renumbers whichever goes second and resolves STATUS, releases, version and sw.js hashes. After deploy: hard reload, Refresh, press Save headline in My account (or any save) and watch for the spinner and top bar.",
     "[main] 1.9.48 is BUILT, not deployed (branch mentions-148, cut from live main 41f4384; it does not contain 1.9.47). Needs migration 0047_mentions.sql (one new table, name chosen to follow 0046 of 1.9.47), a backup first, then hard reload and press Refresh. After deploy: open a post, press Mention (or type @), add a company with its number, press Publish now on a test post and check on LinkedIn that the company is tagged. The one thing we could not prove locally is that LinkedIn accepts the tag; see the 1.9.48 note in the changelog.",
     "[main] 1.9.47.3 is BUILT, not deployed (branch privacy-post-147, on live main 9fc396e). Only public/privacy.html (plus a test and STATUS): the privacy page no longer says we never post on LinkedIn for you. It now says: only a post you approved is published to your profile, only when you connected LinkedIn and asked us to; we never send messages or connection requests; mentions tag only people and companies you chose; the LinkedIn data line adds the audience details. Matches the Community Management API form (Agency, Page analytics, Profile management). No migration, no app files.",
     "[main] 1.9.47.2 is BUILT, not deployed (branch sw-eol-147, on top of privacy-llc-147 which is on 1.9.47). No migration. Fixes why node scripts/build-assets.mjs --check went stale after 1.9.47: the hashes in sw.js depended on each checkout's line endings (HQ's main folder has four LF files, the worktrees are all CRLF). The hash now ignores carriage returns in the build script and in sw.js on the phone, so every checkout gives the same sw.js. After deploy: run build-assets --check on main, it must say current. Phones download the app files once more after this update.",
@@ -72,6 +73,7 @@
     "GitHub repo settings: turn on secret scanning and push protection (Settings, Code security)"
   ],
   "next_three": [
+    "UX pass from docs/UX_AUDIT_2026-12-21.md: shared header and card style, one icon per screen, filters behind a Filter button on phones, bigger text and tap targets, menu rebuild, hide demo screens",
     "UNS Sign 1.9.25 is live: try one real signing on a phone",
     "Upload Katarzyna's LinkedIn report on her client card (Clients, Katarzyna, Reports)",
     "Make the 5 Canarytokens for the trap layer and turn on GitHub secret scanning (docs/SECURITY_RUNBOOK.md)",
@@ -635,6 +637,7 @@
     "Trap alerts use the same Resend mailbox as password resets. Capped at 40 a day so they cannot use up the free daily quota."
   ],
   "changelog": [
+    "[main] 1.9.50 built (21 Dec 2026, not deployed): working feedback on every action. New busyview.js: a click on a real action button marks it aria-busy (spinner, ignores a second press) for as long as its requests run; a thin bar runs along the top after 150 ms for a save or 600 ms for a screen load; after 8 s a note says the line is slow. Menu, tab and filter buttons only get the bar. Stuck bar guard: a request older than 6 minutes is forgotten. Tests: unit busyview.test.mjs (17), browser busy-buttons.mjs at 1280 and 390 wide (slow save, double press sends one request, failed save frees the button, menu never spins, stale request marks nothing). The server is not changed, so a replayed request straight at the API is as before.",
     "[main] 1.9.48 built (19 Dec 2026, not deployed): Mentions in the post editor. Why this shape: a pasted @Name never tags on LinkedIn, and a post sent through the Posts API needs the member or organization id written as @[Name](urn:li:organization:123) (LinkedIn little text, name must match case and all). This app posts through its own LinkedIn connection (no bundle.social in the code), so the app writes that format itself at send time. The text keeps a plain @Name; a small team list (table mentions) gives each name its id. People who connected LinkedIn here are tagged for real automatically (their id is the connection's member id); companies need their number (the See all employees address holds it); outside people stay plain until the Community Management API is approved (member lookup is restricted). Fallback built in: no id means plain text, the editor note and the Copy toast say to delete the last letter of the name on LinkedIn and pick the person. Tested: unit (mentions, publish, editor module) and integration (incl. HTML and markup in names, 150 KB and wrong types, Claude token, contractor, missing x-uns, foreign origin, replay key, other ids, full list, parallel saves, injection after a name). Not proven on live LinkedIn: that it renders the tag for a person id from our own connection, and the exact name match. Check on the first real post.",
     "[main] 1.9.47.3 built (19 Dec 2026, not deployed): privacy page wording matches what we ask LinkedIn for (publishing an approved post, tagging, audience details of posts). Removed the line that said we do not post on LinkedIn for you through the connection. Test: privacy-page integration.",
     "[main] 1.9.47.2 built (19 Dec 2026, not deployed): sw.js file hashes ignore line endings (CR bytes). Cause of the stale --check after 1.9.47: HQ's main folder has eye.js, clip.js, mobile.js and screens_c.js as LF on disk while worktrees have CRLF, so hashes made in a worktree did not match the main folder. Tests: assets-manifest (same hash for LF, CRLF, mixed) and sw-files (a CRLF download passes the check). One-time effect: every file hash changes, so phones fetch the app files once again.",
@@ -868,5 +871,7 @@
     "[main] 1.9.32 deployed (11 Dec 2026, version 5043e50c). Migration 0039_headlines applied first, backup uns-app-20261211-1553-pre-1.9.32.sql on E:. Deployed by the HQ session after Tabish said yes in HQ chat. Live sw.js reports uns-shell-1.9.32.",
     "[main] 1.9.33 built (12 Dec 2026), not deployed. No migration. Approval items: once sent, a box gives the message for the client, Copy message, Send by WhatsApp and Send by email (to their sign-in email; the link is always our own sign-in page). The Add something for approval form takes an image or PDF in the same step. Tested: unit and integration (items-share-api: draft refused, founders only, Claude token and contractor and door refused, other client's item 404, replays harmless)."
   ],
-  "known_issues": []
+  "known_issues": [
+    "Leads says 'Sent NaN days ago' when a lead has no sent date (seen on the local test leads, live.js sinceSent). Needs a guard. Listed in docs/UX_AUDIT_2026-12-21.md."
+  ]
 }
