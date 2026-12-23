@@ -45,7 +45,7 @@
   /* Only id and name, and only well formed ones. Text stays plain, the screen escapes it. */
   function clientTabs(d) {
     var xs = Array.isArray(obj(d).client_list) ? d.client_list : [], out = [];
-    xs.forEach(function (c) { if (c && typeof c === 'object' && typeof c.id === 'string' && /^\w{1,64}$/.test(c.id) && c.id !== '__proto__' && typeof c.name === 'string' && c.name.trim()) out.push({ id: c.id, name: c.name.trim().slice(0, 80) }); });
+    xs.forEach(function (c) { if (c && typeof c === 'object' && typeof c.id === 'string' && /^\w{1,64}$/.test(c.id) && c.id !== '__proto__' && typeof c.name === 'string' && c.name.trim()) out.push(Object.assign({ id: c.id, name: c.name.trim().slice(0, 80) }, typeof c.photo === 'string' && /^\/app\/api\/avatar\/client\/\w{1,64}(\?v=\d+)?$/.test(c.photo) ? { photo: c.photo } : {})); });
     return out.slice(0, 40);
   }
 
@@ -225,7 +225,9 @@
     if (f.size > 70000) return 'That file is too big for the LinkedIn analytics export.';
     return '';
   }
-  window.UNSAnView = { areasFor: areasFor, clientOf: clientOf, clientTabs: clientTabs, AREAS: AREAS, CARDS: CARDS, RANGES: RANGES, FOUNDERS: FOUNDERS, pickRange: pickRange, fmt: fmt, snapTone: snapTone, trend: trend, deltaText: deltaText, bars: bars,
+  /* 1.9.49: the saved LinkedIn photo of each founder, only our own address */
+  function founderPhotos(d) { var o = {}, p = obj(d).founder_photos; if (p && typeof p === 'object') ['Tabish', 'Mehak', 'Ali'].forEach(function (k) { var u = Object.prototype.hasOwnProperty.call(p, k) ? p[k] : null; if (typeof u === 'string' && /^\/app\/api\/avatar\/user\/[\w-]{1,64}(\?v=\d+)?$/.test(u)) o[k] = u; }); return o; }
+  window.UNSAnView = { founderPhotos: founderPhotos, areasFor: areasFor, clientOf: clientOf, clientTabs: clientTabs, AREAS: AREAS, CARDS: CARDS, RANGES: RANGES, FOUNDERS: FOUNDERS, pickRange: pickRange, fmt: fmt, snapTone: snapTone, trend: trend, deltaText: deltaText, bars: bars,
     needs: needs, snapCount: snapCount, cardsFor: cardsFor, byPerson: byPerson, splitNumbers: splitNumbers, fill: fill, topPosts: topPosts, typeLine: typeLine,
     audienceGroups: audienceGroups, audiencePeriod: audiencePeriod, hasAudience: hasAudience, b64: b64, audienceFileOk: audienceFileOk };
 })();

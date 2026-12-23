@@ -4,7 +4,7 @@
 (function () {
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.UNS_INSTALL = e; });
   /* 1.9.34: the first download is only what the first screen needs. These 11 files load first and start the app. */
-  var SCRIPTS = ['version.js', 'creator.js', 'core.js', 'feel.js', 'screens_a.js', 'screens_b.js', 'screens_c.js', 'live.js', 'mobile.js', 'phone.js'];
+  var SCRIPTS = ['version.js', 'creator.js', 'core.js', 'feel.js', 'screens_a.js', 'screens_b.js', 'screens_c.js', 'accountview.js', 'live.js', 'mobile.js', 'phone.js'];
   /* The rest load right after the app is on screen, in their old order. Until they arrive these screens show a loading card.
      version.js is a few bytes: the version number, so the app knows its own version without the 22 KB release notes. */
   var LATER = ['api.js', 'outbox.js', 'screens_d.js', 'releases.js', 'build.js', 'intake.js', 'clients.js', 'contracts.js', 'calview.js', 'calendar.js', 'feed.js', 'fmt.js', 'clip.js', 'editorview.js', 'delivery.js', 'insview.js', 'inspire.js', 'pillars.js', 'anview.js', 'analytics.js', 'billing.js'];

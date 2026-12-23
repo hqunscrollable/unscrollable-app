@@ -931,3 +931,13 @@ html.creator #mtop .cm-badge{margin:0 8px 0 auto;font-size:11px;padding:2px 8px}
 .an-ar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:14px;width:100%}.an-ar .l{font-weight:600;overflow-wrap:anywhere}.an-ar .v{color:var(--muted);font-weight:600;text-align:right}
 .an-ar .tr{grid-column:1/-1;height:8px;border-radius:5px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}.an-ar i{display:block;height:100%;border-radius:5px;background:var(--brand)}
 .an-au-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:18px}
+
+/* 1.9.49: the saved LinkedIn photo sits over the initials; if it does not load the initials show through */
+.av{position:relative;overflow:hidden}.av .ph{position:absolute;inset:0;border-radius:inherit;background-size:cover;background-position:center;background-repeat:no-repeat}
+.ac-tabs{display:flex;width:100%;margin-bottom:6px}.ac-tabs button{position:relative;flex:1 1 auto;white-space:nowrap;text-align:center;padding:6px 10px}
+.ac-dot{position:absolute;top:4px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--warn-fg,#B45F06)}.ac-tabs button[aria-pressed="true"] .ac-dot{background:var(--brand-fg,#fff);box-shadow:0 0 0 1px currentColor}
+@media(max-width:480px){.ac-tabs button{font-size:12.5px;padding:6px 6px}}
+.ac-who{display:flex;align-items:center;gap:14px;padding:12px 16px}.ac-who .avbig{flex:none}
+.ac-sec{font:700 12px/1 var(--fd);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 2px -2px}
+.ac-step{display:flex;gap:12px;align-items:flex-start}.ac-n{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:800 14px/1 var(--fd);background:var(--tint);color:var(--brand-text)}.ac-n.done{background:var(--success-bg,#DFF3E4);color:var(--success-fg,#17663A)}
+.ac-more summary{cursor:pointer;list-style:none}.ac-more summary::-webkit-details-marker{display:none}.ac-more summary h3{display:inline}.ac-more summary .sm{display:block;margin-top:2px}

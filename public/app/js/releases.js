@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.49', date: '20 Dec 2026', title: 'My account in tabs, Save to UNS from the Chrome store, LinkedIn photos',
+    what: 'My account is now a short profile strip and four tabs: Profile, Security, LinkedIn and Save to UNS. A small dot on a tab means something needs you (two-factor is off, LinkedIn is not connected, no button key yet). Save to UNS now comes from the Chrome Web Store with a link and three plain steps. The little photo button is renamed Photo bookmark so it is not mixed up with it. The round pictures of founders and clients on Posts and Analytics are now their saved LinkedIn photos.',
+    does: 'Profile: your photo and headline. Security: how you sign in (password, two-factor), then what to use if you get locked out (reset email, recovery codes, remembered devices). LinkedIn: connect, and Fetch latest photos (founders), which asks LinkedIn for the newest photo of every founder and client whose LinkedIn is connected; it also runs once a day by itself. Save to UNS: three steps, add it from the Chrome store, make a key, check it works. The photo bookmark is folded away under them. The old zip download and the Load unpacked steps are gone from the screen.',
+    friction: 'No more unzipping and developer mode to get the button. Everything about your account is one tap away instead of one long page.',
+    where: 'My account, then the tabs along the top. Posts and Analytics show the photos.' },
   { v: '1.9.47.2', date: '19 Dec 2026', title: 'Updates reach the phone cleanly',
     what: 'Behind the scenes only. The check that keeps app files saved on the phone no longer cares how a file ends its lines, which was making some files fail the check after a release.',
     does: 'Files the phone already saved are kept and used, and a release no longer leaves a few files that are downloaded again every time. Once, right after this update, the phone downloads the app files again.',

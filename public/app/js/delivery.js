@@ -134,7 +134,7 @@
       lastKind = x.kind;
       var role = x.kind === 'client' ? 'client' : x.kind === 'founder' ? 'founder' : 'everyone';
       return gl + '<button type="button" class="pb-tab" data-act="dvpwho" data-k="' + esc(x.k) + '" aria-pressed="' + (D.who === x.k) + '" aria-label="' + esc(x.short + ', ' + role + ', ' + x.all + (x.all === 1 ? ' post' : ' posts') + (x.badge ? ', ' + x.badge + ' needs us' : '')) + '">'
-        + '<span class="avw"><span class="' + av.cls + '" aria-hidden="true">' + esc(av.ini) + '</span>' + (x.badge ? '<b class="bdg" aria-hidden="true">' + x.badge + '</b>' : '') + '</span>'
+        + '<span class="avw"><span class="' + av.cls + '" aria-hidden="true">' + esc(av.ini) + phOf(E.photoOf(x, D.data.people)) + '</span>' + (x.badge ? '<b class="bdg" aria-hidden="true">' + x.badge + '</b>' : '') + '</span>'
         + '<span class="tx"><span class="nm priv">' + esc(x.short) + '</span><span class="sb">' + role + '</span><span class="ct">' + x.all + (x.all === 1 ? ' post' : ' posts') + '</span></span></button>';
     }).join('') + '</div>';
     var chips = '<div class="pb-chips" role="group" aria-label="Show">' + TILES.map(function (f) {
@@ -155,7 +155,7 @@
         return '<button type="button" class="dv-row' + (isLive ? ' live' : ' work tn-' + E.tone(p, t) + (late ? ' late' : '')) + (ow ? ' hasav' : '') + '" data-act="dvpopen" data-id="' + esc(p.id) + '"><span class="dv-chip"><b>' + esc(c.d) + '</b><small>' + esc(c.m) + '</small></span>'
           + '<span class="mn"><span class="t priv">' + esc(p.title) + '</span><span class="d">' + (isLive ? '<span class="dv-livedot" aria-hidden="true"></span>' : '') + esc(E.rowLine(p, ownerName(p))).replace(/^Live/, '<b>Live</b>') + '<span class="dv-ref"> · ' + esc(refOf(p)) + '</span></span>' + (p.feedback ? '<span class="dv-rfb"><b class="priv">' + esc(p.feedback.via === 'logged' ? 'Changes asked' : p.feedback.who.split(' ')[0] + ' asked:') + '</b> <span class="priv">' + esc(p.feedback.note || 'No note written down.') + '</span></span>' : '') + '</span>'
           + (isLive ? '' : '<span class="dv-pills">' + (late ? pill('Past its date', 'bad') : '') + stPill(p, true) + '</span>')
-          + (ow ? '<span class="' + oav.cls + ' sm oav" role="img" aria-label="' + esc('For ' + ow.name) + '" title="' + esc(ow.name) + '">' + esc(oav.ini) + '</span>' : '') + '</button>';
+          + (ow ? '<span class="' + oav.cls + ' sm oav" role="img" aria-label="' + esc('For ' + ow.name) + '" title="' + esc(ow.name) + '">' + esc(oav.ini) + phOf(E.photoOf(ow, D.data.people)) + '</span>' : '') + '</button>';
       };
       list = '<section class="card pb-lst">'
         + (work.length && live.length ? '<div class="dv-sep">To do</div>' : '') + work.map(row).join('')
@@ -183,6 +183,8 @@
     fn(); U.render();
     setTimeout(function () { var r = document.querySelector(sel); if (!r) return; r.scrollLeft = sl; var s = r.querySelector('[aria-pressed="true"]'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, 0);
   }
+  /* 1.9.49: the saved LinkedIn photo sits over the initials. If it does not load, the initials show through. */
+  function phOf(u) { return u ? '<i class="ph" style="background-image:url(' + esc(u) + ')"></i>' : ''; }
   U.acts.dvpwho = function (el) { keepRow(el, '.pb-people', function () { D.who = el.getAttribute('data-k') || 'all'; }); };
 
   function diffHtml(ops) {
