@@ -78,6 +78,8 @@
     var init = { method: method, credentials: 'same-origin', headers: h };
     if (method !== 'GET') { var b = raw || (body === undefined ? undefined : JSON.stringify(body)); if (b !== undefined) init.body = b; }
     var tries = method === 'GET' ? WAITS.slice() : [];
+    var busy = W.UNSBusy && W.UNSBusy.begin ? W.UNSBusy.begin(method) : 0;
+    function stopBusy() { if (busy && W.UNSBusy) { W.UNSBusy.end(busy); busy = 0; } }
     function go() {
       var i2 = {}; for (var q in init) i2[q] = init[q];
       return once('/app/api' + path, i2, raw ? UPLOAD : method === 'GET' ? 0 : WRITE).then(function (x) {
@@ -87,6 +89,7 @@
     }
     function later() { return new Promise(function (res) { tm(res, tries.shift()); }).then(go); }
     return go().then(function (x) {
+      stopBusy();
       var r = x.r, j = x.j;
       if (r.status === 401) { W.location.replace('/app/login.html'); throw new Error('auth'); }
       if (!r.ok) throw new Error((j && j.error) || 'Failed');
@@ -95,6 +98,6 @@
         else if (path in saved) { delete saved[path]; draw(); }
       }
       return j;
-    });
+    }, function (e) { stopBusy(); throw e; });
   };
 })();

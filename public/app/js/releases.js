@@ -1,6 +1,11 @@
 /* What's new. One entry per release, newest first. Written in plain words for the founders.
    Every build adds one entry here: what it is, what it does, how it cuts friction, where to find it. */
 window.UNS_RELEASES = [
+  { v: '1.9.50', date: '21 Dec 2026', title: 'Every button shows it is working',
+    what: 'When you press a button that saves or sends something, the button now shows a small spinner and ignores a second press, and a thin bar runs along the top of the screen until the answer comes back. Opening a screen that takes a moment shows the bar too. If it takes longer than eight seconds, a small note says it is still working because the connection is slow.',
+    does: 'No more wondering whether the press worked. A fast save shows nothing extra, so quick things stay calm. A failed save frees the button at once and the red message appears as before. Menu and tab buttons only get the top bar, never a spinner.',
+    friction: 'You can press once and let go. No second press, no double posts, no guessing before the green message shows.',
+    where: 'Every screen. Try Save headline in My account on a slow connection.' },
   { v: '1.9.49', date: '20 Dec 2026', title: 'My account in tabs, Save to UNS from the Chrome store, LinkedIn photos',
     what: 'My account is now a short profile strip and four tabs: Profile, Security, LinkedIn and Save to UNS. A small dot on a tab means something needs you (two-factor is off, LinkedIn is not connected, no button key yet). Save to UNS now comes from the Chrome Web Store with a link and three plain steps. The little photo button is renamed Photo bookmark so it is not mixed up with it. The round pictures of founders and clients on Posts and Analytics are now their saved LinkedIn photos.',
     does: 'Profile: your photo and headline. Security: how you sign in (password, two-factor), then what to use if you get locked out (reset email, recovery codes, remembered devices). LinkedIn: connect, and Fetch latest photos (founders), which asks LinkedIn for the newest photo of every founder and client whose LinkedIn is connected; it also runs once a day by itself. Save to UNS: three steps, add it from the Chrome store, make a key, check it works. The photo bookmark is folded away under them. The old zip download and the Load unpacked steps are gone from the screen.',

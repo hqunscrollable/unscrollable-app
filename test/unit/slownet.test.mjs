@@ -134,7 +134,7 @@ test('after the app opens the later screens load in their old order, and the loa
   const b = bootWorld(); await sleep(10);
   b.added.forEach((s) => s.onload()); await sleep(10);
   const later = b.added.slice(11);
-  assert.equal(later.length, 22); assert.match(later[0].src, /api\.js$/); assert.match(later[1].src, /outbox\.js$/); assert.match(later[2].src, /screens_d\.js$/); assert.match(later[3].src, /releases\.js$/); assert.match(later[later.length - 1].src, /billing\.js$/);
+  assert.equal(later.length, 23); assert.match(later[0].src, /api\.js$/); assert.match(later[1].src, /outbox\.js$/); assert.match(later[2].src, /screens_d\.js$/); assert.match(later[3].src, /releases\.js$/); assert.match(later[later.length - 1].src, /billing\.js$/);
   assert.ok(later.every((s) => s.async === false));
   assert.equal(b.win.UNS_LAZY.pending, true);
   later.forEach((s) => s.onload()); await sleep(5);
